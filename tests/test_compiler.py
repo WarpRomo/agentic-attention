@@ -165,7 +165,7 @@ def same(fn, args):
 @needs_gpu
 @pytest.mark.parametrize(
     "sizes",
-    [(3, 64, 64), (1, 64, 48), (1, 16, 16), (2, 48, 80)],
+    [(3, 64, 64), (1, 64, 48), (1, 16, 16), (2, 48, 80), (2, 61, 125), (1, 250, 101)],
     ids=lambda s: "x".join(map(str, s)),
 )
 def test_batches_and_uneven_key_counts(sizes):
@@ -212,7 +212,9 @@ def test_writing_the_answer_over_the_queries():
 
 @needs_gpu
 @pytest.mark.parametrize("bad", [float("inf"), float("nan")], ids=["infinity", "nan"])
-@pytest.mark.parametrize("name", ["causal-256", "sliding-window-320", "all-masked"])
+@pytest.mark.parametrize(
+    "name", ["causal-256", "sliding-window-320", "all-masked", "causal-301", "all-masked-250"]
+)
 def test_a_bad_value_spoils_the_same_answers_even_when_masked(name, bad):
     """0 * infinity is NaN, so skipping masked work could hide a bad value."""
     import numpy as np

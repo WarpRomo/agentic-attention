@@ -17,6 +17,7 @@ def alternate(runs, seconds=1.5, rounds=15):
     while len(times[name := next(iter(runs))]) < rounds:
         now = {}
         for name, call in runs.items():
+            call()  # what ran just before matters, so the first run isn't timed
             begin = time.perf_counter()
             call()
             now[name] = (time.perf_counter() - begin) * 1000

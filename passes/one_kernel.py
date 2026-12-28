@@ -110,15 +110,16 @@ def product(x, at):
 def softmax(x):
     """The scores, if x is their softmax: build it again from the scores, and see if it's equal."""
     scores = x
-    for _ in range(6):  # e * total, half, exp2, * log2(e), float, scores - max
+    for _ in range(6):  # e * total, half, exp2, * log2(e), float, scores - max. Fewer in 32 bits
         if not scores.src:
             return None
         scores = scores.src[0]
-    if scores.shape != x.shape:
-        return None
-    again = scores.softmax(-1)
-    detached = {u: u.src[0] for u in again.toposort() if u.op is Ops.DETACH}
-    return scores if again.substitute(detached) is x else None
+        if scores.shape == x.shape:
+            again = scores.softmax(-1)
+            detached = {u: u.src[0] for u in again.toposort() if u.op is Ops.DETACH}
+            if again.substitute(detached) is x:
+                return scores
+    return None
 
 
 def filled(x):
@@ -154,7 +155,7 @@ def value(x, at, score, pairs):
         return x.index(*at)
     tables = {u: filled(u) for u in x.toposort() if u.op is Ops.AFTER}
     x = x.substitute({u: u.const_like(n) for u, n in tables.items() if n is not None})
-    x = graph_rewrite(x.index(*at), pm_add_ranges + pm_convert_index_to_where)
+    x = graph_rewrite(x.index(*at), pm_add_ranges + pm_convert_index_to_where, walk=True)
     x = graph_rewrite(x, pm_push_ranges, bottom_up=True)
     x = graph_rewrite(x, symbolic + pm_reduce_simplify + bare)
     reads = [u.src[0] for u in x.toposort() if u.op is Ops.INDEX]
