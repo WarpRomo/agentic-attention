@@ -19,6 +19,7 @@ from tinygrad.uop.symbolic import symbolic
 from compiler import load
 
 CHIPS = ["CL"]
+NEEDS = ["neighbours", "intel_matmul"]  # they cut up the loops, and this pass shortens them
 neighbours, matmul, one_kernel = (
     load(Path(__file__).with_name(f"{name}.py"))
     for name in ("neighbours", "intel_matmul", "one_kernel")

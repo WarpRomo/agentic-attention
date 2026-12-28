@@ -1,13 +1,15 @@
 """Evaluate the compiler on one chip, and write everything to results/<chip>.json.
 
     python evaluate.py --chip intel --quick              about a minute: a few programs, no saving
-    python evaluate.py --chip intel                      all three, on the practice programs
+    python evaluate.py --chip intel                      everything, on the practice programs
     python evaluate.py --chip intel --torch <python>     adds PyTorch, from its own environment
     python evaluate.py --chip intel --held-out           the programs agents never saw. Run it last.
 
 correct   right answers for every type, at odd sizes, in 16 and 32 bits, and with nasty inputs
 fast      wall-clock time next to plain tinygrad, its BEAM search and PyTorch
-lean      lines per pass, what is lost when it's switched off, and compile time
+lean      lines per pass, and what is lost when it's switched off
+beam      tinygrad's own search, with --only beam. It can take an hour
+history   every saved version of the passes, timed again in the same way
 """
 
 import argparse
@@ -84,10 +86,13 @@ def correct(suite, passes, quick=False):
 
 
 def fast(suite, ways, copies=3):
-    """Median wall-clock ms per program and way. A way is (passes, BEAM width)."""
+    """Median wall-clock ms per program and way. A way is (passes, BEAM width).
+
+    suite: {name: (function, shapes of its inputs, or the inputs themselves)}
+    """
     import gc
 
-    from tinygrad import Device, TinyJit
+    from tinygrad import Device, Tensor, TinyJit
     from tinygrad.helpers import Context
 
     import compiler
@@ -98,7 +103,8 @@ def fast(suite, ways, copies=3):
     for name, (fn, shapes) in suite.items():
         gc.collect()
         device.allocator.free_cache()
-        args, runs, compiling = programs.inputs(shapes), {}, {}
+        args = shapes if isinstance(shapes[0], Tensor) else programs.inputs(shapes)
+        runs, compiling = {}, {}
         for way, (passes, beam) in ways.items():
             search = Context(BEAM=beam) if beam else contextlib.nullcontext()
             with compiler.use(passes), search:
@@ -118,6 +124,9 @@ def fast(suite, ways, copies=3):
         middle = {w: statistics.median(ms[w, c] for c in range(copies)) for w in ways}
         results[name] = {w: round(t, 4) for w, t in middle.items()}
         results[name]["compile_seconds"] = compiling
+        results[name]["spread"] = {  # the fastest and slowest of the copies
+            w: [round(f(ms[w, c] for c in range(copies)), 4) for f in (min, max)] for w in ways
+        }
         print(f"{name:26}" + "".join(f"  {w} {t:.3f}" for w, t in middle.items()), flush=True)
         runs.clear()
     return results
@@ -135,28 +144,51 @@ def torch_times(python, chip, held_out):
 
 
 def lean(suite, folder):
-    """Average speedup with every pass on, and with each one switched off."""
+    """How much slower each program gets when a pass is switched off."""
     from tinygrad import Device
 
     import compiler
     import measure
     from improve import average, lines
 
-    passes = compiler.saved(folder)
-    mine = [p for p in passes if Device.DEFAULT in p.CHIPS]
-    versions = {"plain": [], "all": passes}
-    versions |= {f"without {p.__name__}": [q for q in passes if q is not p] for p in mine}
-    speedups = {v: {} for v in versions}
-    for name, (fn, shapes) in suite.items():
-        for version, speedup in measure.measure(fn, shapes, versions)[1].items():
-            speedups[version][name] = round(speedup, 4)
-    table = {}
-    for p in mine:
-        without = speedups[f"without {p.__name__}"]
-        gain = {n: round(speedups["all"][n] / without[n], 3) for n in suite}
+    passes, table = compiler.saved(folder), {}
+    for p in [p for p in passes if Device.DEFAULT in p.CHIPS]:
+        # Passes that build on this one go off with it.
+        off = {p.__name__} | {q.__name__ for q in passes if p.__name__ in getattr(q, "NEEDS", [])}
+        both = {"without": [q for q in passes if q.__name__ not in off], "with": passes}
+        gain = {n: round(measure.measure(*suite[n], both)[1]["with"], 3) for n in suite}
         count = len(Path(p.__file__).read_text(encoding="utf-8").splitlines())
-        table[p.__name__] = dict(lines=count, average=round(average(gain), 3), gain=gain)
-    return dict(lines=lines(folder), average=round(average(speedups["all"]), 3), passes=table)
+        table[p.__name__] = dict(
+            lines=count, average=round(average(gain), 3), gain=gain, off=sorted(off)
+        )
+        print(
+            f"{p.__name__:16}{count:4} lines  {table[p.__name__]['average']:.2f}x  {gain}",
+            flush=True,
+        )
+    return dict(lines=lines(folder), passes=table)
+
+
+# ---- how the compiler grew
+
+# These passes recognise attention itself (a softmax, or its mask). The others are rules for loops.
+ABOUT_ATTENTION = {"one_kernel", "skip_masked", "even_sizes"}
+
+
+def history(suite, folder):
+    """Every saved version, and the last one without the passes that know about attention."""
+    import compiler
+    from improve import lines
+
+    found = {}
+    for version in sorted((HERE / "history").iterdir()):
+        print(version.name, flush=True)
+        times = fast(suite, {"plain": ([], 0), "ours": (compiler.saved(version), 0)})
+        found[version.name] = dict(lines=lines(version), ms=times)
+    rules = [p for p in compiler.saved(folder) if p.__name__ not in ABOUT_ATTENTION]
+    count = sum(len(Path(p.__file__).read_text(encoding="utf-8").splitlines()) for p in rules)
+    print("loop rules only", flush=True)
+    times = fast(suite, {"plain": ([], 0), "ours": (rules, 0)})
+    return found | {"loop rules only": dict(lines=count, ms=times)}
 
 
 # ---- all of it
@@ -187,10 +219,10 @@ def main():
     parser.add_argument("--chip", choices=list(DEVICES), required=True)
     parser.add_argument("--quick", action="store_true")
     parser.add_argument("--held-out", action="store_true")
-    parser.add_argument("--beam", type=int, default=0, help="BEAM width. 2 takes many minutes")
+    parser.add_argument("--beam", type=int, default=2, help="BEAM width, for --only beam. Slow")
     parser.add_argument("--torch", metavar="PYTHON", help="a Python that has PyTorch")
-    parser.add_argument("--passes", type=Path, nargs="+", default=[HERE / "passes"])
-    parser.add_argument("--only", nargs="+", choices=["correct", "fast", "lean"])
+    parser.add_argument("--passes", type=Path, default=HERE / "passes")
+    parser.add_argument("--only", nargs="+", choices=["correct", "fast", "lean", "history", "beam"])
     a = parser.parse_args()
     os.environ["DEV"] = DEVICES[a.chip]
 
@@ -203,9 +235,11 @@ def main():
     if a.quick:
         suite = {n: suite[n] for n in ("causal", "linear")}
     parts = a.only or (
-        ["correct", "fast"] if a.quick or a.held_out else ["correct", "fast", "lean"]
+        ["correct", "fast"]
+        if a.quick
+        else ["correct", "fast", "history"] + ["lean"] * (not a.held_out)
     )
-    passes, result = compiler.saved(a.passes[-1]), {}
+    passes, result = compiler.saved(a.passes), {}
     if "correct" in parts:
         checks = result["correct"] = correct(
             suite if a.held_out else programs.SMALL, passes, a.quick
@@ -213,19 +247,28 @@ def main():
         wrong = [f"{c['program']} ({c['kind']})" for c in checks if not c["right"]]
         print(f"{len(checks) - len(wrong)} of {len(checks)} checks right. {', '.join(wrong)}")
     if "fast" in parts:
-        ways = {"plain": ([], 0)} | ({"beam": ([], a.beam)} if a.beam else {})
-        # Several folders: older versions of the compiler, to see how it improved.
-        ways |= {p.name: (compiler.saved(p), 0) for p in a.passes[:-1]} | {"ours": (passes, 0)}
+        ways = {"plain": ([], 0), "ours": (passes, 0)}
         result["fast"] = fast(suite, ways, copies=1 if a.quick else 3)
         if a.torch:
             for name, ms in torch_times(a.torch, a.chip, a.held_out).items():
                 if name in result["fast"]:
                     result["fast"][name]["torch"] = ms
     if "lean" in parts:
-        result["lean"] = lean(suite, a.passes[-1])
-        print(json.dumps(result["lean"], indent=1))
+        result["lean"] = lean(suite, a.passes)
+    if "beam" in parts:  # one program at a time, saved as it goes, because searching takes long
+        ways = {"beam": ([], a.beam), "ours": (passes, 0)}
+        result["beam"] = {"width": a.beam, "ms": {}}
+        for name in suite:
+            result["beam"]["ms"] |= fast({name: suite[name]}, ways, copies=1)
+            save(a, result, parts)
+    if "history" in parts:
+        result["history"] = history(suite, a.passes)
     if a.quick:
         return
+    save(a, result, parts)
+
+
+def save(a, result, parts):
     result["versions"] = versions(a.chip)
     command = " ".join(["python", "evaluate.py", *sys.argv[1:]])
     if a.torch:

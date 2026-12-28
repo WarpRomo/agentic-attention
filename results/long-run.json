@@ -1,0 +1,431 @@
+{
+ "about": "The long run: one agent per round, each starting from the passes the last round left.",
+ "model": "Claude Opus 5.6, as subagents of a Claude Code session",
+ "notes": [
+  "Each round had a short note from the session that ran it, saying which weak spot to look at. Round 1 was told that small attention kernels avoid a table of scores in memory, and round 3 was told to trim.",
+  "Gains on NVIDIA here are up to 10% too high: the old version always ran right after plain tinygrad, which slowed it. The timer was fixed after round 4, and the history in intel.json and nvidia.json was timed again with it.",
+  "After round 3 was accepted, two problems were fixed: a crash with partly changed masks (found by the tests) and a slowdown with masks read from memory (found by the agent)."
+ ],
+ "rounds": [
+  {
+   "round": 1,
+   "reported_program": "causal",
+   "reported_chip": "CUDA",
+   "tokens": 216002,
+   "tries": [
+    {
+     "number": 1,
+     "accepted": false,
+     "idea": "Do softmax attention in one kernel, keeping scores in registers.",
+     "changed": [
+      "one_kernel.py"
+     ],
+     "lines": [
+      317,
+      549
+     ],
+     "speedup": {
+      "CUDA": 1.0085
+     },
+     "over_plain": {
+      "CUDA": 1.9397
+     },
+     "reason": "Not enough gain: 1.008x on average, and it needs 1.03x.",
+     "ms": {
+      "CUDA": {
+       "normal": {
+        "plain": 2.3237,
+        "before": 1.4018,
+        "after": 1.3899
+       },
+       "normal-small-heads": {
+        "plain": 3.5528,
+        "before": 1.884,
+        "after": 1.8754
+       },
+       "causal": {
+        "plain": 2.4491,
+        "before": 1.4944,
+        "after": 1.4912
+       },
+       "sliding-window": {
+        "plain": 4.5175,
+        "before": 2.3014,
+        "after": 2.291
+       },
+       "grouped-query": {
+        "plain": 9.3512,
+        "before": 1.411,
+        "after": 1.3774
+       },
+       "linear": {
+        "plain": 0.7161,
+        "before": 0.5119,
+        "after": 0.5074
+       },
+       "gated-deltanet-token": {
+        "plain": 0.2396,
+        "before": 0.2294,
+        "after": 0.2279
+       }
+      }
+     }
+    },
+    {
+     "number": 2,
+     "accepted": true,
+     "idea": "Do softmax attention in one kernel, keeping scores in registers.",
+     "changed": [
+      "one_kernel.py"
+     ],
+     "lines": [
+      317,
+      554
+     ],
+     "speedup": {
+      "CUDA": 1.6318
+     },
+     "over_plain": {
+      "CUDA": 3.2172
+     },
+     "reason": "Accepted.",
+     "ms": {
+      "CUDA": {
+       "normal": {
+        "plain": 2.6741,
+        "before": 1.5263,
+        "after": 0.9333
+       },
+       "normal-small-heads": {
+        "plain": 4.7741,
+        "before": 2.3118,
+        "after": 0.9215
+       },
+       "causal": {
+        "plain": 2.7858,
+        "before": 1.6167,
+        "after": 0.9782
+       },
+       "sliding-window": {
+        "plain": 5.1827,
+        "before": 2.5496,
+        "after": 0.9829
+       },
+       "grouped-query": {
+        "plain": 9.5677,
+        "before": 1.5078,
+        "after": 0.916
+       },
+       "linear": {
+        "plain": 0.7114,
+        "before": 0.4968,
+        "after": 0.497
+       },
+       "gated-deltanet-token": {
+        "plain": 0.2386,
+        "before": 0.2373,
+        "after": 0.2229
+       }
+      }
+     }
+    }
+   ],
+   "lesson": "- *Softmax attention in one kernel* (`one_kernel`, NVIDIA): 1.6x to 2.6x on all five softmax programs. Scores stay in registers. Rows are rescaled when a larger maximum turns up. It needs half precision and sizes that divide by 16; otherwise it leaves the program alone.\n- The `graph` hook in `compiler.py` never ran once anything had been scheduled before `use()`: tinygrad's compiled matcher keeps the first `get_kernel_graph` it sees. The pass swaps in `pm_schedule` with `compiled=False` when it's loaded. That line belongs in `compiler.py`.\n- What limits it now looks like the matrix work, not memory: without key and value loads it only went from 0.74 to 0.64 ms. Sharing loads through local memory, staggering keys and reordering groups didn't help; 64 or more keys per step was slower. Beware: if you fix an address to test memory, the compiler moves the multiply out of the loop too.\n- Not tried: skip q @ k for blocks that are fully masked (about half of causal, most of sliding-window). Keep the multiply with v, or an infinity or NaN in a masked value no longer gives NaN as it does in plain tinygrad.\n"
+  },
+  {
+   "round": 2,
+   "reported_program": "causal",
+   "reported_chip": "CL",
+   "tokens": 179140,
+   "tries": [
+    {
+     "number": 1,
+     "accepted": true,
+     "idea": "Skip whole blocks of scores and weights that the mask throws away.",
+     "changed": [
+      "skip_masked.py"
+     ],
+     "lines": [
+      597,
+      790
+     ],
+     "speedup": {
+      "CL": 1.2085
+     },
+     "over_plain": {
+      "CL": 3.3589
+     },
+     "reason": "Accepted.",
+     "ms": {
+      "CL": {
+       "normal": {
+        "plain": 37.6109,
+        "before": 17.1082,
+        "after": 17.0515
+       },
+       "normal-small-heads": {
+        "plain": 126.6728,
+        "before": 20.9306,
+        "after": 20.7246
+       },
+       "causal": {
+        "plain": 75.7831,
+        "before": 17.3985,
+        "after": 10.7648
+       },
+       "sliding-window": {
+        "plain": 157.0175,
+        "before": 21.9681,
+        "after": 9.3986
+       },
+       "grouped-query": {
+        "plain": 41.1298,
+        "before": 19.4267,
+        "after": 19.6619
+       },
+       "linear": {
+        "plain": 7.2228,
+        "before": 4.7931,
+        "after": 4.7515
+       },
+       "gated-deltanet-token": {
+        "plain": 1.1925,
+        "before": 1.2303,
+        "after": 1.2466
+       }
+      }
+     }
+    }
+   ],
+   "lesson": "- *Skip masked blocks* (`skip_masked`, Intel). The mask's formula tells if a whole block is masked, and then its loop runs zero times. Causal went from about 16 to 9 ms, sliding-window gained more. All lanes must skip together.\n- `0 * v` must stay NaN for a bad v. One look through v (0.26 ms) decides that, far cheaper than multiplying. Do it row by row: one big reduce took 12 ms.\n- The mask has to be noted at the reduce, in `graph`. A note on the weights adds buffers, and tinygrad then writes the weights to memory (3.7 ms).\n- Still slow in sliding-window: `q @ k` takes 4.6 ms, probably mostly writing -inf and reading the mask. Very large inputs that overflow 16 bits can give NaN in other rows than plain tinygrad. That was so before this pass too.\n"
+  },
+  {
+   "round": 3,
+   "reported_program": "linear",
+   "reported_chip": "CUDA",
+   "tokens": 205273,
+   "tries": [
+    {
+     "number": 1,
+     "accepted": true,
+     "idea": "Merge overlapping passes, share helpers, and read known masks from their formula.",
+     "changed": [
+      "block_reads.py",
+      "intel_matmul.py",
+      "neighbours.py",
+      "nvidia_matmul.py",
+      "one_kernel.py",
+      "skip_masked.py"
+     ],
+     "lines": [
+      797,
+      733
+     ],
+     "speedup": {
+      "CL": 1.0432,
+      "CUDA": 1.0545
+     },
+     "over_plain": {
+      "CL": 3.5222,
+      "CUDA": 3.3663
+     },
+     "reason": "Accepted.",
+     "ms": {
+      "CL": {
+       "normal": {
+        "plain": 37.5021,
+        "before": 17.2027,
+        "after": 17.1761
+       },
+       "normal-small-heads": {
+        "plain": 126.7679,
+        "before": 20.3135,
+        "after": 20.0974
+       },
+       "causal": {
+        "plain": 75.6788,
+        "before": 10.817,
+        "after": 10.9425
+       },
+       "sliding-window": {
+        "plain": 157.3191,
+        "before": 9.4208,
+        "after": 7.4273
+       },
+       "grouped-query": {
+        "plain": 40.5822,
+        "before": 19.5517,
+        "after": 19.3316
+       },
+       "linear": {
+        "plain": 7.1923,
+        "before": 4.7439,
+        "after": 4.7192
+       },
+       "gated-deltanet-token": {
+        "plain": 1.2307,
+        "before": 1.2308,
+        "after": 1.1812
+       }
+      },
+      "CUDA": {
+       "normal": {
+        "plain": 2.6594,
+        "before": 0.9323,
+        "after": 0.8418
+       },
+       "normal-small-heads": {
+        "plain": 4.7733,
+        "before": 0.9261,
+        "after": 0.8747
+       },
+       "causal": {
+        "plain": 2.777,
+        "before": 0.9714,
+        "after": 0.9238
+       },
+       "sliding-window": {
+        "plain": 5.2045,
+        "before": 0.989,
+        "after": 0.9291
+       },
+       "grouped-query": {
+        "plain": 9.5689,
+        "before": 0.9235,
+        "after": 0.828
+       },
+       "linear": {
+        "plain": 0.6917,
+        "before": 0.4699,
+        "after": 0.4729
+       },
+       "gated-deltanet-token": {
+        "plain": 0.2335,
+        "before": 0.2331,
+        "after": 0.2339
+       }
+      }
+     }
+    }
+   ],
+   "lesson": "- Trimming worked by merging: `nvidia_matmul` is now one function in `neighbours`, Intel's two matmul/read passes share their helpers, and `one_kernel` lets tinygrad handle vectors of 4 instead of listing numbers one by one.\n- Knowing that `Tensor.ones` holds only ones took sliding-window on Intel from about 8.7 to 6.8 ms: the mask is no longer read from memory. The table itself is still filled. Leave tables that were partly overwritten alone.\n- Checking maximums and sums for NaN once, up front, replaced fiddly per-row code in `skip_masked`. It costs about 0.25 ms. tinygrad splits a kernel that reads more than 3 buffers in the middle, so notes about masks must sit outside the softmax.\n- In `one_kernel`, 32 keys per step still earns its line (16 is 10% slower). Bigger teams of lanes and reads of 8 instead of 4 columns bring 2% or less.\n"
+  },
+  {
+   "round": 4,
+   "reported_program": "causal-1000-tokens",
+   "reported_chip": "CUDA",
+   "tokens": 174971,
+   "tries": [
+    {
+     "number": 1,
+     "accepted": true,
+     "idea": "Pad uneven matrix multiplies to whole tiles, mask the extra keys",
+     "changed": [
+      "even_sizes.py",
+      "one_kernel.py"
+     ],
+     "lines": [
+      738,
+      898
+     ],
+     "speedup": {
+      "CL": 1.2691,
+      "CUDA": 1.5353
+     },
+     "over_plain": {
+      "CL": 4.1113,
+      "CUDA": 4.2181
+     },
+     "reason": "Accepted.",
+     "ms": {
+      "CL": {
+       "normal": {
+        "plain": 37.2183,
+        "before": 16.9655,
+        "after": 17.093
+       },
+       "normal-small-heads": {
+        "plain": 126.4211,
+        "before": 20.8492,
+        "after": 20.8041
+       },
+       "causal": {
+        "plain": 75.5546,
+        "before": 10.9862,
+        "after": 10.8862
+       },
+       "sliding-window": {
+        "plain": 153.9592,
+        "before": 7.6376,
+        "after": 7.5125
+       },
+       "grouped-query": {
+        "plain": 40.8139,
+        "before": 19.5427,
+        "after": 19.4897
+       },
+       "linear": {
+        "plain": 7.137,
+        "before": 4.7474,
+        "after": 4.7265
+       },
+       "gated-deltanet-token": {
+        "plain": 1.2351,
+        "before": 1.2204,
+        "after": 1.2343
+       },
+       "causal-1000-tokens": {
+        "plain": 182.0994,
+        "before": 87.9499,
+        "after": 13.2849
+       }
+      },
+      "CUDA": {
+       "normal": {
+        "plain": 2.6708,
+        "before": 0.9283,
+        "after": 0.8445
+       },
+       "normal-small-heads": {
+        "plain": 4.7822,
+        "before": 0.9344,
+        "after": 0.8778
+       },
+       "causal": {
+        "plain": 2.7773,
+        "before": 0.9688,
+        "after": 0.9108
+       },
+       "sliding-window": {
+        "plain": 5.2013,
+        "before": 0.9871,
+        "after": 0.9251
+       },
+       "grouped-query": {
+        "plain": 9.5835,
+        "before": 0.9291,
+        "after": 0.8276
+       },
+       "linear": {
+        "plain": 0.7331,
+        "before": 0.5133,
+        "after": 0.5259
+       },
+       "gated-deltanet-token": {
+        "plain": 0.2559,
+        "before": 0.2562,
+        "after": 0.2579
+       },
+       "causal-1000-tokens": {
+        "plain": 25.7941,
+        "before": 26.0056,
+        "after": 1.2178
+       }
+      }
+     }
+    }
+   ],
+   "lesson": "- *Round uneven sizes up* (`even_sizes`, both chips). Copy inputs into tables padded with zeros, give extra keys a score of -inf, drop the extra answers. Causal with 1,000 / 1,001 tokens: NVIDIA 1.2 / 1.3 ms, Intel 13.3 / 13.3 ms. 32-bit inputs gain too.\n- Rebuild a mask from its formula at the larger size. Simply padding it hid the causal part from `skip_masked`. Round long sizes to 32, not 16: `skip_masked` walks over pairs of blocks. That is also why 1,008 tokens still take 28 ms on Intel, against 11 for 1,024.\n- Linear attention at sizes that divide by 8 is left alone: on Intel the copies cost more than they save. A loop over an odd count (filling a 1,001 x 1,001 mask) ran 1 lane per team; `PADTO` made it over 10 times faster.\n- Known difference: with huge 16-bit inputs, plain loops overflow in single products and give NaN. Tiles add up in 32 bits, so a few of those NaNs become numbers. `one_kernel` also loses a few NaNs at even sizes when inputs hold infinities (probably tiny weights that plain rounds to 0).\n"
+  }
+ ]
+}

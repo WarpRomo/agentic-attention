@@ -331,6 +331,126 @@
    "right": true
   },
   {
+   "program": "normal-250",
+   "kind": "normal",
+   "right": true
+  },
+  {
+   "program": "normal-250",
+   "kind": "large",
+   "right": true
+  },
+  {
+   "program": "normal-250",
+   "kind": "huge",
+   "right": true
+  },
+  {
+   "program": "normal-250",
+   "kind": "infinity",
+   "right": true
+  },
+  {
+   "program": "normal-250",
+   "kind": "nan",
+   "right": true
+  },
+  {
+   "program": "normal-250",
+   "kind": "zeros",
+   "right": true
+  },
+  {
+   "program": "causal-301",
+   "kind": "normal",
+   "right": true
+  },
+  {
+   "program": "causal-301",
+   "kind": "large",
+   "right": true
+  },
+  {
+   "program": "causal-301",
+   "kind": "huge",
+   "right": true
+  },
+  {
+   "program": "causal-301",
+   "kind": "infinity",
+   "right": true
+  },
+  {
+   "program": "causal-301",
+   "kind": "nan",
+   "right": true
+  },
+  {
+   "program": "causal-301",
+   "kind": "zeros",
+   "right": true
+  },
+  {
+   "program": "sliding-window-330",
+   "kind": "normal",
+   "right": true
+  },
+  {
+   "program": "sliding-window-330",
+   "kind": "large",
+   "right": true
+  },
+  {
+   "program": "sliding-window-330",
+   "kind": "huge",
+   "right": true
+  },
+  {
+   "program": "sliding-window-330",
+   "kind": "infinity",
+   "right": true
+  },
+  {
+   "program": "sliding-window-330",
+   "kind": "nan",
+   "right": true
+  },
+  {
+   "program": "sliding-window-330",
+   "kind": "zeros",
+   "right": true
+  },
+  {
+   "program": "all-masked-250",
+   "kind": "normal",
+   "right": true
+  },
+  {
+   "program": "all-masked-250",
+   "kind": "large",
+   "right": true
+  },
+  {
+   "program": "all-masked-250",
+   "kind": "huge",
+   "right": true
+  },
+  {
+   "program": "all-masked-250",
+   "kind": "infinity",
+   "right": true
+  },
+  {
+   "program": "all-masked-250",
+   "kind": "nan",
+   "right": true
+  },
+  {
+   "program": "all-masked-250",
+   "kind": "zeros",
+   "right": true
+  },
+  {
    "program": "grouped-query-128",
    "kind": "normal",
    "right": true
@@ -423,124 +543,264 @@
  ],
  "fast": {
   "normal": {
-   "plain": 37.413,
-   "ours": 17.1995,
+   "plain": 38.19,
+   "ours": 17.6742,
    "compile_seconds": {
     "plain": 0.38,
-    "ours": 0.44
+    "ours": 0.45
    },
-   "torch": 18.3786
+   "spread": {
+    "plain": [
+     37.9012,
+     38.6024
+    ],
+    "ours": [
+     17.4592,
+     17.8024
+    ]
+   },
+   "torch": 16.4985
   },
   "normal-small-heads": {
-   "plain": 124.9681,
-   "ours": 20.255,
+   "plain": 127.1684,
+   "ours": 20.6629,
    "compile_seconds": {
-    "plain": 0.43,
-    "ours": 0.45
+    "plain": 0.65,
+    "ours": 0.46
    },
-   "torch": 26.2933
+   "spread": {
+    "plain": [
+     127.0166,
+     127.3397
+    ],
+    "ours": [
+     19.7056,
+     20.6741
+    ]
+   },
+   "torch": 26.2921
   },
   "causal": {
-   "plain": 75.706,
-   "ours": 17.6506,
+   "plain": 75.8844,
+   "ours": 10.9384,
    "compile_seconds": {
     "plain": 0.59,
-    "ours": 0.48
+    "ours": 0.6
    },
-   "torch": 10.7962
+   "spread": {
+    "plain": [
+     75.6552,
+     76.0023
+    ],
+    "ours": [
+     10.8822,
+     11.1098
+    ]
+   },
+   "torch": 10.8195
   },
   "sliding-window": {
-   "plain": 155.0177,
-   "ours": 21.73,
+   "plain": 158.3111,
+   "ours": 7.4169,
    "compile_seconds": {
-    "plain": 0.86,
-    "ours": 0.53
+    "plain": 0.87,
+    "ours": 0.63
    },
-   "torch": 65.1323
+   "spread": {
+    "plain": [
+     158.0292,
+     158.6822
+    ],
+    "ours": [
+     7.3238,
+     7.6941
+    ]
+   },
+   "torch": 39.0118
   },
   "grouped-query": {
-   "plain": 40.9319,
-   "ours": 20.2464,
+   "plain": 41.251,
+   "ours": 20.3082,
    "compile_seconds": {
     "plain": 0.31,
-    "ours": 0.45
+    "ours": 0.46
    },
-   "torch": 18.928
+   "spread": {
+    "plain": [
+     41.1407,
+     41.734
+    ],
+    "ours": [
+     19.9749,
+     21.021
+    ]
+   },
+   "torch": 16.9615
   },
   "linear": {
-   "plain": 7.7733,
-   "ours": 5.0252,
+   "plain": 7.3669,
+   "ours": 4.9037,
    "compile_seconds": {
     "plain": 0.35,
-    "ours": 0.44
+    "ours": 0.45
    },
-   "torch": 2.7604
+   "spread": {
+    "plain": [
+     7.3004,
+     7.4211
+    ],
+    "ours": [
+     4.8285,
+     5.0266
+    ]
+   },
+   "torch": 2.7511
   },
   "gated-deltanet-token": {
-   "plain": 1.254,
-   "ours": 1.2884,
+   "plain": 1.3275,
+   "ours": 1.315,
    "compile_seconds": {
     "plain": 0.17,
-    "ours": 0.14
+    "ours": 0.15
    },
-   "torch": 3.0469
+   "spread": {
+    "plain": [
+     1.2818,
+     1.3674
+    ],
+    "ours": [
+     1.3097,
+     1.3364
+    ]
+   },
+   "torch": 3.0123
+  },
+  "causal-1000-tokens": {
+   "plain": 182.8395,
+   "ours": 13.2503,
+   "compile_seconds": {
+    "plain": 0.92,
+    "ours": 0.68
+   },
+   "spread": {
+    "plain": [
+     182.6959,
+     182.918
+    ],
+    "ours": [
+     13.212,
+     13.3658
+    ]
+   },
+   "torch": 10.7528
   }
  },
  "lean": {
-  "lines": 317,
-  "average": 2.79,
+  "lines": 899,
   "passes": {
    "block_reads": {
-    "lines": 77,
-    "average": 1.296,
+    "lines": 78,
+    "average": 1.168,
     "gain": {
-     "normal": 1.514,
-     "normal-small-heads": 1.242,
-     "causal": 1.444,
-     "sliding-window": 1.33,
-     "grouped-query": 1.417,
-     "linear": 1.161,
-     "gated-deltanet-token": 1.036
-    }
+     "normal": 1.516,
+     "normal-small-heads": 1.231,
+     "causal": 1.063,
+     "sliding-window": 0.965,
+     "grouped-query": 1.411,
+     "linear": 1.162,
+     "gated-deltanet-token": 1.036,
+     "causal-1000-tokens": 1.062
+    },
+    "off": [
+     "block_reads"
+    ]
+   },
+   "even_sizes": {
+    "lines": 159,
+    "average": 1.267,
+    "gain": {
+     "normal": 1.004,
+     "normal-small-heads": 0.991,
+     "causal": 1.0,
+     "sliding-window": 1.03,
+     "grouped-query": 0.996,
+     "linear": 0.998,
+     "gated-deltanet-token": 0.982,
+     "causal-1000-tokens": 6.644
+    },
+    "off": [
+     "even_sizes"
+    ]
    },
    "intel_matmul": {
-    "lines": 88,
-    "average": 2.037,
+    "lines": 81,
+    "average": 2.563,
     "gain": {
-     "normal": 2.078,
-     "normal-small-heads": 1.99,
-     "causal": 4.118,
-     "sliding-window": 3.573,
-     "grouped-query": 1.802,
-     "linear": 1.284,
-     "gated-deltanet-token": 1.034
-    }
+     "normal": 2.069,
+     "normal-small-heads": 1.974,
+     "causal": 6.72,
+     "sliding-window": 10.216,
+     "grouped-query": 1.793,
+     "linear": 1.297,
+     "gated-deltanet-token": 1.015,
+     "causal-1000-tokens": 2.815
+    },
+    "off": [
+     "intel_matmul",
+     "skip_masked"
+    ]
    },
    "neighbours": {
-    "lines": 60,
-    "average": 1.699,
+    "lines": 89,
+    "average": 2.044,
     "gain": {
-     "normal": 1.111,
-     "normal-small-heads": 5.112,
-     "causal": 1.129,
-     "sliding-window": 4.55,
-     "grouped-query": 1.094,
-     "linear": 1.226,
-     "gated-deltanet-token": 1.043
-    }
+     "normal": 1.12,
+     "normal-small-heads": 4.987,
+     "causal": 1.828,
+     "sliding-window": 12.952,
+     "grouped-query": 1.119,
+     "linear": 1.232,
+     "gated-deltanet-token": 1.023,
+     "causal-1000-tokens": 1.634
+    },
+    "off": [
+     "neighbours",
+     "skip_masked"
+    ]
    },
    "shared_heads": {
     "lines": 34,
-    "average": 1.107,
+    "average": 1.086,
     "gain": {
-     "normal": 1.004,
-     "normal-small-heads": 1.003,
-     "causal": 1.006,
-     "sliding-window": 1.018,
-     "grouped-query": 1.998,
-     "linear": 0.994,
-     "gated-deltanet-token": 0.993
-    }
+     "normal": 0.989,
+     "normal-small-heads": 0.981,
+     "causal": 1.017,
+     "sliding-window": 1.005,
+     "grouped-query": 1.951,
+     "linear": 1.005,
+     "gated-deltanet-token": 1.002,
+     "causal-1000-tokens": 0.991
+    },
+    "off": [
+     "shared_heads"
+    ]
+   },
+   "skip_masked": {
+    "lines": 194,
+    "average": 1.261,
+    "gain": {
+     "normal": 0.996,
+     "normal-small-heads": 0.986,
+     "causal": 1.65,
+     "sliding-window": 2.907,
+     "grouped-query": 0.989,
+     "linear": 1.009,
+     "gated-deltanet-token": 0.946,
+     "causal-1000-tokens": 1.44
+    },
+    "off": [
+     "skip_masked"
+    ]
    }
   }
  },
@@ -551,8 +811,1353 @@
   "system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39"
  },
  "commands": {
-  "correct": "python evaluate.py --chip intel --only correct fast --torch <python with PyTorch>",
-  "fast": "python evaluate.py --chip intel --only correct fast --torch <python with PyTorch>",
-  "lean": "python evaluate.py --chip intel --torch <python with PyTorch>"
+  "correct": "python evaluate.py --chip intel --torch <python with PyTorch>",
+  "fast": "python evaluate.py --chip intel --torch <python with PyTorch>",
+  "lean": "python evaluate.py --chip intel --torch <python with PyTorch>",
+  "history": "python evaluate.py --chip intel --torch <python with PyTorch>",
+  "beam": "python evaluate.py --chip intel --only beam --beam 2"
+ },
+ "history": {
+  "1-by-hand": {
+   "lines": 135,
+   "ms": {
+    "normal": {
+     "plain": 37.6671,
+     "ours": 29.2982,
+     "compile_seconds": {
+      "plain": 0.37,
+      "ours": 0.34
+     },
+     "spread": {
+      "plain": [
+       37.5581,
+       37.6762
+      ],
+      "ours": [
+       29.0313,
+       29.4529
+      ]
+     }
+    },
+    "normal-small-heads": {
+     "plain": 126.9456,
+     "ours": 116.1167,
+     "compile_seconds": {
+      "plain": 0.64,
+      "ours": 0.6
+     },
+     "spread": {
+      "plain": [
+       126.6051,
+       127.129
+      ],
+      "ours": [
+       116.0763,
+       116.2456
+      ]
+     }
+    },
+    "causal": {
+     "plain": 76.1064,
+     "ours": 67.7488,
+     "compile_seconds": {
+      "plain": 0.59,
+      "ours": 0.55
+     },
+     "spread": {
+      "plain": [
+       75.9719,
+       77.402
+      ],
+      "ours": [
+       67.5632,
+       68.0414
+      ]
+     }
+    },
+    "sliding-window": {
+     "plain": 154.2599,
+     "ours": 142.8473,
+     "compile_seconds": {
+      "plain": 0.84,
+      "ours": 0.8
+     },
+     "spread": {
+      "plain": [
+       153.6506,
+       154.3369
+      ],
+      "ours": [
+       142.5607,
+       143.2668
+      ]
+     }
+    },
+    "grouped-query": {
+     "plain": 41.2863,
+     "ours": 34.5809,
+     "compile_seconds": {
+      "plain": 0.3,
+      "ours": 0.29
+     },
+     "spread": {
+      "plain": [
+       41.1349,
+       42.5387
+      ],
+      "ours": [
+       34.4457,
+       34.8335
+      ]
+     }
+    },
+    "linear": {
+     "plain": 7.5133,
+     "ours": 4.8861,
+     "compile_seconds": {
+      "plain": 0.33,
+      "ours": 0.36
+     },
+     "spread": {
+      "plain": [
+       7.4689,
+       7.6588
+      ],
+      "ours": [
+       4.803,
+       5.0043
+      ]
+     }
+    },
+    "gated-deltanet-token": {
+     "plain": 1.4413,
+     "ours": 1.2444,
+     "compile_seconds": {
+      "plain": 0.17,
+      "ours": 0.16
+     },
+     "spread": {
+      "plain": [
+       1.4211,
+       1.5346
+      ],
+      "ours": [
+       1.2076,
+       1.2487
+      ]
+     }
+    },
+    "causal-1000-tokens": {
+     "plain": 182.325,
+     "ours": 169.7957,
+     "compile_seconds": {
+      "plain": 0.91,
+      "ours": 1.09
+     },
+     "spread": {
+      "plain": [
+       182.3053,
+       182.5043
+      ],
+      "ours": [
+       169.7342,
+       169.9973
+      ]
+     }
+    }
+   }
+  },
+  "2-first-agents": {
+   "lines": 251,
+   "ms": {
+    "normal": {
+     "plain": 37.647,
+     "ours": 26.1531,
+     "compile_seconds": {
+      "plain": 0.37,
+      "ours": 0.36
+     },
+     "spread": {
+      "plain": [
+       37.4161,
+       37.9715
+      ],
+      "ours": [
+       26.0647,
+       26.2707
+      ]
+     }
+    },
+    "normal-small-heads": {
+     "plain": 126.9771,
+     "ours": 30.908,
+     "compile_seconds": {
+      "plain": 0.64,
+      "ours": 0.35
+     },
+     "spread": {
+      "plain": [
+       126.9108,
+       127.2608
+      ],
+      "ours": [
+       30.6141,
+       31.1784
+      ]
+     }
+    },
+    "causal": {
+     "plain": 76.0385,
+     "ours": 28.9002,
+     "compile_seconds": {
+      "plain": 0.59,
+      "ours": 0.4
+     },
+     "spread": {
+      "plain": [
+       75.9809,
+       76.6967
+      ],
+      "ours": [
+       28.4718,
+       29.2534
+      ]
+     }
+    },
+    "sliding-window": {
+     "plain": 154.5943,
+     "ours": 53.6581,
+     "compile_seconds": {
+      "plain": 0.84,
+      "ours": 0.48
+     },
+     "spread": {
+      "plain": [
+       153.529,
+       155.011
+      ],
+      "ours": [
+       53.3134,
+       53.6905
+      ]
+     }
+    },
+    "grouped-query": {
+     "plain": 41.4224,
+     "ours": 36.7575,
+     "compile_seconds": {
+      "plain": 0.31,
+      "ours": 0.31
+     },
+     "spread": {
+      "plain": [
+       41.1934,
+       41.7778
+      ],
+      "ours": [
+       36.4257,
+       36.8325
+      ]
+     }
+    },
+    "linear": {
+     "plain": 7.4953,
+     "ours": 4.7744,
+     "compile_seconds": {
+      "plain": 0.33,
+      "ours": 0.37
+     },
+     "spread": {
+      "plain": [
+       7.4642,
+       7.5536
+      ],
+      "ours": [
+       4.7517,
+       4.8715
+      ]
+     }
+    },
+    "gated-deltanet-token": {
+     "plain": 1.4658,
+     "ours": 1.2528,
+     "compile_seconds": {
+      "plain": 0.16,
+      "ours": 0.15
+     },
+     "spread": {
+      "plain": [
+       1.3822,
+       1.5611
+      ],
+      "ours": [
+       1.2367,
+       1.2623
+      ]
+     }
+    },
+    "causal-1000-tokens": {
+     "plain": 182.7483,
+     "ours": 29.1078,
+     "compile_seconds": {
+      "plain": 0.9,
+      "ours": 0.52
+     },
+     "spread": {
+      "plain": [
+       182.61,
+       182.8992
+      ],
+      "ours": [
+       29.0668,
+       29.364
+      ]
+     }
+    }
+   }
+  },
+  "3-merged": {
+   "lines": 317,
+   "ms": {
+    "normal": {
+     "plain": 37.5649,
+     "ours": 17.6275,
+     "compile_seconds": {
+      "plain": 0.37,
+      "ours": 0.43
+     },
+     "spread": {
+      "plain": [
+       37.5177,
+       38.2145
+      ],
+      "ours": [
+       17.4888,
+       17.8181
+      ]
+     }
+    },
+    "normal-small-heads": {
+     "plain": 127.0379,
+     "ours": 21.2273,
+     "compile_seconds": {
+      "plain": 0.64,
+      "ours": 0.45
+     },
+     "spread": {
+      "plain": [
+       126.5831,
+       127.1033
+      ],
+      "ours": [
+       21.1004,
+       21.4339
+      ]
+     }
+    },
+    "causal": {
+     "plain": 76.0438,
+     "ours": 17.9178,
+     "compile_seconds": {
+      "plain": 0.59,
+      "ours": 0.48
+     },
+     "spread": {
+      "plain": [
+       75.8854,
+       76.3767
+      ],
+      "ours": [
+       17.691,
+       18.4099
+      ]
+     }
+    },
+    "sliding-window": {
+     "plain": 153.5337,
+     "ours": 21.6465,
+     "compile_seconds": {
+      "plain": 0.85,
+      "ours": 0.52
+     },
+     "spread": {
+      "plain": [
+       153.424,
+       154.41
+      ],
+      "ours": [
+       21.5478,
+       21.7944
+      ]
+     }
+    },
+    "grouped-query": {
+     "plain": 41.6213,
+     "ours": 20.5688,
+     "compile_seconds": {
+      "plain": 0.31,
+      "ours": 0.44
+     },
+     "spread": {
+      "plain": [
+       41.1961,
+       43.2729
+      ],
+      "ours": [
+       20.0963,
+       24.3849
+      ]
+     }
+    },
+    "linear": {
+     "plain": 7.4647,
+     "ours": 4.9821,
+     "compile_seconds": {
+      "plain": 0.34,
+      "ours": 0.43
+     },
+     "spread": {
+      "plain": [
+       7.4536,
+       7.608
+      ],
+      "ours": [
+       4.9414,
+       4.9886
+      ]
+     }
+    },
+    "gated-deltanet-token": {
+     "plain": 1.2697,
+     "ours": 1.2829,
+     "compile_seconds": {
+      "plain": 0.16,
+      "ours": 0.15
+     },
+     "spread": {
+      "plain": [
+       1.2619,
+       1.2935
+      ],
+      "ours": [
+       1.263,
+       1.3065
+      ]
+     }
+    },
+    "causal-1000-tokens": {
+     "plain": 182.4987,
+     "ours": 182.5707,
+     "compile_seconds": {
+      "plain": 0.9,
+      "ours": 0.87
+     },
+     "spread": {
+      "plain": [
+       182.4961,
+       183.1291
+      ],
+      "ours": [
+       182.5397,
+       182.6097
+      ]
+     }
+    }
+   }
+  },
+  "4-round-1": {
+   "lines": 597,
+   "ms": {
+    "normal": {
+     "plain": 37.966,
+     "ours": 17.6538,
+     "compile_seconds": {
+      "plain": 0.37,
+      "ours": 0.43
+     },
+     "spread": {
+      "plain": [
+       37.9443,
+       38.1185
+      ],
+      "ours": [
+       17.4653,
+       17.8518
+      ]
+     }
+    },
+    "normal-small-heads": {
+     "plain": 126.8531,
+     "ours": 21.1135,
+     "compile_seconds": {
+      "plain": 0.64,
+      "ours": 0.45
+     },
+     "spread": {
+      "plain": [
+       126.8289,
+       127.0503
+      ],
+      "ours": [
+       20.8773,
+       21.2981
+      ]
+     }
+    },
+    "causal": {
+     "plain": 76.0218,
+     "ours": 17.953,
+     "compile_seconds": {
+      "plain": 0.58,
+      "ours": 0.48
+     },
+     "spread": {
+      "plain": [
+       75.9646,
+       76.1485
+      ],
+      "ours": [
+       17.7278,
+       18.0937
+      ]
+     }
+    },
+    "sliding-window": {
+     "plain": 154.552,
+     "ours": 22.3501,
+     "compile_seconds": {
+      "plain": 0.84,
+      "ours": 0.52
+     },
+     "spread": {
+      "plain": [
+       153.2737,
+       155.1242
+      ],
+      "ours": [
+       22.1866,
+       22.4585
+      ]
+     }
+    },
+    "grouped-query": {
+     "plain": 41.0978,
+     "ours": 21.1964,
+     "compile_seconds": {
+      "plain": 0.31,
+      "ours": 0.45
+     },
+     "spread": {
+      "plain": [
+       41.0668,
+       42.6085
+      ],
+      "ours": [
+       21.0048,
+       24.3178
+      ]
+     }
+    },
+    "linear": {
+     "plain": 7.8698,
+     "ours": 5.1229,
+     "compile_seconds": {
+      "plain": 0.33,
+      "ours": 0.43
+     },
+     "spread": {
+      "plain": [
+       7.8528,
+       7.8791
+      ],
+      "ours": [
+       4.9355,
+       5.1305
+      ]
+     }
+    },
+    "gated-deltanet-token": {
+     "plain": 1.4742,
+     "ours": 1.3191,
+     "compile_seconds": {
+      "plain": 0.16,
+      "ours": 0.14
+     },
+     "spread": {
+      "plain": [
+       1.3462,
+       1.6069
+      ],
+      "ours": [
+       1.3143,
+       1.6785
+      ]
+     }
+    },
+    "causal-1000-tokens": {
+     "plain": 182.9581,
+     "ours": 182.8489,
+     "compile_seconds": {
+      "plain": 0.9,
+      "ours": 0.88
+     },
+     "spread": {
+      "plain": [
+       182.7813,
+       183.0482
+      ],
+      "ours": [
+       182.7697,
+       182.9006
+      ]
+     }
+    }
+   }
+  },
+  "5-round-2": {
+   "lines": 797,
+   "ms": {
+    "normal": {
+     "plain": 37.7514,
+     "ours": 17.2265,
+     "compile_seconds": {
+      "plain": 0.37,
+      "ours": 0.44
+     },
+     "spread": {
+      "plain": [
+       37.5469,
+       39.1969
+      ],
+      "ours": [
+       17.18,
+       17.6923
+      ]
+     }
+    },
+    "normal-small-heads": {
+     "plain": 126.9989,
+     "ours": 21.1981,
+     "compile_seconds": {
+      "plain": 0.64,
+      "ours": 0.45
+     },
+     "spread": {
+      "plain": [
+       126.8682,
+       127.1161
+      ],
+      "ours": [
+       21.1214,
+       21.2718
+      ]
+     }
+    },
+    "causal": {
+     "plain": 75.8944,
+     "ours": 10.9367,
+     "compile_seconds": {
+      "plain": 0.58,
+      "ours": 0.57
+     },
+     "spread": {
+      "plain": [
+       75.823,
+       76.4356
+      ],
+      "ours": [
+       10.7413,
+       11.3956
+      ]
+     }
+    },
+    "sliding-window": {
+     "plain": 154.1667,
+     "ours": 9.4911,
+     "compile_seconds": {
+      "plain": 0.84,
+      "ours": 0.62
+     },
+     "spread": {
+      "plain": [
+       153.3119,
+       154.3594
+      ],
+      "ours": [
+       9.4348,
+       9.552
+      ]
+     }
+    },
+    "grouped-query": {
+     "plain": 41.7796,
+     "ours": 21.0645,
+     "compile_seconds": {
+      "plain": 0.31,
+      "ours": 0.45
+     },
+     "spread": {
+      "plain": [
+       41.2974,
+       42.9658
+      ],
+      "ours": [
+       20.7332,
+       24.3528
+      ]
+     }
+    },
+    "linear": {
+     "plain": 7.5301,
+     "ours": 4.8881,
+     "compile_seconds": {
+      "plain": 0.33,
+      "ours": 0.44
+     },
+     "spread": {
+      "plain": [
+       7.53,
+       7.5934
+      ],
+      "ours": [
+       4.8283,
+       4.9283
+      ]
+     }
+    },
+    "gated-deltanet-token": {
+     "plain": 1.2747,
+     "ours": 1.2969,
+     "compile_seconds": {
+      "plain": 0.16,
+      "ours": 0.15
+     },
+     "spread": {
+      "plain": [
+       1.2739,
+       1.3212
+      ],
+      "ours": [
+       1.2732,
+       1.3641
+      ]
+     }
+    },
+    "causal-1000-tokens": {
+     "plain": 184.5685,
+     "ours": 185.3069,
+     "compile_seconds": {
+      "plain": 0.91,
+      "ours": 0.97
+     },
+     "spread": {
+      "plain": [
+       184.382,
+       184.9886
+      ],
+      "ours": [
+       185.2391,
+       185.4674
+      ]
+     }
+    }
+   }
+  },
+  "6-round-3": {
+   "lines": 738,
+   "ms": {
+    "normal": {
+     "plain": 37.5405,
+     "ours": 17.2284,
+     "compile_seconds": {
+      "plain": 0.37,
+      "ours": 0.44
+     },
+     "spread": {
+      "plain": [
+       37.413,
+       37.8094
+      ],
+      "ours": [
+       16.7894,
+       17.5219
+      ]
+     }
+    },
+    "normal-small-heads": {
+     "plain": 126.9241,
+     "ours": 21.3676,
+     "compile_seconds": {
+      "plain": 0.64,
+      "ours": 0.45
+     },
+     "spread": {
+      "plain": [
+       126.8547,
+       127.2123
+      ],
+      "ours": [
+       21.2667,
+       21.6452
+      ]
+     }
+    },
+    "causal": {
+     "plain": 76.0897,
+     "ours": 11.603,
+     "compile_seconds": {
+      "plain": 0.59,
+      "ours": 0.59
+     },
+     "spread": {
+      "plain": [
+       76.0144,
+       76.7488
+      ],
+      "ours": [
+       11.326,
+       11.6718
+      ]
+     }
+    },
+    "sliding-window": {
+     "plain": 155.1423,
+     "ours": 7.6252,
+     "compile_seconds": {
+      "plain": 0.84,
+      "ours": 0.62
+     },
+     "spread": {
+      "plain": [
+       153.7829,
+       155.2589
+      ],
+      "ours": [
+       7.43,
+       7.7128
+      ]
+     }
+    },
+    "grouped-query": {
+     "plain": 41.4664,
+     "ours": 21.665,
+     "compile_seconds": {
+      "plain": 0.3,
+      "ours": 0.47
+     },
+     "spread": {
+      "plain": [
+       41.2513,
+       41.4698
+      ],
+      "ours": [
+       20.2753,
+       26.5256
+      ]
+     }
+    },
+    "linear": {
+     "plain": 7.8614,
+     "ours": 5.1852,
+     "compile_seconds": {
+      "plain": 0.33,
+      "ours": 0.44
+     },
+     "spread": {
+      "plain": [
+       7.7984,
+       8.0471
+      ],
+      "ours": [
+       5.0115,
+       5.2509
+      ]
+     }
+    },
+    "gated-deltanet-token": {
+     "plain": 1.275,
+     "ours": 1.2654,
+     "compile_seconds": {
+      "plain": 0.16,
+      "ours": 0.15
+     },
+     "spread": {
+      "plain": [
+       1.2673,
+       1.2838
+      ],
+      "ours": [
+       1.2646,
+       1.2898
+      ]
+     }
+    },
+    "causal-1000-tokens": {
+     "plain": 182.6786,
+     "ours": 88.7723,
+     "compile_seconds": {
+      "plain": 0.91,
+      "ours": 0.65
+     },
+     "spread": {
+      "plain": [
+       182.5655,
+       183.003
+      ],
+      "ours": [
+       88.6806,
+       89.0685
+      ]
+     }
+    }
+   }
+  },
+  "7-round-4": {
+   "lines": 899,
+   "ms": {
+    "normal": {
+     "plain": 38.2723,
+     "ours": 17.3523,
+     "compile_seconds": {
+      "plain": 0.37,
+      "ours": 0.44
+     },
+     "spread": {
+      "plain": [
+       37.3732,
+       38.5133
+      ],
+      "ours": [
+       17.1776,
+       17.3562
+      ]
+     }
+    },
+    "normal-small-heads": {
+     "plain": 126.9519,
+     "ours": 21.373,
+     "compile_seconds": {
+      "plain": 0.64,
+      "ours": 0.46
+     },
+     "spread": {
+      "plain": [
+       126.9446,
+       127.2795
+      ],
+      "ours": [
+       21.2506,
+       21.4613
+      ]
+     }
+    },
+    "causal": {
+     "plain": 76.2802,
+     "ours": 11.1593,
+     "compile_seconds": {
+      "plain": 0.58,
+      "ours": 0.59
+     },
+     "spread": {
+      "plain": [
+       76.057,
+       76.5881
+      ],
+      "ours": [
+       11.0788,
+       11.6857
+      ]
+     }
+    },
+    "sliding-window": {
+     "plain": 154.6508,
+     "ours": 7.7916,
+     "compile_seconds": {
+      "plain": 0.84,
+      "ours": 0.62
+     },
+     "spread": {
+      "plain": [
+       153.0668,
+       154.8411
+      ],
+      "ours": [
+       7.6402,
+       7.807
+      ]
+     }
+    },
+    "grouped-query": {
+     "plain": 41.7873,
+     "ours": 21.8418,
+     "compile_seconds": {
+      "plain": 0.31,
+      "ours": 0.45
+     },
+     "spread": {
+      "plain": [
+       41.2966,
+       42.0951
+      ],
+      "ours": [
+       20.7072,
+       24.2425
+      ]
+     }
+    },
+    "linear": {
+     "plain": 7.4375,
+     "ours": 4.8587,
+     "compile_seconds": {
+      "plain": 0.33,
+      "ours": 0.44
+     },
+     "spread": {
+      "plain": [
+       7.38,
+       7.4377
+      ],
+      "ours": [
+       4.8038,
+       4.9127
+      ]
+     }
+    },
+    "gated-deltanet-token": {
+     "plain": 1.3525,
+     "ours": 1.3327,
+     "compile_seconds": {
+      "plain": 0.16,
+      "ours": 0.15
+     },
+     "spread": {
+      "plain": [
+       1.2833,
+       1.6043
+      ],
+      "ours": [
+       1.277,
+       1.7065
+      ]
+     }
+    },
+    "causal-1000-tokens": {
+     "plain": 183.036,
+     "ours": 13.3859,
+     "compile_seconds": {
+      "plain": 0.9,
+      "ours": 0.66
+     },
+     "spread": {
+      "plain": [
+       182.8999,
+       183.1245
+      ],
+      "ours": [
+       13.1181,
+       13.5274
+      ]
+     }
+    }
+   }
+  },
+  "loop rules only": {
+   "lines": 282,
+   "ms": {
+    "normal": {
+     "plain": 37.9797,
+     "ours": 17.2878,
+     "compile_seconds": {
+      "plain": 0.37,
+      "ours": 0.44
+     },
+     "spread": {
+      "plain": [
+       37.9143,
+       38.6941
+      ],
+      "ours": [
+       17.2237,
+       17.6943
+      ]
+     }
+    },
+    "normal-small-heads": {
+     "plain": 127.0472,
+     "ours": 21.0709,
+     "compile_seconds": {
+      "plain": 0.64,
+      "ours": 0.45
+     },
+     "spread": {
+      "plain": [
+       126.7747,
+       127.0518
+      ],
+      "ours": [
+       21.0099,
+       21.1709
+      ]
+     }
+    },
+    "causal": {
+     "plain": 76.1104,
+     "ours": 18.1495,
+     "compile_seconds": {
+      "plain": 0.58,
+      "ours": 0.48
+     },
+     "spread": {
+      "plain": [
+       76.0661,
+       76.2944
+      ],
+      "ours": [
+       17.896,
+       18.3213
+      ]
+     }
+    },
+    "sliding-window": {
+     "plain": 154.9559,
+     "ours": 22.5242,
+     "compile_seconds": {
+      "plain": 0.84,
+      "ours": 0.52
+     },
+     "spread": {
+      "plain": [
+       154.0565,
+       154.9907
+      ],
+      "ours": [
+       22.4309,
+       22.6004
+      ]
+     }
+    },
+    "grouped-query": {
+     "plain": 41.6035,
+     "ours": 21.5993,
+     "compile_seconds": {
+      "plain": 0.31,
+      "ours": 0.46
+     },
+     "spread": {
+      "plain": [
+       41.5291,
+       41.9095
+      ],
+      "ours": [
+       19.9082,
+       24.3321
+      ]
+     }
+    },
+    "linear": {
+     "plain": 7.5247,
+     "ours": 4.9309,
+     "compile_seconds": {
+      "plain": 0.33,
+      "ours": 0.43
+     },
+     "spread": {
+      "plain": [
+       7.4073,
+       7.5462
+      ],
+      "ours": [
+       4.9015,
+       4.9725
+      ]
+     }
+    },
+    "gated-deltanet-token": {
+     "plain": 1.3021,
+     "ours": 1.2933,
+     "compile_seconds": {
+      "plain": 0.16,
+      "ours": 0.15
+     },
+     "spread": {
+      "plain": [
+       1.2864,
+       1.3241
+      ],
+      "ours": [
+       1.2806,
+       1.2949
+      ]
+     }
+    },
+    "causal-1000-tokens": {
+     "plain": 183.1191,
+     "ours": 182.7131,
+     "compile_seconds": {
+      "plain": 0.9,
+      "ours": 0.88
+     },
+     "spread": {
+      "plain": [
+       182.9027,
+       183.2103
+      ],
+      "ours": [
+       182.7094,
+       182.8666
+      ]
+     }
+    }
+   }
+  }
+ },
+ "beam": {
+  "width": 2,
+  "ms": {
+   "normal": {
+    "beam": 29.4018,
+    "ours": 17.5764,
+    "compile_seconds": {
+     "beam": 264.37,
+     "ours": 0.48
+    },
+    "spread": {
+     "beam": [
+      29.4018,
+      29.4018
+     ],
+     "ours": [
+      17.5764,
+      17.5764
+     ]
+    }
+   },
+   "normal-small-heads": {
+    "beam": 33.9042,
+    "ours": 21.2357,
+    "compile_seconds": {
+     "beam": 290.59,
+     "ours": 0.48
+    },
+    "spread": {
+     "beam": [
+      33.9042,
+      33.9042
+     ],
+     "ours": [
+      21.2357,
+      21.2357
+     ]
+    }
+   },
+   "causal": {
+    "beam": 73.4211,
+    "ours": 10.957,
+    "compile_seconds": {
+     "beam": 139.63,
+     "ours": 0.63
+    },
+    "spread": {
+     "beam": [
+      73.4211,
+      73.4211
+     ],
+     "ours": [
+      10.957,
+      10.957
+     ]
+    }
+   },
+   "sliding-window": {
+    "beam": 34.3215,
+    "ours": 7.7767,
+    "compile_seconds": {
+     "beam": 309.19,
+     "ours": 0.65
+    },
+    "spread": {
+     "beam": [
+      34.3215,
+      34.3215
+     ],
+     "ours": [
+      7.7767,
+      7.7767
+     ]
+    }
+   },
+   "grouped-query": {
+    "beam": 30.1171,
+    "ours": 19.8925,
+    "compile_seconds": {
+     "beam": 186.96,
+     "ours": 0.47
+    },
+    "spread": {
+     "beam": [
+      30.1171,
+      30.1171
+     ],
+     "ours": [
+      19.8925,
+      19.8925
+     ]
+    }
+   },
+   "linear": {
+    "beam": 5.0014,
+    "ours": 4.9117,
+    "compile_seconds": {
+     "beam": 285.07,
+     "ours": 0.48
+    },
+    "spread": {
+     "beam": [
+      5.0014,
+      5.0014
+     ],
+     "ours": [
+      4.9117,
+      4.9117
+     ]
+    }
+   },
+   "gated-deltanet-token": {
+    "beam": 0.9869,
+    "ours": 1.3809,
+    "compile_seconds": {
+     "beam": 107.66,
+     "ours": 0.17
+    },
+    "spread": {
+     "beam": [
+      0.9869,
+      0.9869
+     ],
+     "ours": [
+      1.3809,
+      1.3809
+     ]
+    }
+   },
+   "causal-1000-tokens": {
+    "beam": 71.8859,
+    "ours": 13.3475,
+    "compile_seconds": {
+     "beam": 217.11,
+     "ours": 0.7
+    },
+    "spread": {
+     "beam": [
+      71.8859,
+      71.8859
+     ],
+     "ours": [
+      13.3475,
+      13.3475
+     ]
+    }
+   }
+  }
  }
 }
