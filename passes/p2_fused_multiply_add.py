@@ -6,14 +6,20 @@ rounds less, so answers get slightly closer to exact.
 """
 
 from tinygrad.dtype import dtypes
-from tinygrad.uop.ops import Ops, PatternMatcher, UPat, graph_rewrite
+from tinygrad.uop.ops import PatternMatcher, UPat, graph_rewrite
 
-rules = PatternMatcher([
-    (
-        UPat.var("a", dtype=dtypes.half).__mul__(UPat.var("b", dtype=dtypes.half)).cast(dtypes.float),
-        lambda a, b: a.cast(dtypes.float) * b.cast(dtypes.float),
-    ),
-])
+CHIPS = ["CL"]
+
+rules = PatternMatcher(
+    [
+        (
+            UPat.var("a", dtype=dtypes.half)
+            .__mul__(UPat.var("b", dtype=dtypes.half))
+            .cast(dtypes.float),
+            lambda a, b: a.cast(dtypes.float) * b.cast(dtypes.float),
+        ),
+    ]
+)
 
 
 def code(sink, chip):

@@ -1,69 +1,98 @@
 """Time attention with and without our passes, and check that the answers are still right.
 
-    DEV=CL python measure.py --passes intel_block_reads
+DEV=CL python measure.py
 """
 
 import argparse
 import contextlib
+import importlib
 import io
 import json
+import time
 from pathlib import Path
 
 import numpy as np
-from tinygrad import Device, dtypes
+from tinygrad import Device, TinyJit, dtypes
 from tinygrad.helpers import Context, GlobalCounters
 
 import compiler
 import programs
 
 
-def run(fn, args):
-    """Time on the GPU in ms, summed over the kernels it takes."""
+def run(jitted, args):
+    """GPU time in ms, summed over the kernels it takes."""
     GlobalCounters.reset()
     with Context(DEBUG=2), contextlib.redirect_stdout(io.StringIO()):
-        fn(*args).realize()
+        jitted(*args)
         Device[Device.DEFAULT].synchronize()
     return GlobalCounters.time_sum_s * 1000
 
 
-def measure(fn, shapes, passes, repeats=7):
-    """Median GPU time of plain tinygrad and of ours, taking turns, and how far off each answer is."""
-    args = programs.inputs(shapes)
+def check(fn, shapes, passes, dtype=dtypes.half):
+    """Compare our answer and plain tinygrad's with the exact one, worked out in 32 bits."""
+    args = programs.inputs(shapes, dtype)
     exact = fn(*[a.cast(dtypes.float) for a in args]).numpy()
-    times, errors = {"plain": [], "ours": []}, {}
-    for turn in range(2):
-        for name, which in (("plain", []), ("ours", passes)):
-            with compiler.use(which):
-                if turn == 0:
-                    errors[name] = float(np.abs(fn(*args).numpy().astype("f4") - exact).max())
-                run(fn, args)
-                times[name] += [run(fn, args) for _ in range(repeats)]
-    result = {name: round(float(np.median(t)), 3) for name, t in times.items()}
-    result["error_plain"], result["error_ours"] = errors["plain"], errors["ours"]
-    # Allow no more than a little extra rounding next to plain tinygrad in the same precision.
-    result["right"] = bool(errors["ours"] <= 1.5 * errors["plain"] + 1e-3 * np.abs(exact).max())
-    return result
+    plain = fn(*args).numpy().astype("f4")
+    with compiler.use(passes):
+        ours = fn(*args).numpy().astype("f4")
+    error_plain, error_ours = (float(np.abs(x - exact).max()) for x in (plain, ours))
+    # Allow a little extra rounding next to plain tinygrad in the same precision. NaN fails.
+    right = error_ours <= 1.5 * error_plain + 1e-3 * float(np.abs(exact).max())
+    return {"right": bool(right), "error_ours": error_ours, "error_plain": error_plain}
+
+
+def measure(fn, shapes, versions, warm_up=1.5, rounds=12, copies=3):
+    """Time each version (a list of passes). Returns {name: ms} and {name: speedup over the first}.
+
+    Two things make identical code run at different speeds here. A laptop GPU keeps changing its
+    clocks, so versions take turns, run by run, and we compare runs right next to each other. And
+    now and then a big buffer lands somewhere in memory that is twice as fast, for as long as it
+    lives. So every version is compiled 3 times, with its own memory, and the middle one counts.
+    """
+    args, jitted = programs.inputs(shapes), {}
+    for copy in range(copies):
+        for name, passes in versions.items():
+            jitted[name, copy] = TinyJit(lambda *a: fn(*a).realize())
+            with compiler.use(passes):
+                for _ in range(3):  # tinygrad compiles for good on the second run
+                    jitted[name, copy](*args)
+    warm = time.time() + warm_up
+    while time.time() < warm:
+        run(jitted[name, copy], args)
+    times = np.array([[run(j, args) for j in jitted.values()] for _ in range(rounds)])
+    times = times.reshape(rounds, copies, len(versions))
+    ms = np.median(np.median(times, axis=0), axis=0)
+    speedup = np.median(np.median(times[..., :1] / times, axis=0), axis=0)
+    return tuple(dict(zip(versions, x.tolist(), strict=True)) for x in (ms, speedup))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--passes", nargs="*", default=None, help="names in passes/, default all")
-    parser.add_argument("--programs", choices=["practice", "held-out"], default="practice")
-    parser.add_argument("--only", nargs="*")
+    parser.add_argument("--passes", nargs="*", help="names in passes/. Default: all of them")
+    parser.add_argument("--held-out", action="store_true", help="the programs agents never get")
+    parser.add_argument("--only", nargs="*", help="names of programs")
     parser.add_argument("--json", type=Path)
     a = parser.parse_args()
-    folder = compiler.HERE / "passes"
-    paths = [folder / f"{p}.py" for p in a.passes] if a.passes is not None else sorted(folder.glob("*.py"))
-    passes = [compiler.load(p) for p in paths]
-    suite = programs.PRACTICE if a.programs == "practice" else programs.HELD_OUT
+    passes = compiler.saved()
+    if a.passes is not None:
+        passes = [p for p in passes if p.__name__ in a.passes]
+    suite = importlib.import_module("held_out").HELD_OUT if a.held_out else programs.PRACTICE
     results = {}
-    print(f"{'':26}{'plain':>9}{'ours':>9}  speedup")
+    print(f"{Device.DEFAULT:26}{'plain ms':>9}{'ours ms':>9}  speedup")
     for name, (fn, shapes) in suite.items():
         if a.only and name not in a.only:
             continue
-        r = results[name] = measure(fn, shapes, passes)
-        note = "" if r["right"] else f"  WRONG: off by {r['error_ours']:.2g}, plain {r['error_plain']:.2g}"
-        print(f"{name:26}{r['plain']:9.2f}{r['ours']:9.2f}  {r['plain'] / r['ours']:.2f}x{note}", flush=True)
+        ms, faster = measure(fn, shapes, {"plain": [], "ours": passes})
+        r = results[name] = {**ms, "speedup": faster["ours"], **check(fn, shapes, passes)}
+        note = (
+            ""
+            if r["right"]
+            else f"  WRONG: off by {r['error_ours']:.2g}, plain {r['error_plain']:.2g}"
+        )
+        print(
+            f"{name:26}{r['plain']:9.2f}{r['ours']:9.2f}  {r['speedup']:.2f}x{note}",
+            flush=True,
+        )
     if a.json:
         a.json.write_text(json.dumps(results, indent=1) + "\n")
 

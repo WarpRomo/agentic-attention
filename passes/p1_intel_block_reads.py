@@ -10,6 +10,7 @@ from collections import defaultdict
 from tinygrad.dtype import AddrSpace, dtypes
 from tinygrad.uop.ops import AxisType, Ops, PatternMatcher, UOp, UPat
 
+CHIPS = ["CL"]
 LANES = 16
 
 
@@ -22,8 +23,6 @@ def reads(ast):
 
 
 def plan(k):
-    if k.ren.target.device != "CL":
-        return False
     outputs = [r for r in k.rngs if r not in k.reduce_ranges and r.vmax + 1 >= LANES]
     outputs = [r for r in outputs if (r.vmax + 1) % LANES == 0]
     # The axis along which the reads inside the loop walk through memory in order.
@@ -52,8 +51,6 @@ def unroll(k, axis, most):
 
 
 def code(sink, chip):
-    if chip.target.device != "CL":
-        return None
     lanes = [r for r in sink.toposort() if r.op is Ops.RANGE and r.arg == (AxisType.LOCAL, 0)]
     if not lanes or lanes[0].vmax + 1 != LANES:
         return None
@@ -66,14 +63,18 @@ def code(sink, chip):
         offset = sum(p.val for p in parts if p.op is Ops.CONST)
         base = [p for p in parts if p.op is not Ops.CONST and p is not lane]
         in_order = lane in parts and not any(lane in p.ranges for p in base)
+        always = index.get_valid().op is Ops.CONST
         aligned = all(p.divides(2) is not None for p in base) and offset % 2 == 0
-        if buffer.addrspace is AddrSpace.GLOBAL and in_order and aligned and index.get_valid().op is Ops.CONST:
-            groups[buffer, UOp.usum(*base) if base else index.const_like(0), offset % LANES][offset // LANES] = u
+        if buffer.addrspace is AddrSpace.GLOBAL and in_order and aligned and always:
+            first = UOp.usum(*base) if base else index.const_like(0)
+            groups[buffer, first, offset % LANES][offset // LANES] = u
     new = {}
     for (buffer, base, start), members in groups.items():
         waiting = sorted(members)
         while waiting:
-            run = next(n for n in (8, 4, 2, 1) if waiting[:n] == list(range(waiting[0], waiting[0] + n)))
+            run = next(
+                n for n in (8, 4, 2, 1) if waiting[:n] == list(range(waiting[0], waiting[0] + n))
+            )
             at = base + (waiting[0] * LANES + start)
             if run == 1:
                 new[members[waiting[0]]] = buffer.index(at).load(arg="block")
@@ -94,7 +95,8 @@ def render(chip):
     def block(ctx, x, place):
         name, raw, suffix = NAMES[x.dtype]
         n = x.max_numel() if x.max_numel() > 1 else ""
-        return f"as_{name}{n}(intel_sub_group_block_read{suffix}{n}((const __global {raw}*){ctx[place]}))"
+        read = f"intel_sub_group_block_read{suffix}{n}"
+        return f"as_{name}{n}({read}((const __global {raw}*){ctx[place]}))"
 
     def header(text):
         if "intel_sub_group" not in text:
@@ -102,4 +104,6 @@ def render(chip):
         lanes = f"__attribute__((intel_reqd_sub_group_size({LANES}))) "
         return text.replace("__kernel void", lanes + "__kernel void", 1)
 
-    return PatternMatcher([(UPat(Ops.LOAD, arg="block", src=(UPat.var("place"),), name="x"), block)]), header
+    return PatternMatcher(
+        [(UPat(Ops.LOAD, arg="block", src=(UPat.var("place"),), name="x"), block)]
+    ), header

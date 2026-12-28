@@ -1,12 +1,15 @@
 """Plug our own passes into tinygrad, without changing tinygrad.
 
-A pass is a small Python file in passes/. It can define up to three functions:
+A pass is a small Python file in passes/. It can define up to four functions:
 
-    plan(k)            choose how the loops are cut up: lanes, unrolling, groups. Return True if it did.
+    early(ast, chip)   rewrite the kernel while it is still plain loops.
+    plan(k)            choose how the loops are cut up: lanes, unrolling. True if it did.
     code(sink, chip)   rewrite the nearly finished code, for example how memory is read.
     render(chip)       how to print operations that tinygrad doesn't know. Returns (rules, header).
 
-`with use(passes):` switches them on. Everything compiled inside goes through them.
+It also says which chips it is for: CHIPS = ["CL"] is Intel through OpenCL, "CUDA" is NVIDIA.
+A function returns None to leave things as they are. If several passes have a plan, the last one
+that accepts wins. `with use(passes):` switches them on for everything compiled inside.
 """
 
 import contextlib
@@ -15,10 +18,16 @@ from pathlib import Path
 
 import tinygrad.codegen as codegen
 import tinygrad.codegen.opt.heuristic as heuristic
+from tinygrad import Device
 from tinygrad.codegen.compile import schedule_cache
 from tinygrad.renderer import cstyle
 
 HERE = Path(__file__).resolve().parent
+
+
+def saved():
+    """Every pass kept so far, oldest first."""
+    return [load(p) for p in sorted((HERE / "passes").glob("*.py"))]
 
 
 def load(path):
@@ -30,13 +39,15 @@ def load(path):
 
 @contextlib.contextmanager
 def use(passes):
+    passes = [p for p in passes if Device.DEFAULT in p.CHIPS]
     plain_plan = heuristic.hand_coded_optimizations
     plain_code = codegen.memory_coalescing
+    plain_opts = codegen.apply_opts
     chips = [cstyle.OpenCLRenderer, cstyle.CUDARenderer]
     saved = [(c, c.__dict__.get("string_rewrite"), c.__dict__.get("render_kernel")) for c in chips]
 
     def plan(k):
-        for p in passes:
+        for p in reversed(passes):
             if hasattr(p, "plan") and p.plan(trial := k.copy()):
                 return trial
         return plain_plan(k)
@@ -48,7 +59,14 @@ def use(passes):
                 sink = new
         return sink
 
+    def early(ast, chip, **kwargs):
+        for p in passes:
+            if hasattr(p, "early") and (new := p.early(ast, chip)) is not None:
+                ast = new
+        return plain_opts(ast, chip, **kwargs)
+
     heuristic.hand_coded_optimizations, codegen.memory_coalescing = plan, code
+    codegen.apply_opts = early
     for chip in chips:
         for p in passes:
             if hasattr(p, "render") and (extra := p.render(chip)):
@@ -60,6 +78,7 @@ def use(passes):
         yield
     finally:
         heuristic.hand_coded_optimizations, codegen.memory_coalescing = plain_plan, plain_code
+        codegen.apply_opts = plain_opts
         for chip, rules, render in saved:
             for name, old in (("string_rewrite", rules), ("render_kernel", render)):
                 if old is not None:
