@@ -6,10 +6,13 @@ from places far apart and use a small piece of each line. Here a team stands sid
 
 - Summing along a row: the team shares the row, then joins its partial sums.
 - Summing down columns: each lane takes its own columns, and a few teams split the length.
+- Matrix units on NVIDIA: tinygrad cuts their tiles from neighbouring numbers, so a lane gets 1 or 2
+  at a time. The order of a sum doesn't matter, so a lane takes 4, one for each of 4 tiles.
 
 Either way one step reads whole lines, once. The same goes for a maximum instead of a sum.
 """
 
+from tinygrad.codegen.opt import KernelOptError, Opt, OptOps
 from tinygrad.uop.ops import AxisType, Ops, UOp
 
 CHIPS = ["CL", "CUDA"]
@@ -26,9 +29,9 @@ def plan(k):
     reads = [b.src[1].get_idx().simplify() for b in k.bufs if along in b.ranges]
     if not reads or any(r.axis_type is not AxisType.GLOBAL for r in outputs):
         return False
-    # In a matrix multiply, several outputs share what is read. Other plans reuse that better.
+    # In a matrix multiply, several outputs share what is read.
     if any(r not in i.ranges for r in outputs for i in reads):
-        return False
+        return chip == "CUDA" and matrix_units(k, along)
 
     def fits(axis, size):
         in_order = all(axis in i.split_uop(Ops.ADD) for i in reads)
@@ -48,6 +51,32 @@ def plan(k):
     rest, _ = k.shift_to(along, STEP, AxisType.UPCAST)
     k.shift_to(rest, teams, AxisType.LOCAL)
     return True
+
+
+def matrix_units(k, along):
+    product = k.reduceops[0].src[0]
+    product = product.src[0] if product.op is Ops.CAST else product
+    if product.op is not Ops.MUL:
+        return False
+    left, right = product.src
+    columns = [r for r in right.ranges if r not in left.ranges]
+    if not columns:
+        return False
+    wide = max(columns, key=lambda r: r.arg), along
+    if any(r.src[0].divides(STEP) is None for r in wide):
+        return False
+    for axis in wide:
+        k.shift_to(axis, STEP, AxisType.UPCAST)
+    # Tiles don't fit in those 4 neighbours, so the first choice that fits is cut from what is left.
+    for choice in range(8):
+        try:
+            _, row, _ = k.apply_opt(Opt(OptOps.TC, choice, (-1, 0, 1)))
+        except KernelOptError:
+            continue
+        if row.src[0].divides(4) is not None:  # 4 tiles of rows, so each number read is used more
+            k.shift_to(row, 4, AxisType.UPCAST)
+        return True
+    return False
 
 
 def side_by_side(k, axis, chip):

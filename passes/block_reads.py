@@ -67,7 +67,8 @@ def render(chip):
         return f"as_{name}{n}({read}((const __global {raw}*){ctx[place]}))"
 
     def header(text):
-        if "intel_sub_group" not in text:
+        """Make sure exactly 16 lanes run together, if the code counts on it."""
+        if "sub_group" not in text or "intel_reqd_sub_group_size" in text:
             return text
         lanes = f"__attribute__((intel_reqd_sub_group_size({LANES}))) "
         return text.replace("__kernel void", lanes + "__kernel void", 1)

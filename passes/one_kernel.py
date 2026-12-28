@@ -39,18 +39,16 @@ def graph(tensors):
         t.dims == (8, 16, 16) for t in Device.renderer_for(Device.DEFAULT, False).tensor_cores
     ):
         return None
-    made, new = {}, {}
-    for u in tensors.toposort():
-        if u.op is Ops.CAST and (found := attention(u)):
-            made[u] = found
-    for u in tensors.toposort():
+    everything = tensors.toposort()
+    found = {u: a for u in everything if u.op is Ops.CAST and (a := attention(u))}
+    new = {}
+    for u in everything:
         # Write straight into the place the answer goes, unless an input lives there.
         if u.op is Ops.AFTER and len(u.src) == 2 and u.src[1].op is Ops.STORE:
             place, answer = u.src[1].src
-            if answer in made and u.src[0] not in answer.backward_slice:
-                new[u] = u.src[0].after(run(place, made.pop(answer)).src[1])
-    for u, found in made.items():
-        new[u] = run(UOp.alloc(u.shape, u.dtype, device=u.device), found)
+            if answer in found and u.src[0] not in answer.backward_slice:
+                new[u] = u.src[0].after(run(place, found.pop(answer)).src[1])
+    new |= {u: run(UOp.alloc(u.shape, u.dtype, device=u.device), a) for u, a in found.items()}
     return tensors.substitute(new) if new else None
 
 
@@ -68,23 +66,18 @@ def attention(u):
     (weights, at), (v, v_at), key = mix
     if (scores := softmax(weights)) is None or at[-1] is not key:
         return None
-    pairs = products(scores, at)
-    if len(pairs) != 1:
-        return None
-    ((pair, ((q, q_at), (k, k_at), number)),) = pairs.items()
     query, column = row[-2:]
-    score = UOp.param(99, dtypes.float, name="score", addrspace=AddrSpace.ALU)
-    change = value(scores, at, pair, score.cast(dtypes.half))
+    score, pairs = UOp.param(99, dtypes.float, name="score", addrspace=AddrSpace.ALU), {}
+    change = value(scores, at, score.cast(dtypes.half), pairs)
+    if change is None or len(pairs) != 1:
+        return None
+    (((q, q_at), (k, k_at), number),) = pairs.values()
     reads = [(q, q_at), (k, k_at), (v, v_at)]
-    reads += (
-        [(u.src[0], ()) for u in change.toposort() if u.op is Ops.INDEX]
-        if change is not None
-        else []
-    )
+    reads += [(u.src[0], ()) for u in change.toposort() if u.op is Ops.INDEX]
     loops = {"query": query, "key": key, "number": number, "column": column}
     # Each input may only move with its own loops, and all sizes must fit whole tiles.
     apart = [(q_at, (key, column)), (k_at, (query, column)), (v_at, (query, number))]
-    if change is None or any(r in UOp.sink(*i).ranges for i, rs in apart for r in rs):
+    if any(r in UOp.sink(*i).ranges for i, rs in apart for r in rs):
         return None
     size = {name: r.vmax + 1 for name, r in loops.items()}
     if any(size[n] % TILE for n in size) or size["number"] + size["column"] > 256:
@@ -114,16 +107,6 @@ def product(x, at):
     return *(follow(s, broadcast_ranges(times, s, at)) for s in times.src), step
 
 
-def products(x, at):
-    """The matrix multiplies that x is made from, looking only through number-by-number steps."""
-    if x.shape != tuple(r.vmax + 1 for r in at):
-        return {}
-    if found := product(x, at):
-        return {x: found}
-    parts = [products(s, at) for s in x.src] if x.op in GroupOp.Elementwise else []
-    return {k: v for p in parts for k, v in p.items()}
-
-
 def softmax(x):
     """The scores, if x is their softmax: build it again from the scores, and see if it's equal."""
     scores = x
@@ -138,41 +121,52 @@ def softmax(x):
     return scores if again.substitute(detached) is x else None
 
 
-def value(x, at, pair, score):
-    """One number of the scores, given the product it's made from. Masks are worked out again."""
-    if x is pair:
+def filled(x):
+    """The number that fills all of x. Tensor.ones is a table in memory, but we know its numbers."""
+    while x.op is not Ops.CONST:
+        if x.op in GroupOp.Movement and x.op is not Ops.PAD:
+            x = x.src[0]
+        elif x.op is Ops.AFTER and x.src[1].op is Ops.STORE and len(x.src) == 2:
+            place, x = x.src[1].src
+            if not place.has_buffer_identity():  # only a part of it was filled
+                return None
+        else:
+            return None
+    return x.val
+
+
+def value(x, at, score, pairs):
+    """One number of the scores, given the product it's made from, which is added to `pairs`.
+
+    We only look through number-by-number steps. Masks are worked out again from their formula.
+    """
+    if (known := filled(x)) is not None:
+        return UOp.const(known, x.dtype)
+    if x.shape == tuple(r.vmax + 1 for r in at) and (found := product(x, at)):
+        pairs[x] = found
         return score
-    if x.op is Ops.CONST:
-        return x
-    if pair not in x.backward_slice:
-        # Tensors filled with one number are in memory, but we know what they hold.
-        filled = {}
-        for u in x.toposort():
-            if u.op is Ops.AFTER and u.src[1].op is Ops.STORE:
-                if (
-                    what := follow(u.src[1].src[1], new_ranges(u.src[1].shape or (1,)))[0]
-                ).op is Ops.CONST:
-                    filled[u] = what.expand(u.shape)
-        x = graph_rewrite(
-            x.substitute(filled).index(*at), pm_add_ranges + pm_convert_index_to_where
-        )
-        x = graph_rewrite(x, pm_push_ranges, bottom_up=True)
-        x = graph_rewrite(x, symbolic + pm_reduce_simplify + bare)
-        reads = [u.src[0] for u in x.toposort() if u.op is Ops.INDEX]
-        known = all(b.has_buffer_identity(after_ok=True) for b in reads)
-        return x if known and not any(u.op is Ops.REDUCE for u in x.toposort()) else None
-    if x.op not in GroupOp.Elementwise:
-        return None
-    src = [value(s, broadcast_ranges(x, s, at), pair, score) for s in x.src]
-    return None if any(s is None for s in src) else x.replace(src=tuple(src))
+    if any(product(u, new_ranges(u.shape)) for u in x.backward_slice if u.op is Ops.CAST):
+        if x.op not in GroupOp.Elementwise:
+            return None
+        src = [value(s, broadcast_ranges(x, s, at), score, pairs) for s in x.src]
+        return None if any(s is None for s in src) else x.replace(src=tuple(src))
+    if x.has_buffer_identity(after_ok=True):
+        return x.index(*at)
+    tables = {u: filled(u) for u in x.toposort() if u.op is Ops.AFTER}
+    x = x.substitute({u: u.const_like(n) for u, n in tables.items() if n is not None})
+    x = graph_rewrite(x.index(*at), pm_add_ranges + pm_convert_index_to_where)
+    x = graph_rewrite(x, pm_push_ranges, bottom_up=True)
+    x = graph_rewrite(x, symbolic + pm_reduce_simplify + bare)
+    reads = [u.src[0] for u in x.toposort() if u.op is Ops.INDEX]
+    known = all(b.has_buffer_identity(after_ok=True) for b in reads)
+    return x if known and not any(u.op is Ops.REDUCE for u in x.toposort()) else None
 
 
 def kernel(found, out, *inputs):
-    size, loops, outer, reads = found["size"], found["loops"], found["outer"], found["reads"]
+    size, loops, outer, reads = (found[x] for x in ("size", "loops", "outer", "reads"))
     # A mask or bias that has to be read from memory
-    change = found["change"].substitute(
-        {x: b for (x, i), b in zip(reads, inputs, strict=False) if not i}
-    )
+    tables = {x: b for (x, at), b in zip(reads, inputs, strict=False) if not at}
+    change = found["change"].substitute(tables)
     warps = next(w for w in (4, 2, 1) if size["query"] % (TILE * w) == 0)
     tall = 32 if size["key"] % 32 == 0 else 16  # keys per step
     groups, lanes = size["query"] // (TILE * warps), 32 * warps
@@ -180,13 +174,15 @@ def kernel(found, out, *inputs):
     lid, rest, where = UOp.special(lanes, "lidx0"), group // groups, {}
     for r in reversed(outer):
         where[r], rest = rest % (r.vmax + 1), rest // (r.vmax + 1)
-    # A matrix instruction deals its tile out over 8 rows of 4 lanes.
+    # A matrix instruction deals its tile out over 8 rows of 4 lanes. Each lane has 2 queries.
     four, eight = lid % 4, lid % 32 // 4
     row = [(group % groups * warps + lid // 32) * TILE + eight + 8 * m for m in PAIR]
-    start, step = UOp.range(size["key"] // tall, 0), range(0, tall, 8)
-    block = start * tall
+    start = UOp.range(size["key"] // tall, 0)
     tiles = range(size["column"] // 8)
     wide = next(w for w in (8, 4, 2) if len(tiles) % w == 0)  # columns a lane reads in one go
+
+    def key(k, n):
+        return start * tall + 8 * k + n
 
     def column(tile, n):
         return (tile // wide * 8 + n) * wide + tile % wide
@@ -196,8 +192,8 @@ def kernel(found, out, *inputs):
         return inputs[n].index(*(i.substitute(spot) for i in reads[n][1])).load()
 
     def multiply(a, b, total):
-        new = UOp.wmma(*(UOp.stack(*x) for x in (a, b, total)), (8, 16, 16), 32)
-        return [new.index(i) for i in range(4)]
+        """Gives a lane 4 numbers: 2 for its first query, then 2 for its second."""
+        return UOp.wmma(UOp.stack(*a), UOp.stack(*b), total, (8, 16, 16), 32)
 
     def registers(slot, *shape):
         return UOp.placeholder(shape, dtypes.float, slot, addrspace=AddrSpace.REG)
@@ -211,60 +207,47 @@ def kernel(found, out, *inputs):
         return [reduce(lambda a, b: a.alu(op, b), x) for x in all4]
 
     sums, weight, top = registers(0, len(tiles), 4), registers(1, 2), registers(2, 2)
-    zero = [sums[t, i].store(0.0) for t in tiles for i in range(4)] + [
-        weight[m].store(0.0) for m in PAIR
-    ]
-    zero = UOp.group(*zero, *(top[m].store(-3e38) for m in PAIR))
+    zero = UOp.group(sums.store(0.0), weight.store(0.0), top.store(-3e38))
     sums_now, weight_now, top_now = (r.after(zero, start) for r in (sums, weight, top))
 
-    # Which number of a row a lane takes: 4 neighbours for each matrix instruction.
+    # Work out the scores, 8 keys at a time. A lane takes 4 neighbouring numbers of a row.
     numbers = [n * TILE + four * 4 for n in range(size["number"] // TILE)]
     queries = [
         [read(0, query=row[m], number=n + a + 2 * b) for b in PAIR for m in PAIR for a in PAIR]
         for n in numbers
     ]
-    scores = {}
-    for k in step:
-        total = [UOp.const(0.0, dtypes.float)] * 4
-        for n, left in zip(numbers, queries, strict=False):
-            total = multiply(
-                left, [read(1, key=block + k + eight, number=n + i) for i in range(4)], total
-            )
+    scores = [], []
+    for k in range(tall // 8):
+        total = UOp.const((0.0,) * 4, dtypes.float)
+        for n, left in zip(numbers, queries, strict=True):
+            right = [read(1, key=key(k, eight), number=n + i) for i in range(4)]
+            total = multiply(left, right, total)
         for m in PAIR:
             for a in PAIR:
-                spot = {**where, loops["query"]: row[m], loops["key"]: block + k + four * 2 + a}
-                scores[m, k, a] = change.substitute(
-                    {**spot, found["score"]: total[a + 2 * m]}
-                ).cast(dtypes.float)
+                spot = {**where, loops["query"]: row[m], loops["key"]: key(k, four * 2 + a)}
+                spot[found["score"]] = total.index(a + 2 * m)
+                scores[m].append(change.substitute(spot).cast(dtypes.float))
+
+    # Turn them into weights, and scale down what was summed already if the maximum went up.
     old = [top_now[m].load() for m in PAIR]
-    best = [
-        reduce(UOp.maximum, [s for at, s in scores.items() if at[0] == m], old[m]) for m in PAIR
-    ]
+    best = [reduce(UOp.maximum, scores[m], old[m]) for m in PAIR]
     best = join(best, Ops.MAX, zero, start)
     shrink = [((old[m] - best[m]) * log2(e)).exp2() for m in PAIR]
-    parts = {at: ((s - best[at[0]]) * log2(e)).exp2() for at, s in scores.items()}
+    parts = [[((s - best[m]) * log2(e)).exp2() for s in scores[m]] for m in PAIR]
+    stores = [weight[m].store(UOp.usum(weight_now[m].load() * shrink[m], *parts[m])) for m in PAIR]
 
-    stores = [
-        weight[m].store(
-            UOp.usum(
-                weight_now[m].load() * shrink[m], *(p for at, p in parts.items() if at[0] == m)
-            )
-        )
-        for m in PAIR
-    ]
+    # Mix the values, 16 keys at a time.
     for t in tiles:
-        total = [sums_now[t, i].load() * shrink[i // 2] for i in range(4)]
-        for k in step[::2]:
-            left = [
-                parts[m, k + b, a].cast(dtypes.half) for b in (0, 8) for m in PAIR for a in PAIR
-            ]
+        total = sums_now[t].load() * UOp.stack(*(shrink[m] for m in PAIR for _ in PAIR))
+        for k in range(0, tall // 8, 2):
+            left = [parts[m][2 * (k + b) + a] for b in PAIR for m in PAIR for a in PAIR]
             right = [
-                read(2, key=block + k + b + four * 2 + a, column=column(t, eight))
-                for b in (0, 8)
+                read(2, key=key(k + b, four * 2 + a), column=column(t, eight))
+                for b in PAIR
                 for a in PAIR
             ]
-            total = multiply(left, right, total)
-        stores += [sums[t, i].store(total[i]) for i in range(4)]
+            total = multiply([x.cast(dtypes.half) for x in left], right, total)
+        stores.append(sums[t].store(total))
     stores = UOp.group(*stores)
     end = UOp.group(stores, *(top.after(stores)[m].store(best[m]) for m in PAIR)).end(start)
 

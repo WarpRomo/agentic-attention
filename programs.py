@@ -76,6 +76,11 @@ PRACTICE = {
     "linear": (linear, qkv(2048, 16, 128)),
     "gated-deltanet-token": (gated_deltanet_token, token(16, 16, 128)),
 }
+FIRST_SEVEN = list(
+    PRACTICE
+)  # averages use these, so every version is compared on the same programs
+# Added before round 4: real prompts are rarely a multiple of 16 tokens long.
+PRACTICE["causal-1000-tokens"] = (causal, qkv(1000, 32, 128))
 
 # Small, medium and awkward sizes. Only checked for right answers, not timed.
 SMALL = {

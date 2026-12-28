@@ -187,6 +187,19 @@ def test_masks_read_from_memory(kind):
 
 
 @needs_gpu
+def test_a_mask_that_was_partly_changed():
+    """Passes know what Tensor.ones holds, but not after someone wrote into it."""
+    from tinygrad import Tensor
+
+    def fn(q, k, v):
+        mask = Tensor.ones(64, 64, dtype=programs.dtypes.bool).contiguous()
+        mask[:, 8:24] = False
+        return attend(q, k, v, mask.tril())
+
+    assert same(fn, attention_inputs())
+
+
+@needs_gpu
 def test_writing_the_answer_over_the_queries():
     import numpy as np
 

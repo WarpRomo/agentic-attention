@@ -1,32 +1,25 @@
 #pragma OPENCL EXTENSION cl_khr_fp16 : enable
-__attribute__((intel_reqd_sub_group_size(16))) __kernel void r_8192_4_16_16_4(__global half* data0_32768, __global half* data1_33554432) {
-  half buf0[1];
-  half buf1[1];
-  __attribute__ ((aligned (16))) __local half buf2[64];
+__attribute__((intel_reqd_sub_group_size(16))) __kernel void r_8192_4_16_2_4(__global uchar* data0_32768, __global half* data1_4194304) {
+  uchar buf0[1];
+  uchar buf1[1];
+  __attribute__ ((aligned (16))) __local uchar buf2[64];
   int gidx0 = get_group_id(0); /* 8192 */
   int lidx0 = get_local_id(0); /* 16 */
   int lidx1 = get_local_id(1); /* 4 */
-  *(buf0+0) = ((half)(-INFINITY));
-  for (int Lidx0 = 0; Lidx0 < 16; Lidx0++) {
-    half4 val0 = as_half4(intel_sub_group_block_read_us4((const __global ushort*)(data1_33554432+((gidx0<<12)+(lidx1<<10)+(Lidx0<<6)))));
-    half val1 = (*(buf0+0));
-    half alu1 = ((val0.x<val0.y)?val0.y:val0.x);
-    half alu2 = ((alu1<val0.z)?val0.z:alu1);
-    half alu3 = ((alu2<val0.w)?val0.w:alu2);
-    half alu4 = ((val1<alu3)?alu3:val1);
-    *(buf0+0) = alu4;
+  *(buf0+0) = ((uchar)(0u));
+  for (int Lidx0 = 0; Lidx0 < 2; Lidx0++) {
+    half4 val0 = as_half4(intel_sub_group_block_read_us4((const __global ushort*)(data1_4194304+((gidx0<<9)+(lidx1<<7)+(Lidx0<<6)))));
+    *(buf0+0) = ((uchar)((((*(buf0+0))!=((uchar)(0u)))|(val0.x==((half)(INFINITY)))|(val0.x==((half)(-INFINITY)))|(val0.x!=val0.x)|(val0.y==((half)(INFINITY)))|(val0.y==((half)(-INFINITY)))|(val0.y!=val0.y)|(val0.z==((half)(INFINITY)))|(val0.z==((half)(-INFINITY)))|(val0.z!=val0.z)|(val0.w==((half)(INFINITY)))|(val0.w==((half)(-INFINITY)))|(val0.w!=val0.w))));
   }
-  int alu7 = (lidx1<<4);
-  *(buf2+(alu7+lidx0)) = (*(buf0+0));
+  int alu3 = (lidx1<<4);
+  *(buf2+(alu3+lidx0)) = ((uchar)(((*(buf0+0))!=((uchar)(0u)))));
   barrier(CLK_LOCAL_MEM_FENCE);
-  *(buf1+0) = ((half)(-INFINITY));
+  *(buf1+0) = ((uchar)(0u));
   for (int Lidx99 = 0; Lidx99 < 16; Lidx99++) {
-    half val2 = (*(buf1+0));
-    half val3 = (*(buf2+(alu7+Lidx99)));
-    half alu11 = ((val2<val3)?val3:val2);
-    *(buf1+0) = alu11;
+    uchar val1 = (*(buf2+(alu3+Lidx99)));
+    *(buf1+0) = ((uchar)((((*(buf1+0))!=((uchar)(0u)))|(val1!=((uchar)(0u))))));
   }
   if ((lidx0==0)) {
-    *(data0_32768+((gidx0<<2)+lidx1)) = (-(*(buf1+0)));
+    *(data0_32768+((gidx0<<2)+lidx1)) = ((uchar)(((*(buf1+0))!=((uchar)(0u)))));
   }
 }

@@ -7,11 +7,16 @@ exp), so 16 are ready in one step. A broadcast then lets every lane use each one
 Doing 16 rows together also means a number read from the right matrix is used 16 times.
 """
 
+from pathlib import Path
+
 from tinygrad.dtype import AddrSpace, dtypes
-from tinygrad.uop.ops import AxisType, Ops, PatternMatcher, UOp
+from tinygrad.uop.ops import AxisType, Ops, UOp
+
+from compiler import load
 
 CHIPS = ["CL"]
-LANES = 16
+block_reads = load(Path(__file__).with_name("block_reads.py"))
+LANES, terms = block_reads.LANES, block_reads.terms
 
 
 def plan(k):
@@ -28,9 +33,9 @@ def plan(k):
         rows = [r for r in rows if any(r in u.ranges for u in left)]
         rows = [r for r in rows if not any(r in u.ranges for u in right)]
         # Read the left matrix in order, and the right one too, along its rows or its columns.
-        if rows and right and all(along in terms(u) for u in left):
-            if all(column in terms(u) or along in terms(u) for u in right):
-                best = all(column in terms(u) for u in right), outputs.index(column)
+        if rows and right and all(along in terms(u.src[1]) for u in left):
+            if all(column in terms(u.src[1]) or along in terms(u.src[1]) for u in right):
+                best = all(column in terms(u.src[1]) for u in right), outputs.index(column)
                 choices.append((best, column, rows[-1]))
     if not choices:
         return False
@@ -62,10 +67,6 @@ def reads(u, along):
     return [x for x in found if x.addrspace is AddrSpace.GLOBAL]
 
 
-def terms(read):
-    return list(read.src[1].get_idx().simplify().split_uop(Ops.ADD))
-
-
 def code(sink, chip):
     """Swap the placeholders for the real thing. It gets its own line, which every lane runs."""
 
@@ -77,12 +78,4 @@ def code(sink, chip):
     return sink.substitute({u: call(*u.src) for u in marked}, name="broadcast") if marked else None
 
 
-def render(chip):
-    def header(text):
-        """Make sure exactly 16 lanes run together, if no other pass asked for that already."""
-        if "sub_group_broadcast" not in text or "intel_reqd_sub_group_size" in text:
-            return text
-        lanes = f"__attribute__((intel_reqd_sub_group_size({LANES}))) "
-        return text.replace("__kernel void", lanes + "__kernel void", 1)
-
-    return (PatternMatcher([]), header) if chip.__name__ == "OpenCLRenderer" else None
+render = block_reads.render  # it also makes sure that exactly 16 lanes run together

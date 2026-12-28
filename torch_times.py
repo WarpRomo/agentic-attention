@@ -67,6 +67,7 @@ def torch_times(device):
         "normal": (normal, shape(1024, 32, 128)),
         "normal-small-heads": (normal, shape(1024, 64, 64)),
         "causal": (causal, shape(1024, 32, 128)),
+        "causal-1000-tokens": (causal, shape(1000, 32, 128)),
         "sliding-window": (window, shape(2048, 16, 64)),
         "grouped-query": (grouped, shape(1024, 32, 128, 8)),
         "linear": (linear, shape(2048, 16, 128)),
