@@ -1,7 +1,8 @@
 """Plug our own passes into tinygrad, without changing tinygrad.
 
-A pass is a small Python file in passes/. It can define up to four functions:
+A pass is a small Python file in passes/. It can define up to five functions:
 
+    graph(tensors)     rewrite the whole program, before it is split into kernels.
     early(ast, chip)   rewrite the kernel while it is still plain loops.
     plan(k)            choose how the loops are cut up: lanes, unrolling. True if it did.
     code(sink, chip)   rewrite the nearly finished code, for example how memory is read.
@@ -9,7 +10,8 @@ A pass is a small Python file in passes/. It can define up to four functions:
 
 It also says which chips it is for: CHIPS = ["CL"] is Intel through OpenCL, "CUDA" is NVIDIA.
 A function returns None to leave things as they are. If several passes have a plan, the last one
-that accepts wins. `with use(passes):` switches them on for everything compiled inside.
+that accepts wins. `with use(passes):` switches them on for everything compiled inside, and `fired`
+then says which passes changed which kernel.
 """
 
 import contextlib
@@ -20,9 +22,11 @@ import tinygrad.codegen as codegen
 import tinygrad.codegen.opt.heuristic as heuristic
 from tinygrad import Device
 from tinygrad.codegen.compile import schedule_cache
+from tinygrad.helpers import Context
 from tinygrad.renderer.cstyle import OpenCLRenderer
 
 HERE = Path(__file__).resolve().parent
+fired = {}  # kernel name: the passes that changed it
 
 
 def saved(folder=HERE / "passes"):
@@ -42,17 +46,29 @@ def use(passes):
     passes = [p for p in passes if Device.DEFAULT in p.CHIPS]
     plain_plan = heuristic.hand_coded_optimizations
     plain_code, plain_opts = codegen.memory_coalescing, codegen.apply_opts
+    plain_graph = codegen.get_kernel_graph
     plain_rules, plain_render = OpenCLRenderer.string_rewrite, OpenCLRenderer.render_kernel
 
+    now = []  # passes that changed the kernel being compiled. Kernels are compiled one by one.
+
+    def graph(tensors):
+        for p in passes:
+            if hasattr(p, "graph") and (new := p.graph(tensors)) is not None:
+                tensors = new
+        return plain_graph(tensors)
+
     def early(ast, chip, **kwargs):
+        now.clear()
         for p in passes:
             if hasattr(p, "early") and (new := p.early(ast, chip)) is not None:
                 ast = new
+                now.append(p.__name__)
         return plain_opts(ast, chip, **kwargs)
 
     def plan(k):
         for p in reversed(passes):
             if hasattr(p, "plan") and p.plan(trial := k.copy()):
+                now.append(p.__name__)
                 return trial
         return plain_plan(k)
 
@@ -61,9 +77,13 @@ def use(passes):
         for p in passes:
             if hasattr(p, "code") and (new := p.code(sink, chip)) is not None:
                 sink = new
+                now.append(p.__name__)
+        if sink.arg:
+            fired[sink.arg.function_name] = list(dict.fromkeys(now))
         return sink
 
-    def plug_in(plan, code, opts, rules, render):
+    def plug_in(graph, plan, code, opts, rules, render):
+        codegen.get_kernel_graph = graph
         heuristic.hand_coded_optimizations = plan
         codegen.memory_coalescing, codegen.apply_opts = code, opts
         OpenCLRenderer.string_rewrite, OpenCLRenderer.render_kernel = rules, render
@@ -75,11 +95,12 @@ def use(passes):
     for p in passes:
         if hasattr(p, "render") and (extra := p.render(OpenCLRenderer)):
             rules, render = extra[0] + rules, with_header(render, extra[1])
-    plug_in(plan, code, early, rules, render)
+    plug_in(graph, plan, code, early, rules, render)
     try:
-        yield
+        with Context(PARALLEL=0):  # tinygrad's helper processes wouldn't have our passes
+            yield
     finally:
-        plug_in(plain_plan, plain_code, plain_opts, plain_rules, plain_render)
+        plug_in(plain_graph, plain_plan, plain_code, plain_opts, plain_rules, plain_render)
 
 
 def with_header(render_kernel, header):

@@ -14,7 +14,10 @@ from pathlib import Path
 
 import numpy as np
 from tinygrad import Device, TinyJit, dtypes
+from tinygrad.codegen.compile import compile_linear
+from tinygrad.engine.realize import link_linear, run_linear
 from tinygrad.helpers import Context, GlobalCounters
+from tinygrad.uop.ops import Ops, UOp
 
 import compiler
 import programs
@@ -73,6 +76,44 @@ def measure(fn, shapes, versions, warm_up=1.5, rounds=12, copies=3):
     ms = np.median(np.median(times, axis=0), axis=0)
     speedup = np.median(np.median(times[..., :1] / times, axis=0), axis=0)
     return tuple(dict(zip(versions, x.tolist(), strict=True)) for x in (ms, speedup))
+
+
+def is_gpu_code(text):
+    return "__kernel void" in text or ".entry" in text
+
+
+def steps(fn, shapes, passes, launches=40):
+    """Each kernel of a program, in order: its name, time, code, and which passes changed it.
+
+    tinygrad's own times for single kernels are off on both chips here, so each one is launched
+    many times in a row and timed from outside.
+    """
+    args, found = programs.inputs(shapes), []
+    device = Device[Device.DEFAULT]
+    with compiler.use(passes):
+        out = fn(*args)
+        parts = out if isinstance(out, tuple) else (out,)
+        program, outside = parts[0].linear_with_externs(*parts[1:])
+        calls = [compile_linear(UOp(Ops.LINEAR, src=(call,))) for call in program.src]
+    ready = [link_linear(call, list(outside)) for call in calls]
+    for step in ready:
+        run_linear(step, input_uops=outside)
+    for call, step in zip(calls, ready, strict=True):
+        times = []
+        for _ in range(5):
+            device.synchronize()
+            begin = time.perf_counter()
+            for _ in range(launches):
+                run_linear(step, input_uops=outside)
+            device.synchronize()
+            times.append((time.perf_counter() - begin) / launches * 1000)
+        # tinygrad wraps the kernel in small programs that launch it. Pick out the kernel itself.
+        name, code = "copy", ""
+        for u in call.toposort(enter_calls=True):
+            if u.op is Ops.PROGRAM and len(u.src) > 2 and is_gpu_code(u.src[2].arg):
+                name, code = u.src[0].arg.function_name, u.src[2].arg
+        found.append(dict(name=name, ms=min(times), passes=compiler.fired.get(name, []), code=code))
+    return found
 
 
 def main():
