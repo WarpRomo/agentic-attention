@@ -1,0 +1,2036 @@
+{
+ "correct": [
+  {
+   "program": "cosine",
+   "kind": "f16",
+   "right": true
+  },
+  {
+   "program": "cosine",
+   "kind": "f32",
+   "right": true
+  },
+  {
+   "program": "cross",
+   "kind": "f16",
+   "right": true
+  },
+  {
+   "program": "cross",
+   "kind": "f32",
+   "right": true
+  },
+  {
+   "program": "alibi",
+   "kind": "f16",
+   "right": true
+  },
+  {
+   "program": "alibi",
+   "kind": "f32",
+   "right": true
+  },
+  {
+   "program": "sigmoid",
+   "kind": "f16",
+   "right": true
+  },
+  {
+   "program": "sigmoid",
+   "kind": "f32",
+   "right": true
+  },
+  {
+   "program": "normal-long",
+   "kind": "f16",
+   "right": true
+  },
+  {
+   "program": "normal-long",
+   "kind": "f32",
+   "right": true
+  },
+  {
+   "program": "normal-odd-size",
+   "kind": "f16",
+   "right": true
+  },
+  {
+   "program": "normal-odd-size",
+   "kind": "f32",
+   "right": true
+  },
+  {
+   "program": "causal-short",
+   "kind": "f16",
+   "right": true
+  },
+  {
+   "program": "causal-short",
+   "kind": "f32",
+   "right": true
+  },
+  {
+   "program": "linear-small-heads",
+   "kind": "f16",
+   "right": true
+  },
+  {
+   "program": "linear-small-heads",
+   "kind": "f32",
+   "right": true
+  },
+  {
+   "program": "gated-deltanet-token-big",
+   "kind": "f16",
+   "right": true
+  },
+  {
+   "program": "gated-deltanet-token-big",
+   "kind": "f32",
+   "right": true
+  },
+  {
+   "program": "one-token",
+   "kind": "normal",
+   "right": true
+  },
+  {
+   "program": "one-token",
+   "kind": "large",
+   "right": true
+  },
+  {
+   "program": "one-token",
+   "kind": "huge",
+   "right": true
+  },
+  {
+   "program": "one-token",
+   "kind": "infinity",
+   "right": true
+  },
+  {
+   "program": "one-token",
+   "kind": "nan",
+   "right": true
+  },
+  {
+   "program": "one-token",
+   "kind": "zeros",
+   "right": true
+  },
+  {
+   "program": "two-tokens-causal",
+   "kind": "normal",
+   "right": true
+  },
+  {
+   "program": "two-tokens-causal",
+   "kind": "large",
+   "right": true
+  },
+  {
+   "program": "two-tokens-causal",
+   "kind": "huge",
+   "right": true
+  },
+  {
+   "program": "two-tokens-causal",
+   "kind": "infinity",
+   "right": true
+  },
+  {
+   "program": "two-tokens-causal",
+   "kind": "nan",
+   "right": true
+  },
+  {
+   "program": "two-tokens-causal",
+   "kind": "zeros",
+   "right": true
+  },
+  {
+   "program": "one-number",
+   "kind": "normal",
+   "right": true
+  },
+  {
+   "program": "one-number",
+   "kind": "large",
+   "right": true
+  },
+  {
+   "program": "one-number",
+   "kind": "huge",
+   "right": true
+  },
+  {
+   "program": "one-number",
+   "kind": "infinity",
+   "right": true
+  },
+  {
+   "program": "one-number",
+   "kind": "nan",
+   "right": true
+  },
+  {
+   "program": "one-number",
+   "kind": "zeros",
+   "right": true
+  },
+  {
+   "program": "normal-256",
+   "kind": "normal",
+   "right": true
+  },
+  {
+   "program": "normal-256",
+   "kind": "large",
+   "right": true
+  },
+  {
+   "program": "normal-256",
+   "kind": "huge",
+   "right": true
+  },
+  {
+   "program": "normal-256",
+   "kind": "infinity",
+   "right": true
+  },
+  {
+   "program": "normal-256",
+   "kind": "nan",
+   "right": true
+  },
+  {
+   "program": "normal-256",
+   "kind": "zeros",
+   "right": true
+  },
+  {
+   "program": "causal-256",
+   "kind": "normal",
+   "right": true
+  },
+  {
+   "program": "causal-256",
+   "kind": "large",
+   "right": true
+  },
+  {
+   "program": "causal-256",
+   "kind": "huge",
+   "right": true
+  },
+  {
+   "program": "causal-256",
+   "kind": "infinity",
+   "right": true
+  },
+  {
+   "program": "causal-256",
+   "kind": "nan",
+   "right": true
+  },
+  {
+   "program": "causal-256",
+   "kind": "zeros",
+   "right": true
+  },
+  {
+   "program": "sliding-window-320",
+   "kind": "normal",
+   "right": true
+  },
+  {
+   "program": "sliding-window-320",
+   "kind": "large",
+   "right": true
+  },
+  {
+   "program": "sliding-window-320",
+   "kind": "huge",
+   "right": true
+  },
+  {
+   "program": "sliding-window-320",
+   "kind": "infinity",
+   "right": true
+  },
+  {
+   "program": "sliding-window-320",
+   "kind": "nan",
+   "right": true
+  },
+  {
+   "program": "sliding-window-320",
+   "kind": "zeros",
+   "right": true
+  },
+  {
+   "program": "all-masked",
+   "kind": "normal",
+   "right": true
+  },
+  {
+   "program": "all-masked",
+   "kind": "large",
+   "right": true
+  },
+  {
+   "program": "all-masked",
+   "kind": "huge",
+   "right": true
+  },
+  {
+   "program": "all-masked",
+   "kind": "infinity",
+   "right": true
+  },
+  {
+   "program": "all-masked",
+   "kind": "nan",
+   "right": true
+  },
+  {
+   "program": "all-masked",
+   "kind": "zeros",
+   "right": true
+  },
+  {
+   "program": "normal-250",
+   "kind": "normal",
+   "right": true
+  },
+  {
+   "program": "normal-250",
+   "kind": "large",
+   "right": true
+  },
+  {
+   "program": "normal-250",
+   "kind": "huge",
+   "right": true
+  },
+  {
+   "program": "normal-250",
+   "kind": "infinity",
+   "right": true
+  },
+  {
+   "program": "normal-250",
+   "kind": "nan",
+   "right": true
+  },
+  {
+   "program": "normal-250",
+   "kind": "zeros",
+   "right": true
+  },
+  {
+   "program": "causal-301",
+   "kind": "normal",
+   "right": true
+  },
+  {
+   "program": "causal-301",
+   "kind": "large",
+   "right": true
+  },
+  {
+   "program": "causal-301",
+   "kind": "huge",
+   "right": true
+  },
+  {
+   "program": "causal-301",
+   "kind": "infinity",
+   "right": true
+  },
+  {
+   "program": "causal-301",
+   "kind": "nan",
+   "right": true
+  },
+  {
+   "program": "causal-301",
+   "kind": "zeros",
+   "right": true
+  },
+  {
+   "program": "sliding-window-330",
+   "kind": "normal",
+   "right": true
+  },
+  {
+   "program": "sliding-window-330",
+   "kind": "large",
+   "right": true
+  },
+  {
+   "program": "sliding-window-330",
+   "kind": "huge",
+   "right": true
+  },
+  {
+   "program": "sliding-window-330",
+   "kind": "infinity",
+   "right": true
+  },
+  {
+   "program": "sliding-window-330",
+   "kind": "nan",
+   "right": true
+  },
+  {
+   "program": "sliding-window-330",
+   "kind": "zeros",
+   "right": true
+  },
+  {
+   "program": "all-masked-250",
+   "kind": "normal",
+   "right": true
+  },
+  {
+   "program": "all-masked-250",
+   "kind": "large",
+   "right": true
+  },
+  {
+   "program": "all-masked-250",
+   "kind": "huge",
+   "right": true
+  },
+  {
+   "program": "all-masked-250",
+   "kind": "infinity",
+   "right": true
+  },
+  {
+   "program": "all-masked-250",
+   "kind": "nan",
+   "right": true
+  },
+  {
+   "program": "all-masked-250",
+   "kind": "zeros",
+   "right": true
+  },
+  {
+   "program": "grouped-query-128",
+   "kind": "normal",
+   "right": true
+  },
+  {
+   "program": "grouped-query-128",
+   "kind": "large",
+   "right": true
+  },
+  {
+   "program": "grouped-query-128",
+   "kind": "huge",
+   "right": true
+  },
+  {
+   "program": "grouped-query-128",
+   "kind": "infinity",
+   "right": true
+  },
+  {
+   "program": "grouped-query-128",
+   "kind": "nan",
+   "right": true
+  },
+  {
+   "program": "grouped-query-128",
+   "kind": "zeros",
+   "right": true
+  },
+  {
+   "program": "linear-256",
+   "kind": "normal",
+   "right": true
+  },
+  {
+   "program": "linear-256",
+   "kind": "large",
+   "right": true
+  },
+  {
+   "program": "linear-256",
+   "kind": "huge",
+   "right": true
+  },
+  {
+   "program": "linear-256",
+   "kind": "infinity",
+   "right": true
+  },
+  {
+   "program": "linear-256",
+   "kind": "nan",
+   "right": true
+  },
+  {
+   "program": "linear-256",
+   "kind": "zeros",
+   "right": true
+  },
+  {
+   "program": "gated-deltanet-token",
+   "kind": "normal",
+   "right": true
+  },
+  {
+   "program": "gated-deltanet-token",
+   "kind": "large",
+   "right": true
+  },
+  {
+   "program": "gated-deltanet-token",
+   "kind": "huge",
+   "right": true
+  },
+  {
+   "program": "gated-deltanet-token",
+   "kind": "infinity",
+   "right": true
+  },
+  {
+   "program": "gated-deltanet-token",
+   "kind": "nan",
+   "right": true
+  },
+  {
+   "program": "gated-deltanet-token",
+   "kind": "zeros",
+   "right": true
+  }
+ ],
+ "fast": {
+  "cosine": {
+   "plain": 2.3956,
+   "ours": 0.9855,
+   "compile_seconds": {
+    "plain": 0.67,
+    "ours": 0.49
+   },
+   "spread": {
+    "plain": [
+     2.3865,
+     2.4011
+    ],
+    "ours": [
+     0.9741,
+     0.9864
+    ]
+   },
+   "torch": 0.8381
+  },
+  "cross": {
+   "plain": 1.0086,
+   "ours": 0.6238,
+   "compile_seconds": {
+    "plain": 0.47,
+    "ours": 0.44
+   },
+   "spread": {
+    "plain": [
+     1.0082,
+     1.0135
+    ],
+    "ours": [
+     0.6231,
+     0.6249
+    ]
+   },
+   "torch": 0.9637
+  },
+  "alibi": {
+   "plain": 2.1032,
+   "ours": 0.5644,
+   "compile_seconds": {
+    "plain": 0.56,
+    "ours": 0.31
+   },
+   "spread": {
+    "plain": [
+     2.0913,
+     2.1054
+    ],
+    "ours": [
+     0.5629,
+     0.5721
+    ]
+   },
+   "torch": 1.0513
+  },
+  "sigmoid": {
+   "plain": 1.3788,
+   "ours": 0.9234,
+   "compile_seconds": {
+    "plain": 0.41,
+    "ours": 0.69
+   },
+   "spread": {
+    "plain": [
+     1.3723,
+     1.3822
+    ],
+    "ours": [
+     0.918,
+     0.9283
+    ]
+   },
+   "torch": 2.0747
+  },
+  "normal-long": {
+   "plain": 4.6653,
+   "ours": 0.96,
+   "compile_seconds": {
+    "plain": 0.45,
+    "ours": 0.26
+   },
+   "spread": {
+    "plain": [
+     4.6644,
+     4.6676
+    ],
+    "ours": [
+     0.9516,
+     0.9718
+    ]
+   },
+   "torch": 0.6766
+  },
+  "normal-odd-size": {
+   "plain": 2.0312,
+   "ours": 0.6559,
+   "compile_seconds": {
+    "plain": 0.45,
+    "ours": 0.34
+   },
+   "spread": {
+    "plain": [
+     2.0277,
+     2.0423
+    ],
+    "ours": [
+     0.653,
+     0.6671
+    ]
+   },
+   "torch": 0.4507
+  },
+  "causal-short": {
+   "plain": 1.0276,
+   "ours": 0.532,
+   "compile_seconds": {
+    "plain": 0.55,
+    "ours": 0.45
+   },
+   "spread": {
+    "plain": [
+     1.0192,
+     1.0302
+    ],
+    "ours": [
+     0.532,
+     0.5324
+    ]
+   },
+   "torch": 0.2532
+  },
+  "linear-small-heads": {
+   "plain": 0.7778,
+   "ours": 0.6763,
+   "compile_seconds": {
+    "plain": 0.47,
+    "ours": 0.83
+   },
+   "spread": {
+    "plain": [
+     0.761,
+     0.7923
+    ],
+    "ours": [
+     0.6737,
+     0.6852
+    ]
+   },
+   "torch": 0.4698
+  },
+  "gated-deltanet-token-big": {
+   "plain": 0.2485,
+   "ours": 0.2516,
+   "compile_seconds": {
+    "plain": 0.14,
+    "ours": 0.13
+   },
+   "spread": {
+    "plain": [
+     0.2483,
+     0.2536
+    ],
+    "ours": [
+     0.2501,
+     0.2537
+    ]
+   },
+   "torch": 0.2398
+  }
+ },
+ "history": {
+  "1-by-hand": {
+   "lines": 135,
+   "ms": {
+    "cosine": {
+     "plain": 2.4133,
+     "ours": 2.4162,
+     "compile_seconds": {
+      "plain": 0.53,
+      "ours": 0.44
+     },
+     "spread": {
+      "plain": [
+       2.4082,
+       2.4153
+      ],
+      "ours": [
+       2.4024,
+       2.4315
+      ]
+     }
+    },
+    "cross": {
+     "plain": 1.0127,
+     "ours": 1.01,
+     "compile_seconds": {
+      "plain": 0.47,
+      "ours": 0.41
+     },
+     "spread": {
+      "plain": [
+       1.0099,
+       1.013
+      ],
+      "ours": [
+       1.0066,
+       1.0131
+      ]
+     }
+    },
+    "alibi": {
+     "plain": 2.1105,
+     "ours": 2.1046,
+     "compile_seconds": {
+      "plain": 0.57,
+      "ours": 0.5
+     },
+     "spread": {
+      "plain": [
+       2.1037,
+       2.1209
+      ],
+      "ours": [
+       2.1022,
+       2.1209
+      ]
+     }
+    },
+    "sigmoid": {
+     "plain": 1.3885,
+     "ours": 1.3739,
+     "compile_seconds": {
+      "plain": 0.4,
+      "ours": 0.35
+     },
+     "spread": {
+      "plain": [
+       1.3689,
+       1.3906
+      ],
+      "ours": [
+       1.3715,
+       1.374
+      ]
+     }
+    },
+    "normal-long": {
+     "plain": 4.6865,
+     "ours": 4.6781,
+     "compile_seconds": {
+      "plain": 0.46,
+      "ours": 0.4
+     },
+     "spread": {
+      "plain": [
+       4.6819,
+       4.6932
+      ],
+      "ours": [
+       4.6725,
+       4.6818
+      ]
+     }
+    },
+    "normal-odd-size": {
+     "plain": 2.0355,
+     "ours": 2.03,
+     "compile_seconds": {
+      "plain": 0.46,
+      "ours": 0.39
+     },
+     "spread": {
+      "plain": [
+       2.0304,
+       2.0409
+      ],
+      "ours": [
+       2.0279,
+       2.0358
+      ]
+     }
+    },
+    "causal-short": {
+     "plain": 1.0298,
+     "ours": 1.0248,
+     "compile_seconds": {
+      "plain": 0.56,
+      "ours": 0.5
+     },
+     "spread": {
+      "plain": [
+       1.0295,
+       1.0336
+      ],
+      "ours": [
+       1.0246,
+       1.0285
+      ]
+     }
+    },
+    "linear-small-heads": {
+     "plain": 0.7434,
+     "ours": 0.753,
+     "compile_seconds": {
+      "plain": 0.48,
+      "ours": 0.42
+     },
+     "spread": {
+      "plain": [
+       0.7342,
+       0.7555
+      ],
+      "ours": [
+       0.751,
+       0.7553
+      ]
+     }
+    },
+    "gated-deltanet-token-big": {
+     "plain": 0.2412,
+     "ours": 0.2412,
+     "compile_seconds": {
+      "plain": 0.15,
+      "ours": 0.13
+     },
+     "spread": {
+      "plain": [
+       0.2378,
+       0.2459
+      ],
+      "ours": [
+       0.2411,
+       0.2432
+      ]
+     }
+    }
+   }
+  },
+  "2-first-agents": {
+   "lines": 251,
+   "ms": {
+    "cosine": {
+     "plain": 2.4059,
+     "ours": 1.7102,
+     "compile_seconds": {
+      "plain": 0.5,
+      "ours": 0.42
+     },
+     "spread": {
+      "plain": [
+       2.3993,
+       2.4063
+      ],
+      "ours": [
+       1.6979,
+       1.7146
+      ]
+     }
+    },
+    "cross": {
+     "plain": 1.0027,
+     "ours": 0.8552,
+     "compile_seconds": {
+      "plain": 0.48,
+      "ours": 0.41
+     },
+     "spread": {
+      "plain": [
+       0.9989,
+       1.0047
+      ],
+      "ours": [
+       0.8548,
+       0.863
+      ]
+     }
+    },
+    "alibi": {
+     "plain": 2.1167,
+     "ours": 1.4153,
+     "compile_seconds": {
+      "plain": 0.57,
+      "ours": 0.48
+     },
+     "spread": {
+      "plain": [
+       2.106,
+       2.1226
+      ],
+      "ours": [
+       1.4145,
+       1.4168
+      ]
+     }
+    },
+    "sigmoid": {
+     "plain": 1.3721,
+     "ours": 1.3688,
+     "compile_seconds": {
+      "plain": 0.4,
+      "ours": 0.35
+     },
+     "spread": {
+      "plain": [
+       1.3671,
+       1.3834
+      ],
+      "ours": [
+       1.3686,
+       1.37
+      ]
+     }
+    },
+    "normal-long": {
+     "plain": 4.6784,
+     "ours": 3.0572,
+     "compile_seconds": {
+      "plain": 0.46,
+      "ours": 0.41
+     },
+     "spread": {
+      "plain": [
+       4.6601,
+       4.7062
+      ],
+      "ours": [
+       3.0543,
+       3.059
+      ]
+     }
+    },
+    "normal-odd-size": {
+     "plain": 2.0322,
+     "ours": 1.4076,
+     "compile_seconds": {
+      "plain": 0.46,
+      "ours": 0.4
+     },
+     "spread": {
+      "plain": [
+       2.0309,
+       2.0359
+      ],
+      "ours": [
+       1.4056,
+       1.4142
+      ]
+     }
+    },
+    "causal-short": {
+     "plain": 1.0329,
+     "ours": 0.8663,
+     "compile_seconds": {
+      "plain": 0.59,
+      "ours": 0.5
+     },
+     "spread": {
+      "plain": [
+       1.0303,
+       1.0426
+      ],
+      "ours": [
+       0.8626,
+       0.8696
+      ]
+     }
+    },
+    "linear-small-heads": {
+     "plain": 0.7413,
+     "ours": 0.7543,
+     "compile_seconds": {
+      "plain": 0.49,
+      "ours": 0.43
+     },
+     "spread": {
+      "plain": [
+       0.7413,
+       0.7538
+      ],
+      "ours": [
+       0.7516,
+       0.755
+      ]
+     }
+    },
+    "gated-deltanet-token-big": {
+     "plain": 0.2591,
+     "ours": 0.2586,
+     "compile_seconds": {
+      "plain": 0.14,
+      "ours": 0.13
+     },
+     "spread": {
+      "plain": [
+       0.2527,
+       0.2654
+      ],
+      "ours": [
+       0.2569,
+       0.2602
+      ]
+     }
+    }
+   }
+  },
+  "3-merged": {
+   "lines": 317,
+   "ms": {
+    "cosine": {
+     "plain": 2.4219,
+     "ours": 1.4879,
+     "compile_seconds": {
+      "plain": 0.51,
+      "ours": 0.91
+     },
+     "spread": {
+      "plain": [
+       2.4193,
+       2.431
+      ],
+      "ours": [
+       1.4681,
+       1.5046
+      ]
+     }
+    },
+    "cross": {
+     "plain": 1.0065,
+     "ours": 0.751,
+     "compile_seconds": {
+      "plain": 0.48,
+      "ours": 0.98
+     },
+     "spread": {
+      "plain": [
+       1.0024,
+       1.0137
+      ],
+      "ours": [
+       0.7469,
+       0.7522
+      ]
+     }
+    },
+    "alibi": {
+     "plain": 2.1184,
+     "ours": 1.0376,
+     "compile_seconds": {
+      "plain": 0.57,
+      "ours": 1.03
+     },
+     "spread": {
+      "plain": [
+       2.0992,
+       2.1209
+      ],
+      "ours": [
+       1.0319,
+       1.0443
+      ]
+     }
+    },
+    "sigmoid": {
+     "plain": 1.3789,
+     "ours": 0.9247,
+     "compile_seconds": {
+      "plain": 0.42,
+      "ours": 0.71
+     },
+     "spread": {
+      "plain": [
+       1.376,
+       1.3845
+      ],
+      "ours": [
+       0.9198,
+       0.9315
+      ]
+     }
+    },
+    "normal-long": {
+     "plain": 4.6786,
+     "ours": 2.1671,
+     "compile_seconds": {
+      "plain": 0.46,
+      "ours": 0.89
+     },
+     "spread": {
+      "plain": [
+       4.6716,
+       4.6916
+      ],
+      "ours": [
+       2.1565,
+       2.1715
+      ]
+     }
+    },
+    "normal-odd-size": {
+     "plain": 2.0361,
+     "ours": 1.2136,
+     "compile_seconds": {
+      "plain": 0.46,
+      "ours": 0.87
+     },
+     "spread": {
+      "plain": [
+       2.0281,
+       2.0425
+      ],
+      "ours": [
+       1.2096,
+       1.2156
+      ]
+     }
+    },
+    "causal-short": {
+     "plain": 1.0268,
+     "ours": 0.7682,
+     "compile_seconds": {
+      "plain": 0.57,
+      "ours": 1.09
+     },
+     "spread": {
+      "plain": [
+       1.0231,
+       1.0319
+      ],
+      "ours": [
+       0.7671,
+       0.7691
+      ]
+     }
+    },
+    "linear-small-heads": {
+     "plain": 0.7424,
+     "ours": 0.6618,
+     "compile_seconds": {
+      "plain": 0.48,
+      "ours": 0.85
+     },
+     "spread": {
+      "plain": [
+       0.7329,
+       0.7576
+      ],
+      "ours": [
+       0.656,
+       0.6624
+      ]
+     }
+    },
+    "gated-deltanet-token-big": {
+     "plain": 0.2355,
+     "ours": 0.2373,
+     "compile_seconds": {
+      "plain": 0.14,
+      "ours": 0.13
+     },
+     "spread": {
+      "plain": [
+       0.2354,
+       0.2398
+      ],
+      "ours": [
+       0.232,
+       0.2381
+      ]
+     }
+    }
+   }
+  },
+  "4-round-1": {
+   "lines": 597,
+   "ms": {
+    "cosine": {
+     "plain": 2.4131,
+     "ours": 0.9859,
+     "compile_seconds": {
+      "plain": 0.51,
+      "ours": 0.49
+     },
+     "spread": {
+      "plain": [
+       2.4036,
+       2.4138
+      ],
+      "ours": [
+       0.9816,
+       0.9897
+      ]
+     }
+    },
+    "cross": {
+     "plain": 1.0094,
+     "ours": 0.6217,
+     "compile_seconds": {
+      "plain": 0.48,
+      "ours": 0.46
+     },
+     "spread": {
+      "plain": [
+       1.0049,
+       1.0134
+      ],
+      "ours": [
+       0.6163,
+       0.6237
+      ]
+     }
+    },
+    "alibi": {
+     "plain": 2.109,
+     "ours": 0.5704,
+     "compile_seconds": {
+      "plain": 0.57,
+      "ours": 0.31
+     },
+     "spread": {
+      "plain": [
+       2.102,
+       2.1197
+      ],
+      "ours": [
+       0.5702,
+       0.5796
+      ]
+     }
+    },
+    "sigmoid": {
+     "plain": 1.3862,
+     "ours": 0.9294,
+     "compile_seconds": {
+      "plain": 0.42,
+      "ours": 0.71
+     },
+     "spread": {
+      "plain": [
+       1.3822,
+       1.3914
+      ],
+      "ours": [
+       0.9287,
+       0.9387
+      ]
+     }
+    },
+    "normal-long": {
+     "plain": 4.6665,
+     "ours": 0.9652,
+     "compile_seconds": {
+      "plain": 0.46,
+      "ours": 0.26
+     },
+     "spread": {
+      "plain": [
+       4.6658,
+       4.6716
+      ],
+      "ours": [
+       0.9611,
+       0.9804
+      ]
+     }
+    },
+    "normal-odd-size": {
+     "plain": 2.0352,
+     "ours": 0.6809,
+     "compile_seconds": {
+      "plain": 0.45,
+      "ours": 0.35
+     },
+     "spread": {
+      "plain": [
+       2.0347,
+       2.038
+      ],
+      "ours": [
+       0.6792,
+       0.6914
+      ]
+     }
+    },
+    "causal-short": {
+     "plain": 1.0318,
+     "ours": 0.5345,
+     "compile_seconds": {
+      "plain": 0.56,
+      "ours": 0.47
+     },
+     "spread": {
+      "plain": [
+       1.0281,
+       1.0346
+      ],
+      "ours": [
+       0.5345,
+       0.5442
+      ]
+     }
+    },
+    "linear-small-heads": {
+     "plain": 0.7758,
+     "ours": 0.6784,
+     "compile_seconds": {
+      "plain": 0.49,
+      "ours": 0.84
+     },
+     "spread": {
+      "plain": [
+       0.7672,
+       0.7791
+      ],
+      "ours": [
+       0.6655,
+       0.6816
+      ]
+     }
+    },
+    "gated-deltanet-token-big": {
+     "plain": 0.2414,
+     "ours": 0.2481,
+     "compile_seconds": {
+      "plain": 0.15,
+      "ours": 0.13
+     },
+     "spread": {
+      "plain": [
+       0.2401,
+       0.2473
+      ],
+      "ours": [
+       0.2472,
+       0.2501
+      ]
+     }
+    }
+   }
+  },
+  "5-round-2": {
+   "lines": 797,
+   "ms": {
+    "cosine": {
+     "plain": 2.4066,
+     "ours": 0.9897,
+     "compile_seconds": {
+      "plain": 0.5,
+      "ours": 0.49
+     },
+     "spread": {
+      "plain": [
+       2.4058,
+       2.418
+      ],
+      "ours": [
+       0.988,
+       0.9941
+      ]
+     }
+    },
+    "cross": {
+     "plain": 0.9985,
+     "ours": 0.61,
+     "compile_seconds": {
+      "plain": 0.48,
+      "ours": 0.45
+     },
+     "spread": {
+      "plain": [
+       0.9963,
+       0.9997
+      ],
+      "ours": [
+       0.6089,
+       0.6107
+      ]
+     }
+    },
+    "alibi": {
+     "plain": 2.1136,
+     "ours": 0.5711,
+     "compile_seconds": {
+      "plain": 0.57,
+      "ours": 0.31
+     },
+     "spread": {
+      "plain": [
+       2.1027,
+       2.1148
+      ],
+      "ours": [
+       0.5701,
+       0.5825
+      ]
+     }
+    },
+    "sigmoid": {
+     "plain": 1.38,
+     "ours": 0.9271,
+     "compile_seconds": {
+      "plain": 0.42,
+      "ours": 0.72
+     },
+     "spread": {
+      "plain": [
+       1.3696,
+       1.3808
+      ],
+      "ours": [
+       0.92,
+       0.9336
+      ]
+     }
+    },
+    "normal-long": {
+     "plain": 4.6762,
+     "ours": 0.9738,
+     "compile_seconds": {
+      "plain": 0.46,
+      "ours": 0.26
+     },
+     "spread": {
+      "plain": [
+       4.6674,
+       4.6827
+      ],
+      "ours": [
+       0.973,
+       0.9804
+      ]
+     }
+    },
+    "normal-odd-size": {
+     "plain": 2.0281,
+     "ours": 0.6726,
+     "compile_seconds": {
+      "plain": 0.46,
+      "ours": 0.35
+     },
+     "spread": {
+      "plain": [
+       2.0266,
+       2.0309
+      ],
+      "ours": [
+       0.6693,
+       0.6798
+      ]
+     }
+    },
+    "causal-short": {
+     "plain": 1.0282,
+     "ours": 0.5385,
+     "compile_seconds": {
+      "plain": 0.56,
+      "ours": 0.47
+     },
+     "spread": {
+      "plain": [
+       1.0247,
+       1.0326
+      ],
+      "ours": [
+       0.5355,
+       0.5439
+      ]
+     }
+    },
+    "linear-small-heads": {
+     "plain": 0.7728,
+     "ours": 0.6732,
+     "compile_seconds": {
+      "plain": 0.48,
+      "ours": 0.85
+     },
+     "spread": {
+      "plain": [
+       0.7599,
+       0.7842
+      ],
+      "ours": [
+       0.663,
+       0.6759
+      ]
+     }
+    },
+    "gated-deltanet-token-big": {
+     "plain": 0.2372,
+     "ours": 0.2357,
+     "compile_seconds": {
+      "plain": 0.14,
+      "ours": 0.13
+     },
+     "spread": {
+      "plain": [
+       0.2346,
+       0.2407
+      ],
+      "ours": [
+       0.2355,
+       0.2358
+      ]
+     }
+    }
+   }
+  },
+  "6-round-3": {
+   "lines": 738,
+   "ms": {
+    "cosine": {
+     "plain": 2.4062,
+     "ours": 0.9902,
+     "compile_seconds": {
+      "plain": 0.5,
+      "ours": 0.48
+     },
+     "spread": {
+      "plain": [
+       2.4026,
+       2.4067
+      ],
+      "ours": [
+       0.9809,
+       0.9905
+      ]
+     }
+    },
+    "cross": {
+     "plain": 1.0093,
+     "ours": 0.6159,
+     "compile_seconds": {
+      "plain": 0.47,
+      "ours": 0.44
+     },
+     "spread": {
+      "plain": [
+       1.005,
+       1.0099
+      ],
+      "ours": [
+       0.6158,
+       0.6211
+      ]
+     }
+    },
+    "alibi": {
+     "plain": 2.1152,
+     "ours": 0.5729,
+     "compile_seconds": {
+      "plain": 0.57,
+      "ours": 0.31
+     },
+     "spread": {
+      "plain": [
+       2.1058,
+       2.1259
+      ],
+      "ours": [
+       0.5686,
+       0.5797
+      ]
+     }
+    },
+    "sigmoid": {
+     "plain": 1.3722,
+     "ours": 0.93,
+     "compile_seconds": {
+      "plain": 0.42,
+      "ours": 0.71
+     },
+     "spread": {
+      "plain": [
+       1.3718,
+       1.3725
+      ],
+      "ours": [
+       0.9268,
+       0.9311
+      ]
+     }
+    },
+    "normal-long": {
+     "plain": 4.671,
+     "ours": 0.974,
+     "compile_seconds": {
+      "plain": 0.46,
+      "ours": 0.26
+     },
+     "spread": {
+      "plain": [
+       4.6591,
+       4.6786
+      ],
+      "ours": [
+       0.9691,
+       0.9808
+      ]
+     }
+    },
+    "normal-odd-size": {
+     "plain": 2.0376,
+     "ours": 0.6633,
+     "compile_seconds": {
+      "plain": 0.46,
+      "ours": 0.35
+     },
+     "spread": {
+      "plain": [
+       2.0335,
+       2.0392
+      ],
+      "ours": [
+       0.6628,
+       0.6727
+      ]
+     }
+    },
+    "causal-short": {
+     "plain": 1.0348,
+     "ours": 0.5376,
+     "compile_seconds": {
+      "plain": 0.56,
+      "ours": 0.47
+     },
+     "spread": {
+      "plain": [
+       1.0301,
+       1.0369
+      ],
+      "ours": [
+       0.5371,
+       0.5424
+      ]
+     }
+    },
+    "linear-small-heads": {
+     "plain": 0.7658,
+     "ours": 0.673,
+     "compile_seconds": {
+      "plain": 0.49,
+      "ours": 0.84
+     },
+     "spread": {
+      "plain": [
+       0.7616,
+       0.7775
+      ],
+      "ours": [
+       0.6698,
+       0.6798
+      ]
+     }
+    },
+    "gated-deltanet-token-big": {
+     "plain": 0.2378,
+     "ours": 0.2385,
+     "compile_seconds": {
+      "plain": 0.14,
+      "ours": 0.13
+     },
+     "spread": {
+      "plain": [
+       0.2368,
+       0.2389
+      ],
+      "ours": [
+       0.2373,
+       0.2385
+      ]
+     }
+    }
+   }
+  },
+  "7-round-4": {
+   "lines": 899,
+   "ms": {
+    "cosine": {
+     "plain": 2.4102,
+     "ours": 0.9935,
+     "compile_seconds": {
+      "plain": 0.51,
+      "ours": 0.49
+     },
+     "spread": {
+      "plain": [
+       2.407,
+       2.4108
+      ],
+      "ours": [
+       0.9877,
+       1.0002
+      ]
+     }
+    },
+    "cross": {
+     "plain": 1.0149,
+     "ours": 0.6264,
+     "compile_seconds": {
+      "plain": 0.48,
+      "ours": 0.45
+     },
+     "spread": {
+      "plain": [
+       1.014,
+       1.02
+      ],
+      "ours": [
+       0.6234,
+       0.6342
+      ]
+     }
+    },
+    "alibi": {
+     "plain": 2.1146,
+     "ours": 0.5813,
+     "compile_seconds": {
+      "plain": 0.58,
+      "ours": 0.31
+     },
+     "spread": {
+      "plain": [
+       2.1076,
+       2.116
+      ],
+      "ours": [
+       0.5776,
+       0.5855
+      ]
+     }
+    },
+    "sigmoid": {
+     "plain": 1.3757,
+     "ours": 0.9232,
+     "compile_seconds": {
+      "plain": 0.42,
+      "ours": 0.71
+     },
+     "spread": {
+      "plain": [
+       1.3704,
+       1.3789
+      ],
+      "ours": [
+       0.9224,
+       0.9255
+      ]
+     }
+    },
+    "normal-long": {
+     "plain": 4.6698,
+     "ours": 0.9639,
+     "compile_seconds": {
+      "plain": 0.46,
+      "ours": 0.26
+     },
+     "spread": {
+      "plain": [
+       4.656,
+       4.674
+      ],
+      "ours": [
+       0.9626,
+       0.9754
+      ]
+     }
+    },
+    "normal-odd-size": {
+     "plain": 2.0408,
+     "ours": 0.6774,
+     "compile_seconds": {
+      "plain": 0.46,
+      "ours": 0.35
+     },
+     "spread": {
+      "plain": [
+       2.0295,
+       2.0571
+      ],
+      "ours": [
+       0.676,
+       0.6843
+      ]
+     }
+    },
+    "causal-short": {
+     "plain": 1.0406,
+     "ours": 0.5455,
+     "compile_seconds": {
+      "plain": 0.57,
+      "ours": 0.47
+     },
+     "spread": {
+      "plain": [
+       1.0383,
+       1.0451
+      ],
+      "ours": [
+       0.5431,
+       0.5531
+      ]
+     }
+    },
+    "linear-small-heads": {
+     "plain": 0.7669,
+     "ours": 0.6771,
+     "compile_seconds": {
+      "plain": 0.48,
+      "ours": 0.85
+     },
+     "spread": {
+      "plain": [
+       0.7645,
+       0.7791
+      ],
+      "ours": [
+       0.6736,
+       0.6799
+      ]
+     }
+    },
+    "gated-deltanet-token-big": {
+     "plain": 0.2475,
+     "ours": 0.2419,
+     "compile_seconds": {
+      "plain": 0.14,
+      "ours": 0.13
+     },
+     "spread": {
+      "plain": [
+       0.2465,
+       0.2498
+      ],
+      "ours": [
+       0.2391,
+       0.2422
+      ]
+     }
+    }
+   }
+  },
+  "loop rules only": {
+   "lines": 282,
+   "ms": {
+    "cosine": {
+     "plain": 2.4086,
+     "ours": 1.4647,
+     "compile_seconds": {
+      "plain": 0.51,
+      "ours": 0.85
+     },
+     "spread": {
+      "plain": [
+       2.403,
+       2.4102
+      ],
+      "ours": [
+       1.461,
+       1.4714
+      ]
+     }
+    },
+    "cross": {
+     "plain": 1.0006,
+     "ours": 0.7463,
+     "compile_seconds": {
+      "plain": 0.48,
+      "ours": 0.81
+     },
+     "spread": {
+      "plain": [
+       0.9998,
+       1.0048
+      ],
+      "ours": [
+       0.7453,
+       0.7496
+      ]
+     }
+    },
+    "alibi": {
+     "plain": 2.1177,
+     "ours": 1.0416,
+     "compile_seconds": {
+      "plain": 0.57,
+      "ours": 0.87
+     },
+     "spread": {
+      "plain": [
+       2.1106,
+       2.1201
+      ],
+      "ours": [
+       1.0408,
+       1.0456
+      ]
+     }
+    },
+    "sigmoid": {
+     "plain": 1.3798,
+     "ours": 0.9261,
+     "compile_seconds": {
+      "plain": 0.42,
+      "ours": 0.72
+     },
+     "spread": {
+      "plain": [
+       1.3736,
+       1.3825
+      ],
+      "ours": [
+       0.9231,
+       0.9324
+      ]
+     }
+    },
+    "normal-long": {
+     "plain": 4.6762,
+     "ours": 2.1589,
+     "compile_seconds": {
+      "plain": 0.46,
+      "ours": 0.75
+     },
+     "spread": {
+      "plain": [
+       4.6614,
+       4.6983
+      ],
+      "ours": [
+       2.1569,
+       2.1607
+      ]
+     }
+    },
+    "normal-odd-size": {
+     "plain": 2.0365,
+     "ours": 1.3036,
+     "compile_seconds": {
+      "plain": 0.46,
+      "ours": 0.76
+     },
+     "spread": {
+      "plain": [
+       2.0356,
+       2.0392
+      ],
+      "ours": [
+       1.301,
+       1.3049
+      ]
+     }
+    },
+    "causal-short": {
+     "plain": 1.0296,
+     "ours": 0.767,
+     "compile_seconds": {
+      "plain": 0.57,
+      "ours": 0.9
+     },
+     "spread": {
+      "plain": [
+       1.0288,
+       1.0345
+      ],
+      "ours": [
+       0.7651,
+       0.7704
+      ]
+     }
+    },
+    "linear-small-heads": {
+     "plain": 0.7482,
+     "ours": 0.6638,
+     "compile_seconds": {
+      "plain": 0.49,
+      "ours": 0.85
+     },
+     "spread": {
+      "plain": [
+       0.7412,
+       0.7636
+      ],
+      "ours": [
+       0.663,
+       0.6684
+      ]
+     }
+    },
+    "gated-deltanet-token-big": {
+     "plain": 0.2504,
+     "ours": 0.246,
+     "compile_seconds": {
+      "plain": 0.14,
+      "ours": 0.13
+     },
+     "spread": {
+      "plain": [
+       0.2472,
+       0.2505
+      ],
+      "ours": [
+       0.2452,
+       0.2505
+      ]
+     }
+    }
+   }
+  }
+ },
+ "versions": {
+  "tinygrad": "0.15.0",
+  "python": "3.12.3",
+  "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU, 617.71",
+  "system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39"
+ },
+ "commands": {
+  "correct": "python evaluate.py --chip nvidia --held-out --torch <python with PyTorch>",
+  "fast": "python evaluate.py --chip nvidia --held-out --torch <python with PyTorch>",
+  "history": "python evaluate.py --chip nvidia --held-out --torch <python with PyTorch>"
+ }
+}
