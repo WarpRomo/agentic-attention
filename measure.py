@@ -28,13 +28,19 @@ def run(jitted, args):
     return GlobalCounters.time_sum_s * 1000
 
 
+def answer(fn, args):
+    out = fn(*args)
+    parts = out if isinstance(out, tuple) else (out,)
+    parts[0].realize(*parts[1:])
+    return np.concatenate([p.numpy().astype("f4").ravel() for p in parts])
+
+
 def check(fn, shapes, passes, dtype=dtypes.half):
     """Compare our answer and plain tinygrad's with the exact one, worked out in 32 bits."""
     args = programs.inputs(shapes, dtype)
-    exact = fn(*[a.cast(dtypes.float) for a in args]).numpy()
-    plain = fn(*args).numpy().astype("f4")
+    exact, plain = answer(fn, [a.cast(dtypes.float) for a in args]), answer(fn, args)
     with compiler.use(passes):
-        ours = fn(*args).numpy().astype("f4")
+        ours = answer(fn, args)
     error_plain, error_ours = (float(np.abs(x - exact).max()) for x in (plain, ours))
     # Allow a little extra rounding next to plain tinygrad in the same precision. NaN fails.
     right = error_ours <= 1.5 * error_plain + 1e-3 * float(np.abs(exact).max())
@@ -52,7 +58,7 @@ def measure(fn, shapes, versions, warm_up=1.5, rounds=12, copies=3):
     args, jitted = programs.inputs(shapes), {}
     for copy in range(copies):
         for name, passes in versions.items():
-            jitted[name, copy] = TinyJit(lambda *a: fn(*a).realize())
+            jitted[name, copy] = TinyJit(fn)  # it works out everything fn returns
             with compiler.use(passes):
                 for _ in range(3):  # tinygrad compiles for good on the second run
                     jitted[name, copy](*args)

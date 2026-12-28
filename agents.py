@@ -33,17 +33,16 @@ WORTH_IT = 1.03  # a pass must speed up the practice programs by this much on av
 TOO_SLOW = 0.97  # and may not slow any of them down more than this
 
 
-def start(chip, name, agents, tries):
+def start(chip, name, angles, tries):
     run = HERE / "work" / name
-    for n in range(1, agents + 1):
+    for n, angle in enumerate(angles, 1):
         folder = run / f"agent{n}"
         folder.mkdir(parents=True)
         (folder / "job.json").write_text(json.dumps({"chip": chip, "tries": tries}))
-        for file in ("compiler.py", "programs.py", "measure.py"):
+        for file in ("compiler.py", "programs.py", "measure.py", "lessons.md"):
             shutil.copy(HERE / file, folder)
         shutil.copytree(HERE / "passes", folder / "passes")
         prompt = (HERE / "prompt.md").read_text(encoding="utf-8")
-        angle = ANGLES[(n - 1) % len(ANGLES)]
         fill = dict(chip=CHIPS[chip], device=chip, angle=angle, folder=folder, here=HERE)
         (folder / "prompt.md").write_text(prompt.format(tries=tries, **fill), encoding="utf-8")
         print(folder / "prompt.md")
@@ -133,7 +132,7 @@ if __name__ == "__main__":
     s = commands.add_parser("start")
     s.add_argument("chip", choices=list(CHIPS))
     s.add_argument("--name", required=True)
-    s.add_argument("--agents", type=int, default=3)
+    s.add_argument("--angle", action="append", help="what an agent should look at, one per agent")
     s.add_argument("--tries", type=int, default=5)
     commands.add_parser("try").add_argument("folder", type=Path)
     commands.add_parser("test").add_argument("path")
@@ -142,7 +141,7 @@ if __name__ == "__main__":
     s.add_argument("name")
     a = parser.parse_args()
     if a.command == "start":
-        start(a.chip, a.name, a.agents, a.tries)
+        start(a.chip, a.name, a.angle or ANGLES, a.tries)
     elif a.command == "try":
         print(attempt(a.folder.resolve()))
     elif a.command == "test":

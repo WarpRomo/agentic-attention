@@ -6,6 +6,7 @@ You are improving a small compiler for attention. It turns attention written in 
 Your folder is `{folder}`. It holds copies to read and play with:
 - `compiler.py`: what a pass is and where it plugs in. Read this first.
 - `passes/`: the passes we already have. They stay on, and yours is added to them.
+- `lessons.md`: what earlier agents learned. Read it second.
 - `programs.py`: the attention programs you practise on. `measure.py`: how they are timed.
 
 tinygrad's source is in `~/ac/tinygrad` (read only). `tinygrad/codegen/__init__.py` shows the order of its steps, and `codegen/opt/` how it plans loops.

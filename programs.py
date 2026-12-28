@@ -35,7 +35,13 @@ def gated_deltanet_token(q, k, v, state):
     state = state * 0.95
     wrong = v - k @ state
     state = state + k.transpose(-1, -2) @ wrong * 0.1
-    return (q @ state).cat(state, dim=-2)
+    return q @ state, state
+
+
+def joined(q, k, v):
+    """Only used to check answers: results glued together, which makes loops run behind an `if`."""
+    a, b = q @ k.transpose(-1, -2) @ v, q[:, :, :1] @ k.transpose(-1, -2) @ v
+    return b.cat(a, b, dim=-2)
 
 
 # name: (function, shapes of its inputs). Shapes are (batch, heads, tokens, numbers per token).
@@ -56,13 +62,18 @@ PRACTICE = {
     "gated-deltanet-token": (gated_deltanet_token, token(16, 16, 128)),
 }
 
-# Small and awkward sizes. Only checked for right answers, not timed.
+# Small, medium and awkward sizes. Only checked for right answers, not timed.
 SMALL = {
     "normal": (normal, qkv(96, 3, 48)),
     "normal-odd": (normal, qkv(77, 5, 40)),
     "causal": (causal, qkv(130, 2, 36)),
     "sliding-window": (sliding_window, qkv(300, 3, 32)),
     "linear": (linear, qkv(100, 7, 20)),
+    "normal-256": (normal, qkv(256, 2, 64)),
+    "causal-384": (causal, qkv(384, 3, 96)),
+    "sliding-window-640": (sliding_window, qkv(640, 2, 48)),
+    "linear-512": (linear, qkv(512, 2, 32)),
+    "joined": (joined, qkv(256, 2, 64)),
     "gated-deltanet-token": (gated_deltanet_token, token(3, 5, 24)),
 }
 
