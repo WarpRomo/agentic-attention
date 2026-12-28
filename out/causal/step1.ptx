@@ -1,0 +1,46 @@
+.version VERSION
+.target TARGET
+.address_size 64
+.visible .entry E_8192_32_4 (
+	.param .u64 data0
+)
+.maxntid 32
+{
+	.reg		.u64 %dat_u64_<1>;
+	.reg		.s32 %cast_s32_<6>;
+	.reg		.u32 %cast_u32_<1>;
+	.reg		.s32 %alu_s32_<5>;
+	.reg		.u64 %bidx_u64_<4>;
+	.reg		.u16 %cast_u16_<1>;
+	.reg		.u32 %lidx0;
+	.reg		.u32 %gidx0;
+	ld.param.u64	%dat_u64_0, [data0+0];
+	mov.b32		%cast_s32_0, 8192;
+	mov.u32		%gidx0, %ctaid.x;
+	mov.b32		%cast_s32_1, 32;
+	mov.u32		%lidx0, %tid.x;
+	mov.b32		%cast_s32_2, 1;
+	mov.b32		%cast_s32_3, 128;
+	mov.b32		%cast_u32_0, 2U;
+	shl.b32		%alu_s32_0, %lidx0, %cast_u32_0;
+	mad.lo.s32	%alu_s32_1, %gidx0, %cast_s32_3, %alu_s32_0;
+	add.s32		%alu_s32_2, %alu_s32_1, %cast_s32_2;
+	cvt.s64.s32	%bidx_u64_0, %alu_s32_2;
+	mad.lo.s64	%bidx_u64_0, %bidx_u64_0, 1, %dat_u64_0;
+	mov.b32		%cast_s32_4, 2;
+	add.s32		%alu_s32_3, %alu_s32_1, %cast_s32_4;
+	cvt.s64.s32	%bidx_u64_1, %alu_s32_3;
+	mad.lo.s64	%bidx_u64_1, %bidx_u64_1, 1, %dat_u64_0;
+	mov.b32		%cast_s32_5, 3;
+	add.s32		%alu_s32_4, %alu_s32_1, %cast_s32_5;
+	cvt.s64.s32	%bidx_u64_2, %alu_s32_4;
+	mad.lo.s64	%bidx_u64_2, %bidx_u64_2, 1, %dat_u64_0;
+	cvt.s64.s32	%bidx_u64_3, %alu_s32_1;
+	mad.lo.s64	%bidx_u64_3, %bidx_u64_3, 1, %dat_u64_0;
+	mov.b16		%cast_u16_0, 1U;
+	st.global.u8	[%bidx_u64_0+0], %cast_u16_0;
+	st.global.u8	[%bidx_u64_1+0], %cast_u16_0;
+	st.global.u8	[%bidx_u64_2+0], %cast_u16_0;
+	st.global.u8	[%bidx_u64_3+0], %cast_u16_0;
+	ret;
+}

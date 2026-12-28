@@ -96,6 +96,24 @@ def test_a_close_call_is_timed_again_and_that_counts(tmp_path, monkeypatch, seco
 # ---- GPU
 
 
+def test_the_graph_hook_runs_even_after_something_was_compiled():
+    from tinygrad import Tensor
+
+    (Tensor.ones(4).contiguous() + 1).realize()
+    seen = []
+
+    class Watch:
+        __name__, CHIPS = "watch", ["CPU", "CL", "CUDA"]
+
+        @staticmethod
+        def graph(tensors):
+            seen.append(tensors)
+
+    with compiler.use([Watch]):
+        (Tensor.ones(5).contiguous() + 2).realize()
+    assert seen
+
+
 @needs_gpu
 @pytest.mark.parametrize("name", programs.SMALL)
 @pytest.mark.parametrize("dtype", [programs.dtypes.half, programs.dtypes.float], ids=["16", "32"])

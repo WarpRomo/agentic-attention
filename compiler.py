@@ -24,6 +24,7 @@ from tinygrad import Device
 from tinygrad.codegen.compile import schedule_cache
 from tinygrad.helpers import Context
 from tinygrad.renderer.cstyle import OpenCLRenderer
+from tinygrad.uop.ops import PatternMatcher
 
 HERE = Path(__file__).resolve().parent
 fired = {}  # kernel name: the passes that changed it
@@ -46,7 +47,9 @@ def use(passes):
     passes = [p for p in passes if Device.DEFAULT in p.CHIPS]
     plain_plan = heuristic.hand_coded_optimizations
     plain_code, plain_opts = codegen.memory_coalescing, codegen.apply_opts
-    plain_graph = codegen.get_kernel_graph
+    plain_graph, plain_schedule = codegen.get_kernel_graph, codegen.pm_schedule
+    # The compiled matcher keeps the first get_kernel_graph it sees. This one looks it up each time.
+    schedule = PatternMatcher(plain_schedule.patterns, compiled=False)
     plain_rules, plain_render = OpenCLRenderer.string_rewrite, OpenCLRenderer.render_kernel
 
     now = []  # passes that changed the kernel being compiled. Kernels are compiled one by one.
@@ -79,11 +82,13 @@ def use(passes):
                 sink = new
                 now.append(p.__name__)
         if sink.arg:
+            # A pass that writes a whole kernel in `graph` names the kernel after itself.
+            now.extend(p.__name__ for p in passes if sink.arg.function_name.startswith(p.__name__))
             fired[sink.arg.function_name] = list(dict.fromkeys(now))
         return sink
 
-    def plug_in(graph, plan, code, opts, rules, render):
-        codegen.get_kernel_graph = graph
+    def plug_in(graph, schedule, plan, code, opts, rules, render):
+        codegen.get_kernel_graph, codegen.pm_schedule = graph, schedule
         heuristic.hand_coded_optimizations = plan
         codegen.memory_coalescing, codegen.apply_opts = code, opts
         OpenCLRenderer.string_rewrite, OpenCLRenderer.render_kernel = rules, render
@@ -95,12 +100,20 @@ def use(passes):
     for p in passes:
         if hasattr(p, "render") and (extra := p.render(OpenCLRenderer)):
             rules, render = extra[0] + rules, with_header(render, extra[1])
-    plug_in(graph, plan, code, early, rules, render)
+    plug_in(graph, schedule, plan, code, early, rules, render)
     try:
         with Context(PARALLEL=0):  # tinygrad's helper processes wouldn't have our passes
             yield
     finally:
-        plug_in(plain_graph, plain_plan, plain_code, plain_opts, plain_rules, plain_render)
+        plug_in(
+            plain_graph,
+            plain_schedule,
+            plain_plan,
+            plain_code,
+            plain_opts,
+            plain_rules,
+            plain_render,
+        )
 
 
 def with_header(render_kernel, header):
