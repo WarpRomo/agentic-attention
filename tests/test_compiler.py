@@ -195,3 +195,25 @@ def test_writing_the_answer_over_the_queries():
     with compiler.use(compiler.saved()):
         q.assign(attend(q, k, v)).realize()
     assert np.allclose(plain, q.float().numpy().ravel(), atol=0.01)
+
+
+@needs_gpu
+@pytest.mark.parametrize("bad", [float("inf"), float("nan")], ids=["infinity", "nan"])
+@pytest.mark.parametrize("name", ["causal-256", "sliding-window-320", "all-masked"])
+def test_a_bad_value_spoils_the_same_answers_even_when_masked(name, bad):
+    """0 * infinity is NaN, so skipping masked work could hide a bad value."""
+    import numpy as np
+    from tinygrad import Tensor
+
+    fn, shapes = programs.EDGES[name]
+    values = [np.random.default_rng(i).normal(size=s).astype("f2") for i, s in enumerate(shapes)]
+    values[2][0, 0, -5, 3] = bad  # near the end, so most rows mask it
+    args = [Tensor(v).realize() for v in values]
+    plain = measure.answer(fn, args)
+    with compiler.use(compiler.saved()):
+        ours = measure.answer(fn, args)
+    assert np.isnan(plain).any() and np.array_equal(np.isnan(plain), np.isnan(ours))
+    # For the rest, ours may be about as far from the 32-bit answer as plain tinygrad is.
+    exact, fine = measure.answer(fn, [x.float().realize() for x in args]), ~np.isnan(plain)
+    error, plain_error = (np.abs(x - exact)[fine].max() for x in (ours, plain))
+    assert error <= 1.5 * plain_error + 1e-3
