@@ -36,6 +36,7 @@ AGENTS = {
 FASTER = 1.03  # accept a change that makes the practice programs this much faster on average,
 FEWER = 10  # or saves this many lines without making them slower,
 SLOWEST = 0.97  # as long as no single program gets slower than this.
+NOISE = 0.02  # a result this close to a limit, on either side, is timed again
 SETUPS = {  # how many times an agent can hand in, whether it hears back, whether it gets lessons
     "one-shot": (1, False, False),
     "handoffs": (3, True, False),
@@ -146,6 +147,34 @@ def test(passes, before):
     print("RESULT " + json.dumps(result))
 
 
+def time_on(chip, after, before):
+    """Run test() on a chip, in a new process. Returns the times, or what went wrong."""
+    command = [sys.executable, __file__, "test", str(after), str(before)]
+    env = os.environ | {"DEV": chip}
+    try:
+        done = subprocess.run(
+            command, cwd=HERE, env=env, capture_output=True, text=True, timeout=900
+        )
+    except subprocess.TimeoutExpired:
+        return None, "Stopped after 15 minutes."
+    output = (done.stdout + done.stderr).splitlines()
+    found = [json.loads(x[7:]) for x in output if x.startswith("RESULT ")]
+    if found:
+        return found[0], None
+    return None, "\n".join(x for x in output if not x.startswith("compiling"))[-3000:]
+
+
+def gains(times):
+    return {program: t["before"] / t["after"] for program, t in times.items()}
+
+
+def too_close(times):
+    """Is a result within timing noise of a limit, on either side?"""
+    found = gains(times)
+    near = any(abs(g - SLOWEST) <= NOISE for g in found.values())
+    return near or abs(average(found) - FASTER) <= NOISE
+
+
 def judge(work):
     """Try the agent's passes on every chip they are for. Returns a record of what happened."""
     after, before = work / "passes", work / "before"
@@ -159,36 +188,24 @@ def judge(work):
     if not chips:
         return record | dict(accepted=False, reason="No pass was added, changed or removed.")
     for chip in chips:
-        command = [sys.executable, __file__, "test", str(after), str(before)]
-        env = os.environ | {"DEV": chip}
-        try:
-            done = subprocess.run(
-                command, cwd=HERE, env=env, capture_output=True, text=True, timeout=900
-            )
-            output = done.stdout + done.stderr
-        except subprocess.TimeoutExpired:
-            output = "Stopped after 15 minutes."
-        found = [json.loads(x[7:]) for x in output.splitlines() if x.startswith("RESULT ")]
-        if not found:
-            kept = [x for x in output.splitlines() if not x.startswith("compiling")]
-            problem = "\n".join(kept)[-3000:]
+        times, problem = time_on(chip, after, before)
+        if times and too_close(times):  # the same rule for everyone: time it again, and that counts
+            record.setdefault("first_timing", {})[chip] = times
+            times, problem = time_on(chip, after, before)
+        if times is None:
             return record | dict(accepted=False, reason=f"It failed on {chip}:\n{problem}")
-        record["chips"][chip] = found[0]
-    gains = {
-        c: {p: t["before"] / t["after"] for p, t in r.items()} for c, r in record["chips"].items()
-    }
-    record["speedup"] = {c: round(average(g), 4) for c, g in gains.items()}
+        record["chips"][chip] = times
+    results = record["chips"]
+    record["speedup"] = {c: round(average(gains(t)), 4) for c, t in results.items()}
     record["over_plain"] = {
-        c: round(average({p: t["plain"] / t["after"] for p, t in r.items()}), 4)
-        for c, r in record["chips"].items()
+        c: round(average({p: t["plain"] / t["after"] for p, t in times.items()}), 4)
+        for c, times in results.items()
     }
-    slower = [
-        f"{p} on {c}: {g:.2f}x" for c, r in gains.items() for p, g in r.items() if g < SLOWEST
-    ]
+    rows = [(c, p, t, t["before"] / t["after"]) for c, r in results.items() for p, t in r.items()]
+    slower = [f"{p} on {c}: {gain:.2f}x" for c, p, _, gain in rows if gain < SLOWEST]
     table = "\n".join(
-        f"{c:5}{p:24}{t['before']:8.2f} ms -> {t['after']:.2f} ms  {t['before'] / t['after']:.2f}x"
-        for c, r in record["chips"].items()
-        for p, t in r.items()
+        f"{c:5}{p:24}{t['before']:8.2f} ms -> {t['after']:.2f} ms  {gain:.2f}x"
+        for c, p, t, gain in rows
     )
     best, worst = max(record["speedup"].values()), min(record["speedup"].values())
     saves = record["lines"][0] - record["lines"][1] >= FEWER and worst >= 0.99
