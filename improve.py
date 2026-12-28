@@ -1,6 +1,6 @@
 """The handoffs between the compiler and an agent.
 
-compiler -> agent    report.md: where the time goes, the slowest step's code, which passes acted on it
+compiler -> agent    report.md: where the time goes, the slowest step, which passes acted on it
 agent -> compiler    an edited copy of passes/, or "nothing worth doing"
 compiler             checks the answers, times it, and accepts it or sends it back with the reason
 

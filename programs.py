@@ -51,6 +51,13 @@ def joined(q, k, v):
     return b.cat(a, b, dim=-2)
 
 
+def all_masked(q, k, v):
+    """Only used to check answers: the first rows may look at nothing, so they become NaN."""
+    scores = q @ k.transpose(-1, -2)
+    late = Tensor.ones(q.shape[-2], k.shape[-2], dtype=dtypes.bool).tril(-8)
+    return late.where(scores, -float("inf")).softmax(-1) @ v
+
+
 # name: (function, shapes of its inputs). Shapes are (batch, heads, tokens, numbers per token).
 def qkv(tokens, heads, dim, kv_heads=None):
     return [(1, heads, tokens, dim)] + [(1, kv_heads or heads, tokens, dim)] * 2
@@ -84,6 +91,21 @@ SMALL = {
     "linear-512": (linear, qkv(512, 2, 32)),
     "joined": (joined, qkv(256, 2, 64)),
     "gated-deltanet-token": (gated_deltanet_token, token(3, 5, 24)),
+}
+
+
+# Extreme sizes, also run with huge numbers, infinities, NaNs and zeros.
+EDGES = {
+    "one-token": (normal, qkv(1, 2, 64)),
+    "two-tokens-causal": (causal, qkv(2, 1, 32)),
+    "one-number": (normal, qkv(64, 2, 1)),
+    "normal-256": (normal, qkv(256, 2, 64)),
+    "causal-256": (causal, qkv(256, 2, 64)),
+    "sliding-window-320": (sliding_window, qkv(320, 1, 48)),
+    "all-masked": (all_masked, qkv(256, 2, 64)),
+    "grouped-query-128": (grouped_query, qkv(128, 4, 32, kv_heads=2)),
+    "linear-256": (linear, qkv(256, 2, 32)),
+    "gated-deltanet-token": (gated_deltanet_token, token(2, 2, 32)),
 }
 
 
