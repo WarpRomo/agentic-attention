@@ -31,6 +31,19 @@ HERE = Path(__file__).resolve().parent
 fired = {}  # kernel name: the passes that changed it
 
 
+def open_chip(chip):
+    """Point tinygrad at a chip, and say clearly what's missing if that fails."""
+    name = {"intel": "CL", "nvidia": "CUDA"}[chip]
+    needs = {
+        "intel": "an Intel GPU with its OpenCL driver (check with `clinfo`), and pyopencl",
+        "nvidia": "an NVIDIA GPU with its driver (check with `nvidia-smi`)",
+    }
+    try:
+        Device[name]
+    except Exception as problem:
+        raise SystemExit(f"Can't use --chip {chip}. It needs {needs[chip]}.\n{problem}") from None
+
+
 def saved(folder=HERE / "passes"):
     """The passes in a folder, in order of name."""
     return [load(p) for p in sorted(Path(folder).glob("*.py"))]

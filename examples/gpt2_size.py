@@ -70,6 +70,7 @@ def main():
     import measure
     from evaluate import fast
 
+    compiler.open_chip(a.chip)
     Tensor.manual_seed(0)
     model, passes = Model(a.tokens), compiler.saved()
     prompt = Tensor(np.random.default_rng(0).integers(0, WORDS, (1, a.tokens)).astype("i4"))

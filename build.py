@@ -88,6 +88,9 @@ def main():
     parser.add_argument("--passes", type=Path, default=HERE / "passes")
     a = parser.parse_args()
     os.environ["DEV"] = chip = DEVICES[a.chip]
+    import compiler
+
+    compiler.open_chip(a.chip)
     name = a.attention.replace(".py:", "-").replace("/", "-")
     fn, shapes = find(a.attention, a.shapes)
     if a.improve:

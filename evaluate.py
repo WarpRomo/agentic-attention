@@ -229,6 +229,8 @@ def main():
     import compiler
     import programs
 
+    compiler.open_chip(a.chip)
+
     suite = programs.PRACTICE
     if a.held_out:
         from held_out import HELD_OUT as suite

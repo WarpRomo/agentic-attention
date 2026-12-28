@@ -1,0 +1,82 @@
+{
+ "nvidia, 1024 tokens": {
+  "plain": 20.9421,
+  "ours": 17.1606,
+  "compile_seconds": {
+   "plain": 2.29,
+   "ours": 3.29
+  },
+  "spread": {
+   "plain": [
+    20.8942,
+    20.9899
+   ],
+   "ours": [
+    17.1444,
+    17.1768
+   ]
+  },
+  "same_next_token": true,
+  "largest_gap": 0.0016012809937819839
+ },
+ "nvidia, 1000 tokens": {
+  "plain": 101.085,
+  "ours": 80.6435,
+  "compile_seconds": {
+   "plain": 1.7,
+   "ours": 2.78
+  },
+  "spread": {
+   "plain": [
+    101.0758,
+    101.0942
+   ],
+   "ours": [
+    80.6124,
+    80.6747
+   ]
+  },
+  "same_next_token": true,
+  "largest_gap": 0.0016247833846136928
+ },
+ "intel, 1024 tokens": {
+  "plain": 619.5533,
+  "ours": 201.0866,
+  "compile_seconds": {
+   "plain": 4.89,
+   "ours": 4.71
+  },
+  "spread": {
+   "plain": [
+    619.3358,
+    619.7709
+   ],
+   "ours": [
+    201.0314,
+    201.1417
+   ]
+  },
+  "same_next_token": true,
+  "largest_gap": 0.0015012009534984827
+ },
+ "intel, 1000 tokens": {
+  "plain": 650.5495,
+  "ours": 220.9449,
+  "compile_seconds": {
+   "plain": 4.95,
+   "ours": 6.8
+  },
+  "spread": {
+   "plain": [
+    650.4046,
+    650.6943
+   ],
+   "ours": [
+    220.788,
+    221.1018
+   ]
+  },
+  "same_next_token": true,
+  "largest_gap": 0.0018972245743498206
+ }
+}

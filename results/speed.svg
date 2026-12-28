@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 744" font-family="system-ui, sans-serif">
+<rect width="760" height="744" fill="#ffffff"/>
+<text x="20.0" y="30.0" fill="#191919" font-size="17" text-anchor="start" font-weight="600">How many times faster than plain tinygrad</text>
+<line x1="275.0" y1="458.0" x2="275.0" y2="714.0" stroke="#e7e7e7" stroke-width="1.0" />
+<line x1="360.0" y1="458.0" x2="360.0" y2="714.0" stroke="#e7e7e7" stroke-width="1.0" />
+<line x1="445.0" y1="458.0" x2="445.0" y2="714.0" stroke="#e7e7e7" stroke-width="1.0" />
+<line x1="530.0" y1="458.0" x2="530.0" y2="714.0" stroke="#e7e7e7" stroke-width="1.0" />
+<line x1="615.0" y1="458.0" x2="615.0" y2="714.0" stroke="#e7e7e7" stroke-width="1.0" />
+<line x1="700.0" y1="458.0" x2="700.0" y2="714.0" stroke="#e7e7e7" stroke-width="1.0" />
+<line x1="275.0" y1="110.0" x2="275.0" y2="398.0" stroke="#e7e7e7" stroke-width="1.0" />
+<line x1="360.0" y1="110.0" x2="360.0" y2="398.0" stroke="#e7e7e7" stroke-width="1.0" />
+<line x1="445.0" y1="110.0" x2="445.0" y2="398.0" stroke="#e7e7e7" stroke-width="1.0" />
+<line x1="530.0" y1="110.0" x2="530.0" y2="398.0" stroke="#e7e7e7" stroke-width="1.0" />
+<line x1="615.0" y1="110.0" x2="615.0" y2="398.0" stroke="#e7e7e7" stroke-width="1.0" />
+<line x1="700.0" y1="110.0" x2="700.0" y2="398.0" stroke="#e7e7e7" stroke-width="1.0" />
+<rect x="20.0" y="46.0" width="12.0" height="12.0" rx="2" fill="#257de0"/>
+<text x="37.0" y="57.0" fill="#666666" font-size="13" text-anchor="start" font-weight="normal">Intel</text>
+<rect x="100.0" y="46.0" width="12.0" height="12.0" rx="2" fill="#f47230"/>
+<text x="117.0" y="57.0" fill="#666666" font-size="13" text-anchor="start" font-weight="normal">NVIDIA</text>
+<line x1="186.0" y1="45.0" x2="186.0" y2="59.0" stroke="#191919" stroke-width="2.5" />
+<text x="194.0" y="57.0" fill="#666666" font-size="13" text-anchor="start" font-weight="normal">PyTorch on the same chip (at 1x: as slow as plain tinygrad, or slower)</text>
+<text x="20.0" y="96.0" fill="#191919" font-size="13" text-anchor="start" font-weight="600">Never seen by the agents</text>
+<text x="180.0" y="127.0" fill="#191919" font-size="13" text-anchor="end" font-weight="normal">cosine</text>
+<rect x="190.0" y="112.0" width="89.8" height="10.0" rx="2" fill="#257de0"/>
+<text x="285.8" y="121.0" fill="#666666" font-size="11" text-anchor="start" font-weight="normal">2.1x</text>
+<line x1="272.8" y1="111.0" x2="272.8" y2="123.0" stroke="#191919" stroke-width="2.5" />
+<rect x="190.0" y="124.0" width="108.9" height="10.0" rx="2" fill="#f47230"/>
+<text x="292.9" y="133.0" fill="#ffffff" font-size="11" text-anchor="end" font-weight="normal">2.4x</text>
+<line x1="318.8" y1="123.0" x2="318.8" y2="135.0" stroke="#191919" stroke-width="2.5" />
+<text x="180.0" y="159.0" fill="#191919" font-size="13" text-anchor="end" font-weight="normal">cross</text>
+<rect x="190.0" y="144.0" width="80.6" height="10.0" rx="2" fill="#257de0"/>
+<text x="276.6" y="153.0" fill="#666666" font-size="11" text-anchor="start" font-weight="normal">1.9x</text>
+<line x1="254.2" y1="143.0" x2="254.2" y2="155.0" stroke="#191919" stroke-width="2.5" />
+<rect x="190.0" y="156.0" width="58.9" height="10.0" rx="2" fill="#f47230"/>
+<text x="254.9" y="165.0" fill="#666666" font-size="11" text-anchor="start" font-weight="normal">1.6x</text>
+<line x1="195.6" y1="155.0" x2="195.6" y2="167.0" stroke="#191919" stroke-width="2.5" />
+<text x="180.0" y="191.0" fill="#191919" font-size="13" text-anchor="end" font-weight="normal">alibi</text>
+<rect x="190.0" y="176.0" width="85.4" height="10.0" rx="2" fill="#257de0"/>
+<text x="281.4" y="185.0" fill="#666666" font-size="11" text-anchor="start" font-weight="normal">2.0x</text>
+<line x1="214.5" y1="175.0" x2="214.5" y2="187.0" stroke="#191919" stroke-width="2.5" />
+<rect x="190.0" y="188.0" width="161.3" height="10.0" rx="2" fill="#f47230"/>
+<text x="357.3" y="197.0" fill="#666666" font-size="11" text-anchor="start" font-weight="normal">3.7x</text>
+<line x1="275.0" y1="187.0" x2="275.0" y2="199.0" stroke="#191919" stroke-width="2.5" />
+<text x="180.0" y="223.0" fill="#191919" font-size="13" text-anchor="end" font-weight="normal">sigmoid</text>
+<rect x="190.0" y="208.0" width="87.2" height="10.0" rx="2" fill="#257de0"/>
+<text x="283.2" y="217.0" fill="#666666" font-size="11" text-anchor="start" font-weight="normal">2.0x</text>
+<line x1="239.0" y1="207.0" x2="239.0" y2="219.0" stroke="#191919" stroke-width="2.5" />
+<rect x="190.0" y="220.0" width="49.2" height="10.0" rx="2" fill="#f47230"/>
+<text x="245.2" y="229.0" fill="#666666" font-size="11" text-anchor="start" font-weight="normal">1.5x</text>
+<line x1="190.0" y1="219.0" x2="190.0" y2="231.0" stroke="#191919" stroke-width="2.5" />
+<text x="180.0" y="255.0" fill="#191919" font-size="13" text-anchor="end" font-weight="normal">normal-long</text>
+<rect x="190.0" y="240.0" width="174.7" height="10.0" rx="2" fill="#257de0"/>
+<text x="370.7" y="249.0" fill="#666666" font-size="11" text-anchor="start" font-weight="normal">4.2x</text>
+<line x1="336.8" y1="239.0" x2="336.8" y2="251.0" stroke="#191919" stroke-width="2.5" />
+<rect x="190.0" y="252.0" width="193.9" height="10.0" rx="2" fill="#f47230"/>
+<text x="389.9" y="261.0" fill="#666666" font-size="11" text-anchor="start" font-weight="normal">4.9x</text>
+<line x1="426.8" y1="251.0" x2="426.8" y2="263.0" stroke="#191919" stroke-width="2.5" />
+<text x="180.0" y="287.0" fill="#191919" font-size="13" text-anchor="end" font-weight="normal">normal-odd-size</text>
+<rect x="190.0" y="272.0" width="108.4" height="10.0" rx="2" fill="#257de0"/>
+<text x="304.4" y="281.0" fill="#666666" font-size="11" text-anchor="start" font-weight="normal">2.4x</text>
+<line x1="288.4" y1="271.0" x2="288.4" y2="283.0" stroke="#191919" stroke-width="2.5" />
+<rect x="190.0" y="284.0" width="138.6" height="10.0" rx="2" fill="#f47230"/>
+<text x="334.6" y="293.0" fill="#666666" font-size="11" text-anchor="start" font-weight="normal">3.1x</text>
+<line x1="374.6" y1="283.0" x2="374.6" y2="295.0" stroke="#191919" stroke-width="2.5" />
+<text x="180.0" y="319.0" fill="#191919" font-size="13" text-anchor="end" font-weight="normal">causal-short</text>
+<rect x="190.0" y="304.0" width="229.4" height="10.0" rx="2" fill="#257de0"/>
+<text x="413.4" y="313.0" fill="#ffffff" font-size="11" text-anchor="end" font-weight="normal">6.5x</text>
+<line x1="417.8" y1="303.0" x2="417.8" y2="315.0" stroke="#191919" stroke-width="2.5" />
+<rect x="190.0" y="316.0" width="80.7" height="10.0" rx="2" fill="#f47230"/>
+<text x="276.7" y="325.0" fill="#666666" font-size="11" text-anchor="start" font-weight="normal">1.9x</text>
+<line x1="361.8" y1="315.0" x2="361.8" y2="327.0" stroke="#191919" stroke-width="2.5" />
+<text x="180.0" y="351.0" fill="#191919" font-size="13" text-anchor="end" font-weight="normal">linear-small-heads</text>
+<rect x="190.0" y="336.0" width="51.7" height="10.0" rx="2" fill="#257de0"/>
+<text x="235.7" y="345.0" fill="#ffffff" font-size="11" text-anchor="end" font-weight="normal">1.5x</text>
+<line x1="246.4" y1="335.0" x2="246.4" y2="347.0" stroke="#191919" stroke-width="2.5" />
+<rect x="190.0" y="348.0" width="17.1" height="10.0" rx="2" fill="#f47230"/>
+<text x="213.1" y="357.0" fill="#666666" font-size="11" text-anchor="start" font-weight="normal">1.2x</text>
+<line x1="251.8" y1="347.0" x2="251.8" y2="359.0" stroke="#191919" stroke-width="2.5" />
+<text x="180.0" y="383.0" fill="#191919" font-size="13" text-anchor="end" font-weight="normal">gated-deltanet-token-big</text>
+<rect x="190.0" y="368.0" width="1.5" height="10.0" rx="2" fill="#257de0"/>
+<text x="196.0" y="377.0" fill="#666666" font-size="11" text-anchor="start" font-weight="normal">1.0x</text>
+<line x1="190.0" y1="367.0" x2="190.0" y2="379.0" stroke="#191919" stroke-width="2.5" />
+<rect x="190.0" y="380.0" width="1.5" height="10.0" rx="2" fill="#f47230"/>
+<text x="200.4" y="389.0" fill="#666666" font-size="11" text-anchor="start" font-weight="normal">1.0x</text>
+<line x1="194.4" y1="379.0" x2="194.4" y2="391.0" stroke="#191919" stroke-width="2.5" />
+<text x="190.0" y="412.0" fill="#666666" font-size="11" text-anchor="middle" font-weight="normal">1x</text>
+<text x="275.0" y="412.0" fill="#666666" font-size="11" text-anchor="middle" font-weight="normal">2x</text>
+<text x="360.0" y="412.0" fill="#666666" font-size="11" text-anchor="middle" font-weight="normal">4x</text>
+<text x="445.0" y="412.0" fill="#666666" font-size="11" text-anchor="middle" font-weight="normal">8x</text>
+<text x="530.0" y="412.0" fill="#666666" font-size="11" text-anchor="middle" font-weight="normal">16x</text>
+<text x="615.0" y="412.0" fill="#666666" font-size="11" text-anchor="middle" font-weight="normal">32x</text>
+<text x="700.0" y="412.0" fill="#666666" font-size="11" text-anchor="middle" font-weight="normal">64x</text>
+<text x="20.0" y="444.0" fill="#191919" font-size="13" text-anchor="start" font-weight="600">Practice programs</text>
+<text x="180.0" y="475.0" fill="#191919" font-size="13" text-anchor="end" font-weight="normal">normal</text>
+<rect x="190.0" y="460.0" width="94.5" height="10.0" rx="2" fill="#257de0"/>
+<text x="278.5" y="469.0" fill="#ffffff" font-size="11" text-anchor="end" font-weight="normal">2.2x</text>
+<line x1="292.9" y1="459.0" x2="292.9" y2="471.0" stroke="#191919" stroke-width="2.5" />
+<rect x="190.0" y="472.0" width="125.5" height="10.0" rx="2" fill="#f47230"/>
+<text x="309.5" y="481.0" fill="#ffffff" font-size="11" text-anchor="end" font-weight="normal">2.8x</text>
+<line x1="348.4" y1="471.0" x2="348.4" y2="483.0" stroke="#191919" stroke-width="2.5" />
+<text x="180.0" y="507.0" fill="#191919" font-size="13" text-anchor="end" font-weight="normal">normal-small-heads</text>
+<rect x="190.0" y="492.0" width="222.8" height="10.0" rx="2" fill="#257de0"/>
+<text x="418.8" y="501.0" fill="#666666" font-size="11" text-anchor="start" font-weight="normal">6.2x</text>
+<line x1="383.3" y1="491.0" x2="383.3" y2="503.0" stroke="#191919" stroke-width="2.5" />
+<rect x="190.0" y="504.0" width="187.1" height="10.0" rx="2" fill="#f47230"/>
+<text x="383.1" y="513.0" fill="#666666" font-size="11" text-anchor="start" font-weight="normal">4.6x</text>
+<line x1="426.5" y1="503.0" x2="426.5" y2="515.0" stroke="#191919" stroke-width="2.5" />
+<text x="180.0" y="539.0" fill="#191919" font-size="13" text-anchor="end" font-weight="normal">causal</text>
+<rect x="190.0" y="524.0" width="237.5" height="10.0" rx="2" fill="#257de0"/>
+<text x="421.5" y="533.0" fill="#ffffff" font-size="11" text-anchor="end" font-weight="normal">6.9x</text>
+<line x1="428.9" y1="523.0" x2="428.9" y2="535.0" stroke="#191919" stroke-width="2.5" />
+<rect x="190.0" y="536.0" width="123.3" height="10.0" rx="2" fill="#f47230"/>
+<text x="319.3" y="545.0" fill="#666666" font-size="11" text-anchor="start" font-weight="normal">2.7x</text>
+<line x1="407.1" y1="535.0" x2="407.1" y2="547.0" stroke="#191919" stroke-width="2.5" />
+<text x="180.0" y="571.0" fill="#191919" font-size="13" text-anchor="end" font-weight="normal">sliding-window</text>
+<rect x="190.0" y="556.0" width="375.3" height="10.0" rx="2" fill="#257de0"/>
+<text x="571.3" y="565.0" fill="#666666" font-size="11" text-anchor="start" font-weight="normal">21.3x</text>
+<line x1="361.8" y1="555.0" x2="361.8" y2="567.0" stroke="#191919" stroke-width="2.5" />
+<rect x="190.0" y="568.0" width="195.0" height="10.0" rx="2" fill="#f47230"/>
+<text x="391.0" y="577.0" fill="#666666" font-size="11" text-anchor="start" font-weight="normal">4.9x</text>
+<line x1="339.2" y1="567.0" x2="339.2" y2="579.0" stroke="#191919" stroke-width="2.5" />
+<text x="180.0" y="603.0" fill="#191919" font-size="13" text-anchor="end" font-weight="normal">grouped-query</text>
+<rect x="190.0" y="588.0" width="86.9" height="10.0" rx="2" fill="#257de0"/>
+<text x="270.9" y="597.0" fill="#ffffff" font-size="11" text-anchor="end" font-weight="normal">2.0x</text>
+<line x1="299.0" y1="587.0" x2="299.0" y2="599.0" stroke="#191919" stroke-width="2.5" />
+<rect x="190.0" y="600.0" width="298.4" height="10.0" rx="2" fill="#f47230"/>
+<text x="482.4" y="609.0" fill="#ffffff" font-size="11" text-anchor="end" font-weight="normal">11.4x</text>
+<line x1="514.8" y1="599.0" x2="514.8" y2="611.0" stroke="#191919" stroke-width="2.5" />
+<text x="180.0" y="635.0" fill="#191919" font-size="13" text-anchor="end" font-weight="normal">linear</text>
+<rect x="190.0" y="620.0" width="49.9" height="10.0" rx="2" fill="#257de0"/>
+<text x="245.9" y="629.0" fill="#666666" font-size="11" text-anchor="start" font-weight="normal">1.5x</text>
+<line x1="310.8" y1="619.0" x2="310.8" y2="631.0" stroke="#191919" stroke-width="2.5" />
+<rect x="190.0" y="632.0" width="47.0" height="10.0" rx="2" fill="#f47230"/>
+<text x="243.0" y="641.0" fill="#666666" font-size="11" text-anchor="start" font-weight="normal">1.5x</text>
+<line x1="190.0" y1="631.0" x2="190.0" y2="643.0" stroke="#191919" stroke-width="2.5" />
+<text x="180.0" y="667.0" fill="#191919" font-size="13" text-anchor="end" font-weight="normal">gated-deltanet-token</text>
+<rect x="190.0" y="652.0" width="1.5" height="10.0" rx="2" fill="#257de0"/>
+<text x="196.0" y="661.0" fill="#666666" font-size="11" text-anchor="start" font-weight="normal">1.0x</text>
+<line x1="190.0" y1="651.0" x2="190.0" y2="663.0" stroke="#191919" stroke-width="2.5" />
+<rect x="190.0" y="664.0" width="8.6" height="10.0" rx="2" fill="#f47230"/>
+<text x="201.7" y="673.0" fill="#666666" font-size="11" text-anchor="start" font-weight="normal">1.1x</text>
+<line x1="195.7" y1="663.0" x2="195.7" y2="675.0" stroke="#191919" stroke-width="2.5" />
+<text x="180.0" y="699.0" fill="#191919" font-size="13" text-anchor="end" font-weight="normal">causal-1000-tokens</text>
+<rect x="190.0" y="684.0" width="321.9" height="10.0" rx="2" fill="#257de0"/>
+<text x="505.9" y="693.0" fill="#ffffff" font-size="11" text-anchor="end" font-weight="normal">13.8x</text>
+<line x1="537.5" y1="683.0" x2="537.5" y2="695.0" stroke="#191919" stroke-width="2.5" />
+<rect x="190.0" y="696.0" width="390.5" height="10.0" rx="2" fill="#f47230"/>
+<text x="586.5" y="705.0" fill="#666666" font-size="11" text-anchor="start" font-weight="normal">24.2x</text>
+<line x1="688.9" y1="695.0" x2="688.9" y2="707.0" stroke="#191919" stroke-width="2.5" />
+<text x="190.0" y="728.0" fill="#666666" font-size="11" text-anchor="middle" font-weight="normal">1x</text>
+<text x="275.0" y="728.0" fill="#666666" font-size="11" text-anchor="middle" font-weight="normal">2x</text>
+<text x="360.0" y="728.0" fill="#666666" font-size="11" text-anchor="middle" font-weight="normal">4x</text>
+<text x="445.0" y="728.0" fill="#666666" font-size="11" text-anchor="middle" font-weight="normal">8x</text>
+<text x="530.0" y="728.0" fill="#666666" font-size="11" text-anchor="middle" font-weight="normal">16x</text>
+<text x="615.0" y="728.0" fill="#666666" font-size="11" text-anchor="middle" font-weight="normal">32x</text>
+<text x="700.0" y="728.0" fill="#666666" font-size="11" text-anchor="middle" font-weight="normal">64x</text>
+</svg>

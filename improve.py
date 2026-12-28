@@ -12,6 +12,7 @@ build.py --improve runs this. An agent hands in its work with:
 
 import argparse
 import fcntl
+import importlib.util
 import json
 import math
 import os
@@ -92,7 +93,8 @@ def hand_off(run, chip, name, text, setup, passes_from, lessons=HERE / "lessons.
     prompt = (HERE / "prompt.md").read_text(encoding="utf-8")
     memory = "- `lessons.md`: what earlier agents learned. Read it before you plan anything.\n"
     back = f"You can hand in {tries} times. If it isn't accepted, you hear exactly why."
-    fill = dict(chip=CHIPS[chip], device=chip, folder=folder, here=HERE)
+    tinygrad = Path(importlib.util.find_spec("tinygrad").origin).parent
+    fill = dict(tinygrad=tinygrad, chip=CHIPS[chip], device=chip, folder=folder, here=HERE)
     fill |= dict(lessons=memory if gets_lessons else "", program=name)
     fill |= dict(back=back if hears_back else "You can hand in once, and won't hear how it did.")
     (folder / "prompt.md").write_text(prompt.format(**fill), encoding="utf-8")

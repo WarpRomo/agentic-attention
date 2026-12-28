@@ -1,0 +1,5 @@
+tinygrad==0.15.0
+numpy==2.5.5
+pytest==9.2.0
+# Only for the Intel GPU: brings an OpenCL loader. Your GPU driver is still needed.
+pyopencl==2026.1.5
