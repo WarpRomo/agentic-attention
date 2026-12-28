@@ -212,8 +212,9 @@ def test_a_bad_value_spoils_the_same_answers_even_when_masked(name, bad):
     plain = measure.answer(fn, args)
     with compiler.use(compiler.saved()):
         ours = measure.answer(fn, args)
-    assert np.isnan(plain).any() and np.array_equal(np.isnan(plain), np.isnan(ours))
+    fine = np.isfinite(plain)
+    assert np.isnan(plain).any() and np.array_equal(plain[~fine], ours[~fine], equal_nan=True)
     # For the rest, ours may be about as far from the 32-bit answer as plain tinygrad is.
-    exact, fine = measure.answer(fn, [x.float().realize() for x in args]), ~np.isnan(plain)
+    exact = measure.answer(fn, [x.float().realize() for x in args])
     error, plain_error = (np.abs(x - exact)[fine].max() for x in (ours, plain))
     assert error <= 1.5 * plain_error + 1e-3
