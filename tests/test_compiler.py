@@ -5,6 +5,7 @@ The second part runs only with DEV=CL or DEV=CUDA set, on a machine with that ch
 
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -233,3 +234,23 @@ def test_a_bad_value_spoils_the_same_answers_even_when_masked(name, bad):
     exact = measure.answer(fn, [x.float().realize() for x in args])
     error, plain_error = (np.abs(x - exact)[fine].max() for x in (ours, plain))
     assert error <= 1.5 * plain_error + 1e-3
+
+
+@needs_gpu
+def test_tinygrads_cache_on_disk_does_not_mix_plain_kernels_with_ours(tmp_path):
+    """Each step is a new process, like running build.py again."""
+    script = "import measure, programs, compiler; p = programs.SMALL['causal-384']; "
+    script += "print([(x['name'], x['passes']) for x in measure.steps(*p, {}, launches=1)])"
+
+    def kernels(passes, level):
+        env = os.environ | {"CACHELEVEL": level, "CACHEDB": str(tmp_path / "cache.db")}
+        command = [sys.executable, "-c", script.format(passes)]
+        done = subprocess.run(command, cwd=HERE, env=env, capture_output=True, text=True)
+        assert done.returncode == 0, done.stderr
+        return done.stdout.splitlines()[-1]
+
+    plain, ours = kernels("[]", "0"), kernels("compiler.saved()", "0")
+    assert plain != ours
+    for _ in range(2):
+        assert kernels("[]", "2") == plain
+        assert kernels("compiler.saved()", "2") == ours

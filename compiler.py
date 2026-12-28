@@ -116,7 +116,9 @@ def use(passes):
             rules, render = extra[0] + rules, with_header(render, extra[1])
     plug_in(graph, schedule, plan, code, early, rules, render)
     try:
-        with Context(PARALLEL=0):  # tinygrad's helper processes wouldn't have our passes
+        # tinygrad's helper processes wouldn't have our passes, and its cache on disk doesn't know
+        # which passes were on, so it would hand plain kernels to us and ours to plain tinygrad.
+        with Context(PARALLEL=0, CACHELEVEL=0):
             yield
     finally:
         plug_in(

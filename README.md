@@ -67,7 +67,7 @@ hasn't been tried, and it costs money.
 | OpenCL or PTX | The text the GPU driver compiles | tinygrad |
 | Checked and timed | The answer is compared with a 32-bit one, then each version is timed in turn | [measure.py](measure.py) |
 
-tinygrad itself isn't changed. [compiler.py](compiler.py) plugs the passes in, in 134 lines.
+tinygrad itself isn't changed. [compiler.py](compiler.py) plugs the passes in, in 136 lines.
 
 **An example.** A softmax needs the largest score in every row. tinygrad gives each lane its own row, so 32 lanes read
 from 32 far-apart places:
@@ -243,6 +243,9 @@ multiplies, which the passes barely change.
   All results on this page except the setup table and the handoff were timed again after the fix.
 - **Machine.** Core Ultra 7 255HX (its built-in GPU, driver 26.44.40734.8) and RTX 5060 Laptop (driver 617.71), in WSL2.
   tinygrad 0.15.0, PyTorch 2.16.0. The settings and commands are in each file in [results](results/).
+- **A bug a fresh install found.** tinygrad saves work on disk without knowing which passes were on, so plain and
+  improved kernels could get mixed up. The compiler now turns that cache off, and a test covers it. All results here
+  were measured with it off.
 - **Tokens.** 859k for the six setup runs and 775k for the four rounds. The first ten agents weren't counted.
 
 To repeat it (`--torch` is a Python that has PyTorch, and `--held-out` runs the unseen programs):
