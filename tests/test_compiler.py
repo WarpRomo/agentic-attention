@@ -130,3 +130,68 @@ def test_extreme_inputs_match_plain_tinygrad(name, kind):
 
     fn, shapes = programs.EDGES[name]
     assert nasty(fn, shapes, compiler.saved(), kind)
+
+
+# Harder cases for passes that replace the whole attention, not just a loop.
+
+
+def attend(q, k, v, mask=None):
+    scores = q @ k.transpose(-1, -2) * q.shape[-1] ** -0.5
+    if mask is not None:
+        scores = mask.where(scores, -float("inf")) if mask.dtype.name == "bool" else scores + mask
+    return scores.softmax(-1) @ v
+
+
+def attention_inputs(batch=1, queries=64, keys=64):
+    from tinygrad import Tensor
+
+    Tensor.manual_seed(1)
+    shapes = [(batch, 2, queries, 32), (batch, 2, keys, 32), (batch, 2, keys, 32)]
+    return [Tensor.randn(*s).cast(programs.dtypes.half).realize() for s in shapes]
+
+
+def same(fn, args):
+    import numpy as np
+
+    plain = measure.answer(fn, args)
+    compiler.fired.clear()
+    with compiler.use(compiler.saved()):
+        ours = measure.answer(fn, args)
+    if CHIP == "CUDA":  # otherwise this wouldn't test anything
+        assert any("one_kernel" in names for names in compiler.fired.values())
+    return np.allclose(plain, ours, atol=0.01)
+
+
+@needs_gpu
+@pytest.mark.parametrize(
+    "sizes",
+    [(3, 64, 64), (1, 64, 48), (1, 16, 16), (2, 48, 80)],
+    ids=lambda s: "x".join(map(str, s)),
+)
+def test_batches_and_uneven_key_counts(sizes):
+    assert same(attend, attention_inputs(*sizes))
+
+
+@needs_gpu
+@pytest.mark.parametrize("kind", ["yes or no", "added", "per batch and head"])
+def test_masks_read_from_memory(kind):
+    from tinygrad import Tensor
+
+    q, k, v = attention_inputs(batch=2)
+    if kind == "added":
+        mask = Tensor.randn(64, 64).cast(programs.dtypes.half).realize()
+    else:
+        shape = (2, 2, 64, 64) if kind == "per batch and head" else (64, 64)
+        mask = ((Tensor.rand(*shape) > 0.5) | Tensor.eye(64, dtype=programs.dtypes.bool)).realize()
+    assert same(attend, [q, k, v, mask])
+
+
+@needs_gpu
+def test_writing_the_answer_over_the_queries():
+    import numpy as np
+
+    q, k, v = attention_inputs()
+    plain = measure.answer(attend, [q, k, v])
+    with compiler.use(compiler.saved()):
+        q.assign(attend(q, k, v)).realize()
+    assert np.allclose(plain, q.float().numpy().ravel(), atol=0.01)
