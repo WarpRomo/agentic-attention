@@ -1,0 +1,558 @@
+{
+ "correct": [
+  {
+   "program": "normal",
+   "kind": "f16",
+   "right": true
+  },
+  {
+   "program": "normal",
+   "kind": "f32",
+   "right": true
+  },
+  {
+   "program": "normal-odd",
+   "kind": "f16",
+   "right": true
+  },
+  {
+   "program": "normal-odd",
+   "kind": "f32",
+   "right": true
+  },
+  {
+   "program": "causal",
+   "kind": "f16",
+   "right": true
+  },
+  {
+   "program": "causal",
+   "kind": "f32",
+   "right": true
+  },
+  {
+   "program": "sliding-window",
+   "kind": "f16",
+   "right": true
+  },
+  {
+   "program": "sliding-window",
+   "kind": "f32",
+   "right": true
+  },
+  {
+   "program": "grouped-query",
+   "kind": "f16",
+   "right": true
+  },
+  {
+   "program": "grouped-query",
+   "kind": "f32",
+   "right": true
+  },
+  {
+   "program": "linear",
+   "kind": "f16",
+   "right": true
+  },
+  {
+   "program": "linear",
+   "kind": "f32",
+   "right": true
+  },
+  {
+   "program": "normal-256",
+   "kind": "f16",
+   "right": true
+  },
+  {
+   "program": "normal-256",
+   "kind": "f32",
+   "right": true
+  },
+  {
+   "program": "causal-384",
+   "kind": "f16",
+   "right": true
+  },
+  {
+   "program": "causal-384",
+   "kind": "f32",
+   "right": true
+  },
+  {
+   "program": "sliding-window-640",
+   "kind": "f16",
+   "right": true
+  },
+  {
+   "program": "sliding-window-640",
+   "kind": "f32",
+   "right": true
+  },
+  {
+   "program": "linear-512",
+   "kind": "f16",
+   "right": true
+  },
+  {
+   "program": "linear-512",
+   "kind": "f32",
+   "right": true
+  },
+  {
+   "program": "joined",
+   "kind": "f16",
+   "right": true
+  },
+  {
+   "program": "joined",
+   "kind": "f32",
+   "right": true
+  },
+  {
+   "program": "gated-deltanet-token",
+   "kind": "f16",
+   "right": true
+  },
+  {
+   "program": "gated-deltanet-token",
+   "kind": "f32",
+   "right": true
+  },
+  {
+   "program": "one-token",
+   "kind": "normal",
+   "right": true
+  },
+  {
+   "program": "one-token",
+   "kind": "large",
+   "right": true
+  },
+  {
+   "program": "one-token",
+   "kind": "huge",
+   "right": true
+  },
+  {
+   "program": "one-token",
+   "kind": "infinity",
+   "right": true
+  },
+  {
+   "program": "one-token",
+   "kind": "nan",
+   "right": true
+  },
+  {
+   "program": "one-token",
+   "kind": "zeros",
+   "right": true
+  },
+  {
+   "program": "two-tokens-causal",
+   "kind": "normal",
+   "right": true
+  },
+  {
+   "program": "two-tokens-causal",
+   "kind": "large",
+   "right": true
+  },
+  {
+   "program": "two-tokens-causal",
+   "kind": "huge",
+   "right": true
+  },
+  {
+   "program": "two-tokens-causal",
+   "kind": "infinity",
+   "right": true
+  },
+  {
+   "program": "two-tokens-causal",
+   "kind": "nan",
+   "right": true
+  },
+  {
+   "program": "two-tokens-causal",
+   "kind": "zeros",
+   "right": true
+  },
+  {
+   "program": "one-number",
+   "kind": "normal",
+   "right": true
+  },
+  {
+   "program": "one-number",
+   "kind": "large",
+   "right": true
+  },
+  {
+   "program": "one-number",
+   "kind": "huge",
+   "right": true
+  },
+  {
+   "program": "one-number",
+   "kind": "infinity",
+   "right": true
+  },
+  {
+   "program": "one-number",
+   "kind": "nan",
+   "right": true
+  },
+  {
+   "program": "one-number",
+   "kind": "zeros",
+   "right": true
+  },
+  {
+   "program": "normal-256",
+   "kind": "normal",
+   "right": true
+  },
+  {
+   "program": "normal-256",
+   "kind": "large",
+   "right": true
+  },
+  {
+   "program": "normal-256",
+   "kind": "huge",
+   "right": true
+  },
+  {
+   "program": "normal-256",
+   "kind": "infinity",
+   "right": true
+  },
+  {
+   "program": "normal-256",
+   "kind": "nan",
+   "right": true
+  },
+  {
+   "program": "normal-256",
+   "kind": "zeros",
+   "right": true
+  },
+  {
+   "program": "causal-256",
+   "kind": "normal",
+   "right": true
+  },
+  {
+   "program": "causal-256",
+   "kind": "large",
+   "right": true
+  },
+  {
+   "program": "causal-256",
+   "kind": "huge",
+   "right": true
+  },
+  {
+   "program": "causal-256",
+   "kind": "infinity",
+   "right": true
+  },
+  {
+   "program": "causal-256",
+   "kind": "nan",
+   "right": true
+  },
+  {
+   "program": "causal-256",
+   "kind": "zeros",
+   "right": true
+  },
+  {
+   "program": "sliding-window-320",
+   "kind": "normal",
+   "right": true
+  },
+  {
+   "program": "sliding-window-320",
+   "kind": "large",
+   "right": true
+  },
+  {
+   "program": "sliding-window-320",
+   "kind": "huge",
+   "right": true
+  },
+  {
+   "program": "sliding-window-320",
+   "kind": "infinity",
+   "right": true
+  },
+  {
+   "program": "sliding-window-320",
+   "kind": "nan",
+   "right": true
+  },
+  {
+   "program": "sliding-window-320",
+   "kind": "zeros",
+   "right": true
+  },
+  {
+   "program": "all-masked",
+   "kind": "normal",
+   "right": true
+  },
+  {
+   "program": "all-masked",
+   "kind": "large",
+   "right": true
+  },
+  {
+   "program": "all-masked",
+   "kind": "huge",
+   "right": true
+  },
+  {
+   "program": "all-masked",
+   "kind": "infinity",
+   "right": true
+  },
+  {
+   "program": "all-masked",
+   "kind": "nan",
+   "right": true
+  },
+  {
+   "program": "all-masked",
+   "kind": "zeros",
+   "right": true
+  },
+  {
+   "program": "grouped-query-128",
+   "kind": "normal",
+   "right": true
+  },
+  {
+   "program": "grouped-query-128",
+   "kind": "large",
+   "right": true
+  },
+  {
+   "program": "grouped-query-128",
+   "kind": "huge",
+   "right": true
+  },
+  {
+   "program": "grouped-query-128",
+   "kind": "infinity",
+   "right": true
+  },
+  {
+   "program": "grouped-query-128",
+   "kind": "nan",
+   "right": true
+  },
+  {
+   "program": "grouped-query-128",
+   "kind": "zeros",
+   "right": true
+  },
+  {
+   "program": "linear-256",
+   "kind": "normal",
+   "right": true
+  },
+  {
+   "program": "linear-256",
+   "kind": "large",
+   "right": true
+  },
+  {
+   "program": "linear-256",
+   "kind": "huge",
+   "right": true
+  },
+  {
+   "program": "linear-256",
+   "kind": "infinity",
+   "right": true
+  },
+  {
+   "program": "linear-256",
+   "kind": "nan",
+   "right": true
+  },
+  {
+   "program": "linear-256",
+   "kind": "zeros",
+   "right": true
+  },
+  {
+   "program": "gated-deltanet-token",
+   "kind": "normal",
+   "right": true
+  },
+  {
+   "program": "gated-deltanet-token",
+   "kind": "large",
+   "right": true
+  },
+  {
+   "program": "gated-deltanet-token",
+   "kind": "huge",
+   "right": true
+  },
+  {
+   "program": "gated-deltanet-token",
+   "kind": "infinity",
+   "right": true
+  },
+  {
+   "program": "gated-deltanet-token",
+   "kind": "nan",
+   "right": true
+  },
+  {
+   "program": "gated-deltanet-token",
+   "kind": "zeros",
+   "right": true
+  }
+ ],
+ "fast": {
+  "normal": {
+   "plain": 37.413,
+   "ours": 17.1995,
+   "compile_seconds": {
+    "plain": 0.38,
+    "ours": 0.44
+   },
+   "torch": 18.3786
+  },
+  "normal-small-heads": {
+   "plain": 124.9681,
+   "ours": 20.255,
+   "compile_seconds": {
+    "plain": 0.43,
+    "ours": 0.45
+   },
+   "torch": 26.2933
+  },
+  "causal": {
+   "plain": 75.706,
+   "ours": 17.6506,
+   "compile_seconds": {
+    "plain": 0.59,
+    "ours": 0.48
+   },
+   "torch": 10.7962
+  },
+  "sliding-window": {
+   "plain": 155.0177,
+   "ours": 21.73,
+   "compile_seconds": {
+    "plain": 0.86,
+    "ours": 0.53
+   },
+   "torch": 65.1323
+  },
+  "grouped-query": {
+   "plain": 40.9319,
+   "ours": 20.2464,
+   "compile_seconds": {
+    "plain": 0.31,
+    "ours": 0.45
+   },
+   "torch": 18.928
+  },
+  "linear": {
+   "plain": 7.7733,
+   "ours": 5.0252,
+   "compile_seconds": {
+    "plain": 0.35,
+    "ours": 0.44
+   },
+   "torch": 2.7604
+  },
+  "gated-deltanet-token": {
+   "plain": 1.254,
+   "ours": 1.2884,
+   "compile_seconds": {
+    "plain": 0.17,
+    "ours": 0.14
+   },
+   "torch": 3.0469
+  }
+ },
+ "lean": {
+  "lines": 317,
+  "average": 2.79,
+  "passes": {
+   "block_reads": {
+    "lines": 77,
+    "average": 1.296,
+    "gain": {
+     "normal": 1.514,
+     "normal-small-heads": 1.242,
+     "causal": 1.444,
+     "sliding-window": 1.33,
+     "grouped-query": 1.417,
+     "linear": 1.161,
+     "gated-deltanet-token": 1.036
+    }
+   },
+   "intel_matmul": {
+    "lines": 88,
+    "average": 2.037,
+    "gain": {
+     "normal": 2.078,
+     "normal-small-heads": 1.99,
+     "causal": 4.118,
+     "sliding-window": 3.573,
+     "grouped-query": 1.802,
+     "linear": 1.284,
+     "gated-deltanet-token": 1.034
+    }
+   },
+   "neighbours": {
+    "lines": 60,
+    "average": 1.699,
+    "gain": {
+     "normal": 1.111,
+     "normal-small-heads": 5.112,
+     "causal": 1.129,
+     "sliding-window": 4.55,
+     "grouped-query": 1.094,
+     "linear": 1.226,
+     "gated-deltanet-token": 1.043
+    }
+   },
+   "shared_heads": {
+    "lines": 34,
+    "average": 1.107,
+    "gain": {
+     "normal": 1.004,
+     "normal-small-heads": 1.003,
+     "causal": 1.006,
+     "sliding-window": 1.018,
+     "grouped-query": 1.998,
+     "linear": 0.994,
+     "gated-deltanet-token": 0.993
+    }
+   }
+  }
+ },
+ "versions": {
+  "tinygrad": "0.15.0",
+  "python": "3.12.3",
+  "gpu": "Intel(R) Graphics [0x7d67], 26.44.40734.8",
+  "system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39"
+ },
+ "commands": {
+  "correct": "python evaluate.py --chip intel --only correct fast --torch <python with PyTorch>",
+  "fast": "python evaluate.py --chip intel --only correct fast --torch <python with PyTorch>",
+  "lean": "python evaluate.py --chip intel --torch <python with PyTorch>"
+ }
+}

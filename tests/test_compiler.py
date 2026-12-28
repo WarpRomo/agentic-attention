@@ -105,7 +105,7 @@ def test_small_programs_are_right(name, dtype):
 
 
 @needs_gpu
-@pytest.mark.parametrize("kind", ["normal", "huge", "infinity", "nan", "zeros"])
+@pytest.mark.parametrize("kind", ["normal", "large", "huge", "infinity", "nan", "zeros"])
 @pytest.mark.parametrize("name", programs.EDGES)
 def test_extreme_inputs_match_plain_tinygrad(name, kind):
     from evaluate import nasty
