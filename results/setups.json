@@ -1,0 +1,476 @@
+{
+ "about": "Three ways to run the agent. Same start (history/1-by-hand), program (sliding-window) and chip (Intel).",
+ "model": "Claude Opus 5.6, as subagents of a Claude Code session",
+ "notes": [
+  "Agents were asked to stay under about 120k tokens. Nothing enforced it.",
+  "Agents could not run anything except the hand-in.",
+  "The lessons said the masked multiply was slow, but not why.",
+  "Every decision here is the original one. Close calls were not timed again."
+ ],
+ "runs": [
+  {
+   "setup": "one-shot",
+   "run": 1,
+   "tokens": 165447,
+   "tries": [
+    {
+     "number": 1,
+     "accepted": true,
+     "reason": "Accepted.",
+     "speedup": 1.3854,
+     "over_plain": 1.6642,
+     "lines": [
+      135,
+      220
+     ],
+     "idea": "Read memory in order: lanes share long rows, keys stored number-first.",
+     "changed": [
+      "block_reads.py",
+      "keys_in_order.py"
+     ],
+     "ms": {
+      "normal": {
+       "plain": 37.5139,
+       "before": 28.7592,
+       "after": 26.7768
+      },
+      "normal-small-heads": {
+       "plain": 125.9532,
+       "before": 114.6193,
+       "after": 29.799
+      },
+      "causal": {
+       "plain": 75.7363,
+       "before": 66.2611,
+       "after": 64.4219
+      },
+      "sliding-window": {
+       "plain": 154.8783,
+       "before": 142.9203,
+       "after": 65.2091
+      },
+      "grouped-query": {
+       "plain": 41.074,
+       "before": 34.3798,
+       "after": 32.4238
+      },
+      "linear": {
+       "plain": 7.1575,
+       "before": 4.6757,
+       "after": 4.6517
+      },
+      "gated-deltanet-token": {
+       "plain": 1.2719,
+       "before": 1.1443,
+       "after": 1.1595
+      }
+     }
+    }
+   ]
+  },
+  {
+   "setup": "one-shot",
+   "run": 2,
+   "tokens": 156471,
+   "tries": [
+    {
+     "number": 1,
+     "accepted": true,
+     "reason": "Accepted.",
+     "speedup": 1.3958,
+     "over_plain": 1.6627,
+     "lines": [
+      135,
+      219
+     ],
+     "idea": "Turn keys sideways and split long rows across lanes for block reads.",
+     "changed": [
+      "block_reads.py",
+      "turn_matrix.py"
+     ],
+     "ms": {
+      "normal": {
+       "plain": 37.116,
+       "before": 28.4201,
+       "after": 26.4419
+      },
+      "normal-small-heads": {
+       "plain": 125.8189,
+       "before": 113.9887,
+       "after": 29.3957
+      },
+      "causal": {
+       "plain": 75.4942,
+       "before": 66.6048,
+       "after": 64.7178
+      },
+      "sliding-window": {
+       "plain": 154.5594,
+       "before": 143.6753,
+       "after": 65.3635
+      },
+      "grouped-query": {
+       "plain": 40.6795,
+       "before": 33.9807,
+       "after": 32.0204
+      },
+      "linear": {
+       "plain": 7.1386,
+       "before": 4.676,
+       "after": 4.6383
+      },
+      "gated-deltanet-token": {
+       "plain": 1.208,
+       "before": 1.1399,
+       "after": 1.1142
+      }
+     }
+    }
+   ]
+  },
+  {
+   "setup": "handoffs",
+   "run": 1,
+   "tokens": 144147,
+   "tries": [
+    {
+     "number": 1,
+     "accepted": true,
+     "reason": "Accepted.",
+     "speedup": 1.398,
+     "over_plain": 1.6619,
+     "lines": [
+      135,
+      204
+     ],
+     "idea": "Read long sums and keys along memory, 16 lanes at a time.",
+     "changed": [
+      "block_reads.py",
+      "turned_copy.py"
+     ],
+     "ms": {
+      "normal": {
+       "plain": 37.3848,
+       "before": 28.8251,
+       "after": 26.6329
+      },
+      "normal-small-heads": {
+       "plain": 125.9988,
+       "before": 114.4606,
+       "after": 29.6833
+      },
+      "causal": {
+       "plain": 75.6101,
+       "before": 66.7407,
+       "after": 64.7737
+      },
+      "sliding-window": {
+       "plain": 154.6924,
+       "before": 143.1872,
+       "after": 65.3282
+      },
+      "grouped-query": {
+       "plain": 40.876,
+       "before": 34.363,
+       "after": 32.3195
+      },
+      "linear": {
+       "plain": 7.1778,
+       "before": 4.6944,
+       "after": 4.6331
+      },
+      "gated-deltanet-token": {
+       "plain": 1.2088,
+       "before": 1.1455,
+       "after": 1.1142
+      }
+     }
+    }
+   ]
+  },
+  {
+   "setup": "handoffs",
+   "run": 2,
+   "tokens": 166745,
+   "tries": [
+    {
+     "number": 1,
+     "accepted": false,
+     "reason": "Something got slower: grouped-query on CL: 0.95x.",
+     "speedup": 1.6016,
+     "over_plain": 1.9113,
+     "lines": [
+      135,
+      169
+     ],
+     "idea": "Let lanes share in-order sums and maximums, then combine their results.",
+     "changed": [
+      "block_reads.py"
+     ],
+     "ms": {
+      "normal": {
+       "plain": 37.4996,
+       "before": 28.8526,
+       "after": 25.8382
+      },
+      "normal-small-heads": {
+       "plain": 126.7893,
+       "before": 116.0018,
+       "after": 30.1661
+      },
+      "causal": {
+       "plain": 75.5945,
+       "before": 67.0204,
+       "after": 28.2836
+      },
+      "sliding-window": {
+       "plain": 155.3318,
+       "before": 142.5474,
+       "after": 52.477
+      },
+      "grouped-query": {
+       "plain": 40.7712,
+       "before": 34.3945,
+       "after": 36.2209
+      },
+      "linear": {
+       "plain": 7.4091,
+       "before": 4.8604,
+       "after": 4.7132
+      },
+      "gated-deltanet-token": {
+       "plain": 1.2443,
+       "before": 1.1389,
+       "after": 1.1403
+      }
+     }
+    },
+    {
+     "number": 2,
+     "accepted": true,
+     "reason": "Accepted.",
+     "speedup": 1.4011,
+     "over_plain": 1.666,
+     "lines": [
+      135,
+      168
+     ],
+     "idea": "Let lanes share in-order sums and maximums, then combine their results.",
+     "changed": [
+      "block_reads.py"
+     ],
+     "ms": {
+      "normal": {
+       "plain": 37.3279,
+       "before": 28.7565,
+       "after": 26.7453
+      },
+      "normal-small-heads": {
+       "plain": 125.3642,
+       "before": 115.2227,
+       "after": 29.2177
+      },
+      "causal": {
+       "plain": 75.5204,
+       "before": 66.9904,
+       "after": 65.015
+      },
+      "sliding-window": {
+       "plain": 156.6831,
+       "before": 145.1415,
+       "after": 65.309
+      },
+      "grouped-query": {
+       "plain": 40.6595,
+       "before": 34.235,
+       "after": 32.2472
+      },
+      "linear": {
+       "plain": 7.1426,
+       "before": 4.6587,
+       "after": 4.5378
+      },
+      "gated-deltanet-token": {
+       "plain": 1.2169,
+       "before": 1.1332,
+       "after": 1.1315
+      }
+     }
+    }
+   ]
+  },
+  {
+   "setup": "memory",
+   "run": 1,
+   "tokens": 113507,
+   "tries": [
+    {
+     "number": 1,
+     "accepted": true,
+     "reason": "Accepted.",
+     "speedup": 1.7612,
+     "over_plain": 2.1042,
+     "lines": [
+      135,
+      203
+     ],
+     "idea": "Sum long rows with 16 lanes together; avoid spills in masked products.",
+     "changed": [
+      "balanced_unroll.py",
+      "block_reads.py"
+     ],
+     "ms": {
+      "normal": {
+       "plain": 37.2749,
+       "before": 28.6656,
+       "after": 26.7451
+      },
+      "normal-small-heads": {
+       "plain": 125.8108,
+       "before": 114.6837,
+       "after": 30.3766
+      },
+      "causal": {
+       "plain": 75.7507,
+       "before": 66.7909,
+       "after": 26.6167
+      },
+      "sliding-window": {
+       "plain": 155.2636,
+       "before": 143.5886,
+       "after": 29.5977
+      },
+      "grouped-query": {
+       "plain": 40.8855,
+       "before": 34.2987,
+       "after": 32.5856
+      },
+      "linear": {
+       "plain": 7.213,
+       "before": 4.7103,
+       "after": 4.6853
+      },
+      "gated-deltanet-token": {
+       "plain": 1.2411,
+       "before": 1.1406,
+       "after": 1.131
+      }
+     }
+    }
+   ]
+  },
+  {
+   "setup": "memory",
+   "run": 2,
+   "tokens": 112754,
+   "tries": [
+    {
+     "number": 1,
+     "accepted": false,
+     "reason": "Something got slower: gated-deltanet-token on CL: 0.96x.",
+     "speedup": 1.7251,
+     "over_plain": 2.0727,
+     "lines": [
+      135,
+      192
+     ],
+     "idea": "Split long row sums across lanes; ignore masks when planning loops.",
+     "changed": [
+      "after_loop_reads.py",
+      "block_reads.py"
+     ],
+     "ms": {
+      "normal": {
+       "plain": 37.5106,
+       "before": 28.8907,
+       "after": 26.7255
+      },
+      "normal-small-heads": {
+       "plain": 126.4303,
+       "before": 115.3545,
+       "after": 29.8358
+      },
+      "causal": {
+       "plain": 75.5955,
+       "before": 67.05,
+       "after": 27.8316
+      },
+      "sliding-window": {
+       "plain": 156.8723,
+       "before": 144.8464,
+       "after": 33.0596
+      },
+      "grouped-query": {
+       "plain": 41.09,
+       "before": 34.2599,
+       "after": 32.2779
+      },
+      "linear": {
+       "plain": 7.1873,
+       "before": 4.6751,
+       "after": 4.645
+      },
+      "gated-deltanet-token": {
+       "plain": 1.2414,
+       "before": 1.1004,
+       "after": 1.1404
+      }
+     }
+    },
+    {
+     "number": 2,
+     "accepted": true,
+     "reason": "Accepted.",
+     "speedup": 1.7346,
+     "over_plain": 2.0668,
+     "lines": [
+      135,
+      195
+     ],
+     "idea": "Split long row sums across lanes; ignore masks when planning loops.",
+     "changed": [
+      "after_loop_reads.py",
+      "block_reads.py"
+     ],
+     "ms": {
+      "normal": {
+       "plain": 37.1265,
+       "before": 28.6801,
+       "after": 26.8724
+      },
+      "normal-small-heads": {
+       "plain": 126.7595,
+       "before": 115.6816,
+       "after": 29.4912
+      },
+      "causal": {
+       "plain": 75.4029,
+       "before": 66.7513,
+       "after": 27.5759
+      },
+      "sliding-window": {
+       "plain": 154.79,
+       "before": 142.722,
+       "after": 33.0135
+      },
+      "grouped-query": {
+       "plain": 40.7881,
+       "before": 34.21,
+       "after": 32.3364
+      },
+      "linear": {
+       "plain": 7.1427,
+       "before": 4.6653,
+       "after": 4.6272
+      },
+      "gated-deltanet-token": {
+       "plain": 1.2311,
+       "before": 1.1454,
+       "after": 1.1329
+      }
+     }
+    }
+   ]
+  }
+ ]
+}
