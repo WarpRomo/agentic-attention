@@ -24,6 +24,13 @@ def sliding_window(q, k, v, window=256):
     return (ones.tril() & ones.triu(1 - window)).where(scores, -float("inf")).softmax(-1) @ v
 
 
+def grouped_query(q, k, v):
+    """Several query heads share one key and value head."""
+    share = q.shape[1] // k.shape[1]
+    k, v = (x.repeat_interleave(share, dim=1) for x in (k, v))
+    return normal(q, k, v)
+
+
 def linear(q, k, v):
     """No softmax: sum up what the keys and values say once, then let every query read it."""
     q, k = q.softmax(-1), k.softmax(-2)
@@ -58,6 +65,7 @@ PRACTICE = {
     "normal-small-heads": (normal, qkv(1024, 64, 64)),
     "causal": (causal, qkv(1024, 32, 128)),
     "sliding-window": (sliding_window, qkv(2048, 16, 64)),
+    "grouped-query": (grouped_query, qkv(1024, 32, 128, kv_heads=8)),
     "linear": (linear, qkv(2048, 16, 128)),
     "gated-deltanet-token": (gated_deltanet_token, token(16, 16, 128)),
 }
@@ -68,6 +76,7 @@ SMALL = {
     "normal-odd": (normal, qkv(77, 5, 40)),
     "causal": (causal, qkv(130, 2, 36)),
     "sliding-window": (sliding_window, qkv(300, 3, 32)),
+    "grouped-query": (grouped_query, qkv(128, 6, 40, kv_heads=2)),
     "linear": (linear, qkv(100, 7, 20)),
     "normal-256": (normal, qkv(256, 2, 64)),
     "causal-384": (causal, qkv(384, 3, 96)),

@@ -5,6 +5,7 @@ DEV=CL python measure.py
 
 import argparse
 import contextlib
+import gc
 import importlib
 import io
 import json
@@ -55,6 +56,8 @@ def measure(fn, shapes, versions, warm_up=1.5, rounds=12, copies=3):
     now and then a big buffer lands somewhere in memory that is twice as fast, for as long as it
     lives. So every version is compiled 3 times, with its own memory, and the middle one counts.
     """
+    gc.collect()  # let go of the last program's memory: a full GPU gets 10 times slower
+    Device[Device.DEFAULT].allocator.free_cache()
     args, jitted = programs.inputs(shapes), {}
     for copy in range(copies):
         for name, passes in versions.items():

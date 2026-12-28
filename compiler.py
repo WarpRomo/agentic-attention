@@ -25,9 +25,9 @@ from tinygrad.renderer.cstyle import OpenCLRenderer
 HERE = Path(__file__).resolve().parent
 
 
-def saved():
-    """Every pass kept so far, oldest first."""
-    return [load(p) for p in sorted((HERE / "passes").glob("*.py"))]
+def saved(folder=HERE / "passes"):
+    """The passes in a folder, in order of name."""
+    return [load(p) for p in sorted(Path(folder).glob("*.py"))]
 
 
 def load(path):
