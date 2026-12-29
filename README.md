@@ -162,7 +162,9 @@ On Intel the small rules do nearly all the work on the new programs. On NVIDIA t
 - **By hand:** two passes to get started, written with Claude Code but outside the loop.
 - **First agents:** ten short agent runs. Two of their passes were kept right away.
 - **Merged:** the best ideas from all ten, combined into general passes. This too was done outside the loop.
-- **Rounds 1 to 4:** one agent per round, through the loop above. NVIDIA's jump in round 1 is `one_kernel`.
+- **Rounds 1 to 4:** one agent per round, through the loop above. NVIDIA's jump in round 1 is `one_kernel`. After round
+  3 was accepted, two problems its checks had missed were fixed: a crash with partly changed masks, found by the tests,
+  and a slowdown with masks read from memory, found by the agent.
 
 It levels off. On new programs, rounds 3 and 4 added nothing on average. Round 4 fixed awkward sizes, which the
 averages don't include: causal attention with 1,000 tokens became 14x faster than plain tinygrad on Intel and 24x on
