@@ -48,8 +48,8 @@ The agent is only used to improve the passes. Normal compilation doesn't run an 
 Four examples. The pictures are simplified, and the times are for a whole attention program just before and after the
 idea was added.
 
-**1. Read memory side by side.** A GPU runs threads in teams, called lanes (16 on Intel, 32 on NVIDIA). tinygrad gave
-each lane its own row to add up, so they all read from different places. Two agents, one per GPU, made the lanes share
+**1. Read memory side by side.** A GPU runs its threads, called lanes, in teams of 16 (Intel) or 32 (NVIDIA). tinygrad
+gave each lane its own row to add up, so they all read from different places. Two agents, one per GPU, made the lanes share
 a row instead. Shown: attention with 64 small heads on Intel.
 
 ![Lanes reading separate rows, then sharing one row](results/idea-neighbours.svg)
