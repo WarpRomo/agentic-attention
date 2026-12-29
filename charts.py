@@ -166,6 +166,125 @@ def rounds():
     save("rounds.svg", 770, 490, parts)
 
 
+def idea(name, chip, program, before, after, draw, notes):
+    """One idea an agent had: the work before and after it, and the time each took."""
+    history = load(chip)["history"]
+    times = [history[version]["ms"][program]["ours"] for version in (before, after)]
+    parts = []
+    for side, (title, note, ms) in enumerate(zip(("Before", "After"), notes, times, strict=True)):
+        x = 40 + side * 370
+        parts += [text(x, 30, title, size=15, weight="600"), *draw(x, 46, side)]
+        parts.append(text(x, 226, note, SOFT, 12))
+        parts.append(box(x, 240, 230 * ms / max(times), 14, CHIPS[chip][1]))
+        digits = 0 if ms >= 10 else 1 if ms >= 3 else 2
+        parts.append(text(x + 230 * ms / max(times) + 8, 252, f"{ms:.{digits}f} ms", weight="600"))
+    save(name, 760, 270, parts)
+    print(f"{name}: {program} on {chip}, {times[0]:.2f} to {times[1]:.2f} ms")
+
+
+def cells(x, y, rows, columns, color, size=13):
+    """A table of numbers. `color(row, column)` says how each one is filled."""
+    return [
+        box(x + c * size, y + r * size, size - 1.5, size - 1.5, color(r, c))
+        for r in range(rows)
+        for c in range(columns)
+    ]
+
+
+def frame(x, y, size):
+    where = f'x="{x - 0.75:.2f}" y="{y - 0.75:.2f}" width="{size}" height="{size}"'
+    return f'<rect {where} fill="none" stroke="{INK}" stroke-width="1.5"/>'
+
+
+def ideas():
+    """Pictures of four ideas from agents. Tables are much smaller than real ones."""
+    work, faint = "#8b7fd6", "#ececec"
+    lanes = ("#257de0", "#f47230", "#2a9d6f", "#8b7fd6")
+
+    def side_by_side(x, y, after):
+        def color(r, c):
+            return (
+                (lanes[c] if r == 0 and c < 4 else faint)
+                if after
+                else (lanes[r] if r < 4 and c == 0 else faint)
+            )
+
+        return cells(x, y, 12, 22, color)
+
+    def one_kernel(x, y, after):
+        if not after:
+            return cells(x, y, 12, 12, lambda r, c: work)
+        here = cells(x, y, 12, 12, lambda r, c: work if 4 <= r < 8 and 4 <= c < 8 else faint)
+        return [*here, frame(x + 52, y + 52, 52)]
+
+    def skip_masked(x, y, after):
+        def needed(r, c):
+            return 0 <= r - c < 3
+
+        def color(r, c):
+            block = [(r // 2 * 2 + i, c // 2 * 2 + j) for i in (0, 1) for j in (0, 1)]
+            if needed(r, c):
+                return work
+            return "#cfc9ee" if not after or any(needed(*b) for b in block) else faint
+
+        return cells(x, y, 12, 12, color)
+
+    def even_sizes(x, y, after):
+        if not after:
+            return cells(x, y, 10, 10, lambda r, c: work)
+        parts = cells(x, y, 12, 12, lambda r, c: work if r < 10 and c < 10 else "#cfc9ee")
+        return parts + [frame(x + r * 52, y + c * 52, 52) for r in range(3) for c in range(3)]
+
+    idea(
+        "idea-neighbours.svg",
+        "intel",
+        "normal-small-heads",
+        "1-by-hand",
+        "2-first-agents",
+        side_by_side,
+        (
+            "4 lanes (one color each) read from 4 far-apart rows",
+            "4 lanes share a row, so one read serves all",
+        ),
+    )
+    idea(
+        "idea-one-kernel.svg",
+        "nvidia",
+        "causal",
+        "3-merged",
+        "4-round-1",
+        one_kernel,
+        (
+            "All scores are written to memory and read 3 times",
+            "One block at a time, never written to memory",
+        ),
+    )
+    idea(
+        "idea-skip-masked.svg",
+        "intel",
+        "sliding-window",
+        "4-round-1",
+        "5-round-2",
+        skip_masked,
+        (
+            "Every score is computed, also the masked ones (light)",
+            "Blocks that are fully masked are skipped (gray)",
+        ),
+    )
+    idea(
+        "idea-even-sizes.svg",
+        "nvidia",
+        "causal-1000-tokens",
+        "6-round-3",
+        "7-round-4",
+        even_sizes,
+        (
+            "The size doesn't divide into blocks, so slow loops run",
+            "Padding (light) makes it fit, so fast blocks run",
+        ),
+    )
+
+
 def averages(chip, ending, way, group=slice(None)):
     """Average speedup over `way`: the median over starts, then the lowest and highest start."""
     practice = not ending
@@ -237,6 +356,7 @@ def tables():
 if __name__ == "__main__":
     speed()
     rounds()
+    ideas()
     headline()
     groups()
     tables()

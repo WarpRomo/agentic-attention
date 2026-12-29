@@ -43,6 +43,38 @@ down by more than 3%. Otherwise the agent gets the reason and can try again.
 
 The agent is only used to improve the passes. Normal compilation doesn't run an agent or a search.
 
+## Ideas from the agents
+
+Four examples. The pictures are simplified, and the times are for a whole attention program just before and after the
+idea was added.
+
+**1. Read memory side by side.** A GPU runs threads in teams, called lanes (16 on Intel, 32 on NVIDIA). tinygrad gave
+each lane its own row to add up, so they all read from different places. Two agents, one per GPU, made the lanes share
+a row instead. Shown: attention with 64 small heads on Intel.
+
+![Lanes reading separate rows, then sharing one row](results/idea-neighbours.svg)
+
+**2. Never store the scores.** Attention computes a score for every pair of tokens. An agent wrote a single kernel that
+uses each block of scores right away and throws it out. This is the idea behind
+[Flash Attention](https://arxiv.org/abs/2205.14135), and the agent was given a hint in that direction. Shown: causal
+attention on NVIDIA.
+
+![All scores stored, then one block at a time](results/idea-one-kernel.svg)
+
+**3. Skip what the mask hides.** With a sliding window, each token only looks at the last 256, but every score was still
+computed. An agent used the mask's formula to find blocks that are fully hidden, and skips them. Shown: sliding-window
+attention on Intel.
+
+![All scores computed, then only blocks near the diagonal](results/idea-skip-masked.svg)
+
+**4. Pad awkward sizes.** The fast matrix instructions work on blocks of 16. With 1,000 tokens the blocks don't fit, so
+tinygrad used slow loops. An agent padded the inputs to fit, and hid the extra tokens so that the answer stays the
+same. Shown: causal attention with 1,000 tokens on NVIDIA.
+
+![A size that doesn't fit blocks, then padded to fit](results/idea-even-sizes.svg)
+
+The passes have been merged and trimmed since. [All 7 passes](docs/PASSES.md)
+
 ## Results
 
 Average speedup on 9 attention programs that the agents did not work on (4 new attention types, 5 new sizes):
