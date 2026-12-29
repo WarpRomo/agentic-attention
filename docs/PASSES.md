@@ -1,0 +1,94 @@
+# The passes
+
+Back to the [README](../README.md).
+
+## From attention to GPU code
+
+| Stage | What happens | Whose |
+|---|---|---|
+| Attention code | A Python function like the ones in [programs.py](../programs.py) | yours |
+| Graph | The whole computation, before it's cut into kernels | tinygrad |
+| | `one_kernel`, `skip_masked`, `even_sizes` and `shared_heads` rewrite it here | **passes** |
+| Loops | Each kernel as a few nested loops | tinygrad |
+| | `neighbours` and `intel_matmul` choose how lanes and unrolling cut them up | **passes** |
+| Nearly finished code | `block_reads` changes how memory is read | **passes** |
+| OpenCL or PTX | The text the GPU driver compiles | tinygrad |
+| Checked and timed | The answer is compared with a 32-bit one, then each version is timed in turn | [measure.py](../measure.py) |
+
+tinygrad itself isn't changed. [compiler.py](../compiler.py) plugs the passes in, in 136 lines.
+
+**An example.** A softmax needs the largest score in every row. tinygrad gives each lane its own row, so 32 lanes read
+from 32 far-apart places:
+
+```c
+int row = (group<<17) + (lane<<12) + (i<<2);             // each lane is 4,096 numbers from the next
+half4 a = *((__global half4*)(scores + row));
+```
+
+With `neighbours` and `block_reads`, 16 lanes stand side by side on one row, read it together, and combine their
+results at the end:
+
+```c
+half4 a = as_half4(intel_sub_group_block_read_us4(scores + (group<<12) + (team<<10) + (i<<6)));
+```
+
+(Variables renamed.) For 64 small heads on Intel, the step that adds up the rows went from 82 to 3 ms.
+
+## The passes
+
+| Pass | Lines | Chips | What it does | Speedup it adds: Intel | NVIDIA |
+|---|---|---|---|---|---|
+| [neighbours](../passes/neighbours.py) | 89 | both | Neighbouring lanes read neighbouring numbers | 2.04x * | 1.05x |
+| [intel_matmul](../passes/intel_matmul.py) | 81 | Intel | Matrix multiply for 16 lanes that share what they read | 2.56x * | |
+| [block_reads](../passes/block_reads.py) | 78 | Intel | One read serves 16 lanes | 1.17x | |
+| [shared_heads](../passes/shared_heads.py) | 34 | both | Don't compute repeated heads twice | 1.09x | 1.00x |
+| [one_kernel](../passes/one_kernel.py) | 264 | NVIDIA | Softmax attention in a single kernel | | 1.70x |
+| [skip_masked](../passes/skip_masked.py) | 194 | Intel | Skip blocks that the mask hides | 1.26x | |
+| [even_sizes](../passes/even_sizes.py) | 159 | both | Round awkward sizes up | 1.27x | 1.47x |
+
+The speedup is what you lose, on average over the 8 practice programs, by switching that one pass off. \*
+`skip_masked` builds on these two, so it goes off with them.
+
+**There are two kinds.** The first four are rules about loops and reads, and know little or nothing about attention.
+The last three recognise attention. `one_kernel` in particular swaps in a whole kernel design, much like a
+hand-written [Flash Attention](https://arxiv.org/abs/2205.14135), so it isn't a general rule at all.
+
+| Average over plain tinygrad | Lines | Intel, practice | Intel, new | NVIDIA, practice | NVIDIA, new |
+|---|---|---|---|---|---|
+| Loop rules only | 282 | 2.73x | 2.20x | 1.94x | 1.48x |
+| All passes | 899 | 3.40x | 2.29x | 3.12x | 2.07x |
+
+These two tables come from the first run, before the timings were repeated.
+
+On Intel the loop rules do nearly all the work on the new programs. On NVIDIA the big kernel matters.
+
+**What carries over**
+
+| Trick | To other attention types | To the other chip |
+|---|---|---|
+| Neighbouring lanes | Yes, most types | Yes. A bigger win on Intel, where it helps most softmax steps |
+| Undo repeated heads | No, only grouped-query | Yes on Intel (1.95x there). On NVIDIA `one_kernel` now covers the normal case |
+| 16-lane matrix multiply, block reads | Yes, nearly all | No, they need Intel's own instructions |
+| One kernel | Yes, all softmax types, even new ones | Not tried |
+| Skip masked blocks | Only masked types | Not yet: on NVIDIA, masked blocks are still computed |
+| Even sizes | Yes, but only at awkward sizes | Yes |
+| *Any of them* | One token of Gated DeltaNet: no (0.99x to 1.07x) | |
+
+## Related work
+
+- **[KCert](https://arxiv.org/abs/2612.18795)** is the closest. Its agents also add reusable compiler passes, tested
+  on kernels they didn't see. It covers far more kernels, and its passes are formally proved, which ours are not. Ours
+  is for attention only, runs on a laptop and uses no search.
+- **[Flash Attention](https://arxiv.org/abs/2205.14135)** had the idea behind `one_kernel`: keep scores out of memory
+  and carry a running maximum.
+- **Agents or search that write compiler rules:** [RuleFlow](https://arxiv.org/abs/2602.09051),
+  [Magellan](https://arxiv.org/abs/2601.21096), [PassNet](https://arxiv.org/abs/2605.29357),
+  [LPO](https://arxiv.org/abs/2508.16125), [AGEN-Compiler](https://arxiv.org/abs/2612.29913).
+- **[KernelAgent](https://github.com/meta-pytorch/KernelAgent)** loops agents over a Triton kernel's source with
+  hardware counters and timings, and gives back a better kernel. Ours loops over the compiler's passes and gives back
+  a better compiler.
+- **[TLX Agent](https://facebookexperimental.github.io/triton/website/tlx-agent.html)** does the same for Triton and
+  TLX kernels, on NVIDIA and AMD. Its tuning mode turns search results into rules that choose a kernel's settings.
+  Changes to the compiler are passed to a person.
+- **Agents that write kernels:** [KernelEvolve](https://arxiv.org/abs/2512.23236).
+- **[tinygrad](https://github.com/tinygrad/tinygrad)** does most of the compiling here.

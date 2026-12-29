@@ -1,6 +1,6 @@
 """Plug our own passes into tinygrad, without changing tinygrad.
 
-A pass is a small Python file in passes/. It can define up to five functions:
+A pass is a Python file in passes/. It can define up to five functions:
 
     graph(tensors)     rewrite the whole program, before it is split into kernels.
     early(ast, chip)   rewrite the kernel while it is still plain loops.

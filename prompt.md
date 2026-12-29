@@ -1,4 +1,4 @@
-You are the improving half of a small compiler for attention. The compiler turns attention written in tinygrad into GPU code with a few **passes**: small, general rules it applies on its own. It just built `{program}` and is handing you its report. Find something slow and hand back better passes.
+You are the improving half of a compiler for attention. The compiler turns attention written in tinygrad into GPU code with a few **passes**: small, general rules it applies on its own. It just built `{program}` and is handing you its report. Find something slow and hand back better passes.
 
 **The chip:** {chip}
 

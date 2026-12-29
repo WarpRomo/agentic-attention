@@ -11,6 +11,7 @@ from pathlib import Path
 RESULTS = Path(__file__).resolve().parent / "results"
 INK, SOFT, GRID, PAGE = "#191919", "#666666", "#e7e7e7", "#ffffff"
 CHIPS = {"intel": ("Intel", "#257de0"), "nvidia": ("NVIDIA", "#f47230")}
+WAYS = ("plain", "ours", "torch")
 STEPS = {
     "1-by-hand": ("by hand", ""),
     "2-first-agents": ("first", "agents"),
@@ -27,14 +28,11 @@ def load(name):
 
 
 def timings(chip, ending=""):
-    """Times per program. Practice programs: the median of the three runs in repeat.json."""
-    found = load(chip + ending)["fast"]
-    if not ending:
-        runs = [run["fast"] for run in load("repeat")[chip]]
-        for name, times in found.items():
-            for way in ("plain", "ours", "torch"):
-                times[way] = statistics.median(run[name][way] for run in runs)
-    return found
+    """Times per program: the median of the three repeat runs."""
+    runs = [run["fast"] for run in load("repeat" + ending)[chip]]
+    return {
+        name: {w: statistics.median(run[name][w] for run in runs) for w in WAYS} for name in runs[0]
+    }
 
 
 def average(values):
@@ -60,7 +58,7 @@ def save(name, width, height, parts):
     head = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
     head += 'font-family="system-ui, sans-serif">'
     parts = [head, f'<rect width="{width}" height="{height}" fill="{PAGE}"/>', *parts, "</svg>"]
-    (RESULTS / name).write_text("\n".join(parts) + "\n", encoding="utf-8")
+    (RESULTS / name).write_text("\n".join(parts) + "\n", encoding="utf-8", newline="\n")
 
 
 def speed():
@@ -81,7 +79,7 @@ def speed():
     ]
     y = top
     for title, ending in (
-        ("New types and sizes, kept from the agents", "-held-out"),
+        ("New types and sizes", "-held-out"),
         ("Practice programs", ""),
     ):
         results = {chip: timings(chip, ending) for chip in CHIPS}
@@ -125,7 +123,7 @@ def rounds():
     ]
     parts += [line(20, 50, 44, 50, SOFT, 2), text(50, 54, "practice programs", SOFT)]
     parts += [line(180, 50, 204, 50, SOFT, 2, 'stroke-dasharray="4 4"')]
-    parts.append(text(210, 54, "new types and sizes, kept from the agents", SOFT))
+    parts.append(text(210, 54, "new types and sizes", SOFT))
 
     def up(speedup):
         return bottom - (bottom - top) * (speedup - 1) / 3
@@ -168,10 +166,30 @@ def rounds():
     save("rounds.svg", 770, 490, parts)
 
 
+def headline():
+    """The README's first table."""
+    print("| Average speedup | Intel, vs plain | vs PyTorch | NVIDIA, vs plain | vs PyTorch |")
+    print("|---|---|---|---|---|")
+    results = [timings(chip, "-held-out") for chip in CHIPS]
+    names = list(results[0])
+    groups = {
+        "Four new attention types": names[:4],
+        "Five new sizes of known types": names[4:],
+        "**All nine**": names,
+    }
+    for title, group in groups.items():
+        cells = [
+            f"{average(times[n][way] / times[n]['ours'] for n in group):.2f}x"
+            for times in results
+            for way in ("plain", "torch")
+        ]
+        print(f"| {title} | {' | '.join(cells)} |")
+
+
 def tables():
     """The numbers behind the charts, as Markdown."""
     for ending, title in (
-        ("-held-out", "New types and sizes, kept from the agents"),
+        ("-held-out", "New types and sizes"),
         ("", "Practice programs"),
     ):
         print(f"\n**{title}** (ms: plain tinygrad / ours / PyTorch)\n")
@@ -183,7 +201,7 @@ def tables():
             for chip in CHIPS:
                 t = results[chip][name]
                 digits = 1 if chip == "intel" and t["ours"] > 3 else 2
-                times = " / ".join(f"{t[w]:.{digits}f}" for w in ("plain", "ours", "torch"))
+                times = " / ".join(f"{t[w]:.{digits}f}" for w in WAYS)
                 row += f" {times} | {t['plain'] / t['ours']:.2f}x | {t['torch'] / t['ours']:.2f}x |"
             print(row)
         row = "| **average** |"
@@ -197,4 +215,5 @@ def tables():
 if __name__ == "__main__":
     speed()
     rounds()
+    headline()
     tables()
