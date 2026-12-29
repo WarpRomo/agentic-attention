@@ -81,7 +81,27 @@ The chart uses the first run, before the ten starts. It levels off. On new progr
 average. Round 4 fixed awkward sizes, which the averages don't include: causal attention with 1,000 tokens became 14x
 faster than plain tinygrad on Intel and 24x on NVIDIA.
 
-## How much should agents get to hear?
+## Example: one round
+
+Round 1 of the long run, from [its log](../results/long-run.json):
+
+1. **Compiler to agent.** `causal` on NVIDIA takes 1.61 ms in five steps. The slowest is the last matrix multiply.
+2. **Agent to compiler.** A new pass that does all of softmax attention in one kernel, so the scores never go through
+   memory.
+3. **Compiler: no.** "Not enough gain: 1.008x on average, and it needs 1.03x."
+4. **The agent looks into it.** The pass never ran. tinygrad had kept an old copy of the function the pass plugs into,
+   which was a bug in `compiler.py`. The agent worked around it and handed in again.
+5. **Compiler: yes.** 1.63x on average, with 237 more lines. (A timing flaw found later made this up to 10% too high.)
+
+The compiler decides, not the agent. A change must give right answers everywhere, make the practice programs 1.03x
+faster or save 10 lines, and make no program slower than 0.97x. That last rule also costs speed: one hand-in was 1.60x
+faster on average but was sent back because one program came out at 0.95x. The version accepted instead was 1.40x.
+
+The passes now include four rules about loops and memory reads, and three that recognise attention. `one_kernel`, the
+one from this handoff, is a whole kernel design in the style of [Flash Attention](https://arxiv.org/abs/2205.14135).
+[All passes, with code before and after](PASSES.md)
+
+## Comparing agent setups
 
 Before the long run, six agents got the same task on Intel:
 
@@ -112,8 +132,8 @@ stand here, and since then the compiler times close calls twice. [All runs](../r
   storing the scores, which is Flash Attention's idea. Round 3 was asked to trim.
 - **Timing.** The median of three sets of buffers, with versions taking turns. It turned out late that whichever
   version ran right after plain tinygrad looked up to 10% slower on NVIDIA. That inflated the gains agents saw in
-  rounds 1, 3 and 4. All results on this page except the setup table were timed again after the fix. The README's
-  handoff example wasn't.
+  rounds 1, 3 and 4. All results on this page except the setup table were timed again after the fix. The
+  example round above wasn't.
 - **Ten starts.** The 8 practice and 9 new programs were timed again at the end on both chips, each in ten fresh
   starts, with plain tinygrad, ours and PyTorch, tinygrad's default settings and the same passes. Three starts came
   first. Then ten was chosen because of the noise, seven were added, and it stopped there. Averages, with the lowest

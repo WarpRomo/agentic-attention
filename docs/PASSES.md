@@ -74,6 +74,20 @@ On Intel the loop rules do nearly all the work on the new programs. On NVIDIA th
 | Even sizes | Yes, but only at awkward sizes | Yes |
 | *Any of them* | One token of Gated DeltaNet: no (0.99x to 1.07x) | |
 
+## How it compares
+
+| | What the agent is given | What it edits | Who checks | What you keep |
+|---|---|---|---|---|
+| [KernelAgent](https://github.com/meta-pytorch/KernelAgent) | A Triton kernel, hardware counters, and what earlier tries showed. Several agents work in parallel | The kernel | Answers compared with PyTorch, then timed | The best kernel |
+| [TLX Agent](https://github.com/facebookexperimental/triton/tree/main/third_party/tlx/tools/agents/kernel_optimization) | A Triton or TLX kernel, timings and profiles | The kernel. In tuning mode, only the rules that choose its settings | A fixed controller tests, times, and promotes or rejects | The best kernel, or rules that choose settings by shape |
+| [Helion's LLM tuner](https://pytorch.org/blog/from-minutes-to-seconds-llm-guided-autotuning-for-helion-kernels/) | A Helion kernel, its input shapes, the GPU, and the best settings so far | Only the settings | Helion compiles and times each one | The best settings for that kernel |
+| [KCert](https://arxiv.org/abs/2612.18795) | A reference kernel, rules for valid inputs and allowed error, the GPU, and measurements | Which passes to apply. Another agent can add passes | A proof checker for each pass, a validator each time one is used, then timing | A library of proved passes, and the kernel a search found with it |
+| **Ours** | The slowest step, its code, and which passes changed it | The compiler's passes | The compiler tests answers and times every practice program | Passes that then work with no agent or search |
+
+Most of these improve one kernel, or how its settings are chosen. Ours improves the compiler, and so does KCert, whose
+passes are proved while ours are only tested. The setups differ, so speedups can't be compared across rows. [More
+related work](#related-work)
+
 ## Related work
 
 - **[KCert](https://arxiv.org/abs/2612.18795)** is the closest. Its agents also add reusable compiler passes, tested
