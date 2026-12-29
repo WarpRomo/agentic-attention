@@ -137,7 +137,10 @@ python -m pytest tests                   # set DEV=CL or DEV=CUDA to include the
 
 ## Limitations
 
-- Only attention, and only tested on the two GPUs above. A new GPU needs its own passes.
+- Only attention, and only tested on the two GPUs above.
+- A new GPU needs passes that suit it. The agent loop is meant to write those, as it did for Intel and NVIDIA, but it
+  hasn't been tried on a third GPU. tinygrad has to support the GPU, and it takes
+  [a few lines to connect it](docs/SETUP.md).
 - The passes are tested, not proven correct. In a few overflow cases the output differs from tinygrad's.
 - Not everything came from the agent loop. The first two passes, and a step that merged early ideas, were done in a
   separate Claude Code session. That session also chose the 9 test programs, and agents in the loop were given hints
