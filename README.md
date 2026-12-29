@@ -1,4 +1,4 @@
-# Agentic Attention Compiler
+# agentic-attention
 
 A compiler for attention on GPUs. When it makes slow code, an AI agent teaches it a fix, and it uses that fix by
 itself from then on.
