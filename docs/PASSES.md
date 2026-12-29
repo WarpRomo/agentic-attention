@@ -58,7 +58,7 @@ hand-written [Flash Attention](https://arxiv.org/abs/2205.14135), so it isn't a 
 | Loop rules only | 282 | 2.73x | 2.20x | 1.94x | 1.48x |
 | All passes | 899 | 3.40x | 2.29x | 3.12x | 2.07x |
 
-These two tables come from the first run, before the timings were repeated.
+These two tables come from the first run, before the ten starts.
 
 On Intel the loop rules do nearly all the work on the new programs. On NVIDIA the big kernel matters.
 

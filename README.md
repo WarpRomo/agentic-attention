@@ -1,8 +1,13 @@
-# An attention compiler with an agent in its loop
+# Agentic Attention Compiler
 
-This compiler turns attention written in plain [tinygrad](https://github.com/tinygrad/tinygrad) into faster GPU code,
-on an Intel and an NVIDIA laptop GPU. When something is slow, it hands a report to an AI agent. What the agent finds
-is saved as a **pass**: a piece of compiler code that is then used by itself, with no agent and no search.
+A compiler for attention on GPUs. When it makes slow code, an AI agent teaches it a fix, and it uses that fix by
+itself from then on.
+
+**Some words first.** *Attention* is the step in a language model where each word looks at the others. A *compiler*
+turns your code into GPU code in steps, and a step that changes the code is called a **pass**. A GPU has many *lanes*,
+which do the same work on different numbers. One of our passes, for example, notices when lanes that work together
+would each read from a far-apart place, and makes them read side by side instead. A *kernel* is one program that the
+GPU runs.
 
 ```mermaid
 flowchart LR
@@ -14,20 +19,32 @@ flowchart LR
     E -- yes --> B
 ```
 
+You write attention in plain [tinygrad](https://github.com/tinygrad/tinygrad), the compiler this one builds on. Each
+fix an agent finds is saved as a pass. After that, no agent and no search is needed.
+
 ## Results
 
-On attention types and sizes the agents never worked on, the code is on average **2.3x faster than plain tinygrad on
-Intel and 2.0x on NVIDIA**. Compiling takes about a second or less. Above 1x, ours is faster:
+- **An agent plus a normal compiler beats the compiler alone.** On attention the agents never worked on, the code is
+  on average 2.3x faster than plain tinygrad on Intel and 2.0x on NVIDIA.
+- **The same loop worked on two very different GPUs:** the one built into an Intel laptop chip, and an NVIDIA RTX 5060
+  Laptop. Only these two have been shown. A new chip still needs its own passes, and finding them is the agent's job.
 
-| Average speedup | Intel, vs plain | vs PyTorch | NVIDIA, vs plain | vs PyTorch |
+| Average speedup | Intel, practice | Intel, new | NVIDIA, practice | NVIDIA, new |
 |---|---|---|---|---|
-| Four new attention types | 2.07x | 1.39x | 2.03x | 1.45x |
-| Five new sizes of known types | 2.56x | 1.29x | 1.96x | 0.61x |
-| **All nine** | 2.33x | 1.33x | 1.99x | 0.89x |
+| Before the agents \* | 1.20x | 1.23x | 1.00x | 1.00x |
+| After \* | 3.40x | 2.29x | 3.12x | 2.07x |
+| **After, ten starts** | 3.54x (3.50 to 3.59) | 2.34x (2.31 to 2.35) | 2.99x (2.97 to 3.08) | 2.02x (1.99 to 2.05) |
+| Against PyTorch, ten starts | 1.32x (1.29 to 1.35) | 1.30x (1.27 to 1.34) | 0.86x (0.84 to 0.92) | 0.93x (0.88 to 0.98) |
 
-**PyTorch still wins on NVIDIA** on 6 of these 9: all five new sizes of known types, and cosine attention.
+Above 1x, ours is faster. The first three rows compare with plain tinygrad. *Practice* is the 7 programs the agents
+worked on. *New* is 9 they didn't: four new attention types, and five new sizes of known types.
 
-These are medians of three repeat runs. The first run gave 2.27x and 1.25x on Intel, and 2.08x and 0.98x on NVIDIA.
+\* Both from one earlier run. "Before" is two starting passes, made with Claude Code outside the loop. A later step
+that merged the early agents' ideas was made that way too. The other rows are medians of ten fresh starts, with the
+lowest and highest start in brackets.
+
+**PyTorch still wins on NVIDIA** on 6 of the 9 new programs: all five new sizes, and cosine attention. There ours
+averages 1.51x against PyTorch on the four new types, but only 0.63x on the five new sizes.
 [Every number](docs/EVALUATION.md)
 
 ![Speed on every program](results/speed.svg)
@@ -42,7 +59,8 @@ python build.py causal --chip nvidia          # or --chip intel
 python -m pytest tests                        # needs no GPU. Set DEV=CL or DEV=CUDA to test a chip too
 ```
 
-`build.py` prints the time of every step and which passes changed it, and saves the GPU code in `out/`.
+Compiling one attention function takes about a second. `build.py` prints the time of every step and which passes
+changed it, and saves the GPU code in `out/`.
 
 **Your own attention type.** Write it as a function in any file and give the shapes of its inputs. For example,
 [examples/my_attention.py](examples/my_attention.py) lets every token see a shared prefix. No pass was written for it,

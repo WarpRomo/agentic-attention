@@ -28,7 +28,7 @@ def load(name):
 
 
 def timings(chip, ending=""):
-    """Times per program: the median of the three repeat runs."""
+    """Times per program: the median over all repeat starts."""
     runs = [run["fast"] for run in load("repeat" + ending)[chip]]
     return {
         name: {w: statistics.median(run[name][w] for run in runs) for w in WAYS} for name in runs[0]
@@ -166,23 +166,45 @@ def rounds():
     save("rounds.svg", 770, 490, parts)
 
 
+def averages(chip, ending, way, group=slice(None)):
+    """Average speedup over `way`: the median over starts, then the lowest and highest start."""
+    practice = not ending
+    names = [n for n in timings(chip, ending) if not (practice and n == "causal-1000-tokens")]
+    runs = [timings(chip, ending)] + [run["fast"] for run in load("repeat" + ending)[chip]]
+    middle, *starts = [average(t[n][way] / t[n]["ours"] for n in names[group]) for t in runs]
+    return f"{middle:.2f}x ({min(starts):.2f} to {max(starts):.2f})"
+
+
 def headline():
     """The README's first table."""
-    print("| Average speedup | Intel, vs plain | vs PyTorch | NVIDIA, vs plain | vs PyTorch |")
+    places = [(chip, ending) for chip in CHIPS for ending in ("", "-held-out")]
+    print("| Average speedup | Intel, practice | Intel, new | NVIDIA, practice | NVIDIA, new |")
     print("|---|---|---|---|---|")
-    results = [timings(chip, "-held-out") for chip in CHIPS]
-    names = list(results[0])
-    groups = {
-        "Four new attention types": names[:4],
-        "Five new sizes of known types": names[4:],
-        "**All nine**": names,
-    }
-    for title, group in groups.items():
-        cells = [
-            f"{average(times[n][way] / times[n]['ours'] for n in group):.2f}x"
-            for times in results
-            for way in ("plain", "torch")
-        ]
+    for title, step in (("Before the agents", "1-by-hand"), ("After", "7-round-4")):
+        cells = []
+        for chip, ending in places:
+            ms = load(chip + ending)["history"][step]["ms"]
+            names = [n for n in ms if n != "causal-1000-tokens"]
+            cells.append(f"{average(ms[n]['plain'] / ms[n]['ours'] for n in names):.2f}x")
+        print(f"| {title} \\* | {' | '.join(cells)} |")
+    for title, way in (
+        ("**After, ten starts**", "plain"),
+        ("Against PyTorch, ten starts", "torch"),
+    ):
+        print(f"| {title} | {' | '.join(averages(*place, way) for place in places)} |")
+
+
+def groups():
+    """Averages by group, in docs/EVALUATION.md."""
+    print("\n| Ten starts | Intel, vs plain | vs PyTorch | NVIDIA, vs plain | vs PyTorch |")
+    print("|---|---|---|---|---|")
+    for title, ending, group in (
+        ("Four new attention types", "-held-out", slice(4)),
+        ("Five new sizes of known types", "-held-out", slice(4, None)),
+        ("All nine new programs", "-held-out", slice(None)),
+        ("Practice programs", "", slice(None)),
+    ):
+        cells = [averages(c, ending, way, group) for c in CHIPS for way in ("plain", "torch")]
         print(f"| {title} | {' | '.join(cells)} |")
 
 
@@ -216,4 +238,5 @@ if __name__ == "__main__":
     speed()
     rounds()
     headline()
+    groups()
     tables()
