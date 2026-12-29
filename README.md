@@ -3,19 +3,43 @@
 Compiler passes for attention on Intel and NVIDIA GPUs, written and improved by AI agents. It is built on
 [tinygrad](https://github.com/tinygrad/tinygrad).
 
+```mermaid
+flowchart TB
+    A[Attention in Python] --> B["Compiler<br/>tinygrad + our passes"]
+    B --> C[GPU code]
+    B -- "report on the slowest kernel" --> D[AI agent]
+    D -- "edited passes" --> E["Tests and timing"]
+    E -- "rejected, with the reason" --> D
+    E -- "accepted: passes saved" --> B
+    classDef ours fill:#1f6feb,stroke:#1f6feb,color:#ffffff
+    class D,E ours
+```
+
 ## How it works
 
-tinygrad compiles Python tensor code into GPU kernels. This project adds 7 passes to its compiler. A pass is a step
-that rewrites the program as it is compiled. These ones change how attention is split into kernels, how work is divided
-across the GPU, and how memory is read. tinygrad still generates the final code (OpenCL for Intel, PTX for NVIDIA).
+**Compiling.** tinygrad turns Python tensor code into GPU kernels in stages. This project adds 7 passes, which are steps
+that rewrite the program between those stages. The passes are in blue, and the rest is tinygrad:
 
-To improve the passes:
+```mermaid
+flowchart TB
+    A[Attention in Python] --> G[Graph of the whole computation]
+    G --> P1["<b>Rewrite the graph</b><br/>one_kernel, skip_masked,<br/>even_sizes, shared_heads"]
+    P1 --> L[Split into kernels, each a set of loops]
+    L --> P2["<b>Divide the loops across the GPU</b><br/>neighbours, intel_matmul"]
+    P2 --> K[Low-level code]
+    K --> P3["<b>Change how memory is read</b><br/>block_reads"]
+    P3 --> O["OpenCL for Intel, PTX for NVIDIA"]
+    classDef ours fill:#1f6feb,stroke:#1f6feb,color:#ffffff
+    class P1,P2,P3 ours
+```
 
-1. The compiler times each kernel and writes a report on the slowest one.
-2. An agent reads the report and edits the passes.
-3. The compiler checks that the outputs are correct and times a set of attention programs.
-4. A change is kept if the programs get at least 3% faster on average, or the passes get shorter, and no program slows
-   down by more than 3%. Otherwise the agent gets the reason and can try again.
+Some passes are only for one of the two GPUs. [What each pass does](docs/PASSES.md)
+
+**Improving the passes.** The compiler times each kernel and writes a report on the slowest one. An agent reads it and
+edits the passes. The compiler then checks that the outputs are correct and times a set of attention programs.
+
+A change is kept if the programs get at least 3% faster on average, or the passes get shorter, and no program slows
+down by more than 3%. Otherwise the agent gets the reason and can try again.
 
 The agent is only used to improve the passes. Normal compilation doesn't run an agent or a search.
 
