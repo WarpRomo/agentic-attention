@@ -10,13 +10,13 @@ would each read from a far-apart place, and makes them read side by side instead
 GPU runs.
 
 ```mermaid
-flowchart LR
-    A[attention in Python] --> B[compiler<br/>+ saved passes]
+flowchart TB
+    A[attention in Python] --> B[compiler + saved passes]
     B --> C[fast GPU code]
-    B -- "report: slowest step,<br/>its code, which passes fired" --> D[agent]
-    D -- "changed passes" --> E{right on every test?<br/>faster, or shorter?<br/>nothing slower?}
+    B -- "report: slowest step, its code,<br/>which passes fired" --> D[agent]
+    D -- "changed passes" --> E["right on every test? faster, or shorter?<br/>nothing slower?"]
     E -- "no, and why" --> D
-    E -- yes --> B
+    E -- "yes: saved" --> B
 ```
 
 You write attention in plain [tinygrad](https://github.com/tinygrad/tinygrad), the compiler this one builds on. Each
