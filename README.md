@@ -4,6 +4,7 @@ Compiler passes for attention on Intel and NVIDIA GPUs, written and improved by 
 [tinygrad](https://github.com/tinygrad/tinygrad).
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 420}}}%%
 flowchart TB
     A[Attention in Python] --> B["Compiler<br/>tinygrad + our passes"]
     B --> C[GPU code]
@@ -12,23 +13,22 @@ flowchart TB
     E -- "rejected, with the reason" --> D
     E -- "accepted: passes saved" --> B
     classDef ours fill:#1f6feb,stroke:#1f6feb,color:#ffffff
-    class D,E ours
+    class D ours
 ```
 
 ## How it works
 
 **Compiling.** tinygrad turns Python tensor code into GPU kernels in stages. This project adds 7 passes, which are steps
-that rewrite the program between those stages. The passes are in blue, and the rest is tinygrad:
+that rewrite the program between those stages. The passes are in blue, and the arrows show what tinygrad produces at
+each stage:
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 420}}}%%
 flowchart TB
-    A[Attention in Python] --> G[Graph of the whole computation]
-    G --> P1["<b>Rewrite the graph</b><br/>one_kernel, skip_masked,<br/>even_sizes, shared_heads"]
-    P1 --> L[Split into kernels, each a set of loops]
-    L --> P2["<b>Divide the loops across the GPU</b><br/>neighbours, intel_matmul"]
-    P2 --> K[Low-level code]
-    K --> P3["<b>Change how memory is read</b><br/>block_reads"]
-    P3 --> O["OpenCL for Intel, PTX for NVIDIA"]
+    A[Attention in Python] -- "graph of the whole computation" --> P1["<b>Rewrite the graph</b><br/>one_kernel, skip_masked, even_sizes, shared_heads"]
+    P1 -- "kernels, as loops" --> P2["<b>Divide the loops across the GPU</b><br/>neighbours, intel_matmul"]
+    P2 -- "low-level code" --> P3["<b>Change how memory is read</b><br/>block_reads"]
+    P3 --> O["GPU code: OpenCL for Intel, PTX for NVIDIA"]
     classDef ours fill:#1f6feb,stroke:#1f6feb,color:#ffffff
     class P1,P2,P3 ours
 ```
