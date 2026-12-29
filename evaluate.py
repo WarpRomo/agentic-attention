@@ -205,10 +205,10 @@ def versions(chip):
         ask = ["nvidia-smi", "--query-gpu=name,driver_version", "--format=csv,noheader"]
         found["gpu"] = subprocess.run(ask, capture_output=True, text=True).stdout.strip()
     else:
-        import pyopencl
+        from tinygrad import Device
 
-        gpus = [d for p in pyopencl.get_platforms() for d in p.get_devices()]
-        found["gpu"] = next(f"{d.name}, {d.driver_version}" for d in gpus if "Intel" in d.name)
+        gpu = Device["CL"]
+        found["gpu"] = f"{gpu.device_name}, {gpu.driver_version}"
     return found | {"system": platform.platform()}
 
 

@@ -236,21 +236,47 @@ def test_a_bad_value_spoils_the_same_answers_even_when_masked(name, bad):
     assert error <= 1.5 * plain_error + 1e-3
 
 
-@needs_gpu
-def test_tinygrads_cache_on_disk_does_not_mix_plain_kernels_with_ours(tmp_path):
-    """Each step is a new process, like running build.py again."""
-    script = "import measure, programs, compiler; p = programs.SMALL['causal-384']; "
-    script += "print([(x['name'], x['passes']) for x in measure.steps(*p, {}, launches=1)])"
+STOCK = """
+import json
+import tinygrad.tensor as tensor  # nothing of ours is loaded, except the attention itself
+import programs
+from tinygrad.uop.ops import Ops
 
-    def kernels(passes, level):
-        env = os.environ | {"CACHELEVEL": level, "CACHEDB": str(tmp_path / "cache.db")}
-        command = [sys.executable, "-c", script.format(passes)]
+names, compile_linear = [], tensor.compile_linear
+def watch(*args, **kwargs):
+    done = compile_linear(*args, **kwargs)
+    names.extend(u.arg.function_name for u in done.toposort(enter_calls=True)
+                 if u.op is Ops.SINK and hasattr(u.arg, "function_name"))
+    return done
+fn, shapes = programs.SMALL["causal-384"]
+args = programs.inputs(shapes)
+tensor.compile_linear = watch
+fn(*args).realize()
+print(json.dumps(sorted(set(names))))
+"""
+OURS = """
+import json
+import compiler, measure, programs
+steps = measure.steps(*programs.SMALL["causal-384"], compiler.saved(), launches=1)
+print(json.dumps(sorted({s["name"] for s in steps})))
+"""
+
+
+@needs_gpu
+@pytest.mark.parametrize("first", ["plain", "ours"])
+def test_the_cache_on_disk_never_mixes_plain_kernels_with_ours(tmp_path, first):
+    """tinygrad saves finished work on disk by default. Every run here is a new process."""
+
+    def kernels(script, cache):
+        env = os.environ | {"CACHELEVEL": "2", "CACHEDB": str(tmp_path / cache)}
+        command = [sys.executable, "-c", script]
         done = subprocess.run(command, cwd=HERE, env=env, capture_output=True, text=True)
         assert done.returncode == 0, done.stderr
-        return done.stdout.splitlines()[-1]
+        return json.loads(done.stdout.splitlines()[-1])
 
-    plain, ours = kernels("[]", "0"), kernels("compiler.saved()", "0")
-    assert plain != ours
-    for _ in range(2):
-        assert kernels("[]", "2") == plain
-        assert kernels("compiler.saved()", "2") == ours
+    # What each one makes when nobody else has touched the cache.
+    plain, ours = kernels(STOCK, "plain.db"), kernels(OURS, "ours.db")
+    assert plain and ours and plain != ours
+    order = [(STOCK, plain), (OURS, ours)]
+    for script, expected in (order if first == "plain" else order[::-1]) * 2:
+        assert kernels(script, "shared.db") == expected

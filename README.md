@@ -2,7 +2,8 @@
 
 It turns attention written in plain [tinygrad](https://github.com/tinygrad/tinygrad) into faster GPU code, on an Intel
 and an NVIDIA laptop GPU. When something is slow, the compiler hands a report to an AI agent, and the agent hands back
-a **pass**: a small general rule that the compiler then uses by itself, with no agent and no search.
+a **pass**: a piece of compiler code that is then used by itself, with no agent and no search. Most passes are small
+general rules. One is a whole kernel design.
 
 ```mermaid
 flowchart LR
@@ -14,21 +15,34 @@ flowchart LR
     E -- yes --> B
 ```
 
-On attention the agents never saw, the compiler's code is on average **2.3x faster than plain tinygrad on Intel and
-2.1x on NVIDIA**. Against PyTorch it is 1.25x faster on Intel and about even on NVIDIA (0.98x), where PyTorch still
-wins on 6 of 9 programs. Compiling takes under a second.
+On attention types and sizes the agents never worked on, the compiler's code is on average **2.3x faster than plain
+tinygrad on Intel and 2.1x on NVIDIA**. Compiling takes under a second. Above 1x, ours is faster:
+
+| Average speedup | Intel, vs plain | vs PyTorch | NVIDIA, vs plain | vs PyTorch |
+|---|---|---|---|---|
+| Four new attention types | 2.01x | 1.28x | 2.16x | 1.53x |
+| Five new sizes of known types | 2.51x | 1.23x | 2.01x | 0.69x |
+| All nine | 2.27x | 1.25x | 2.08x | 0.98x |
+
+So on NVIDIA, PyTorch is still clearly faster at the well-known types, which it has hand-tuned kernels for.
 
 ![Speed on every program](results/speed.svg)
 
 ## Try it
 
-You need Linux or WSL, Python 3.12, and an NVIDIA GPU or an Intel GPU with its OpenCL driver.
+You need Linux or WSL, Python 3.12, and an NVIDIA or Intel GPU with its driver.
 
 ```
 pip install -r requirements.txt
 python build.py causal --chip nvidia          # or --chip intel
 python -m pytest tests                        # needs no GPU. Set DEV=CL or DEV=CUDA to test a chip too
 ```
+
+**Intel driver.** Install the OpenCL loader with `sudo apt install ocl-icd-libopencl1 clinfo`, then the `.deb` files
+from [Intel's releases](https://github.com/intel/compute-runtime/releases) as their page describes. `clinfo -l` should
+list your GPU. Don't use Ubuntu 24.04's own `intel-opencl-icd` (23.43): on this GPU it crashes even in plain tinygrad.
+Tested in a throwaway copy of an Ubuntu 24.04 system, with the loader from `apt` and the files of Intel's release
+26.44.40734.8 copied to their usual places, not with the `.deb` installer itself.
 
 `build.py` prints the time of every step and which passes changed it, and saves the GPU code in `out/`.
 
@@ -41,8 +55,9 @@ python build.py examples/my_attention.py:prefix --chip intel --shapes 1x16x1024x
 ```
 
 **Your own chip.** Add its tinygrad name to `DEVICES` in `build.py` and `open_chip` in `compiler.py`. It works right
-away in plain tinygrad, and passes join in once you add the chip to their `CHIPS`. Tried with a CPU: it compiled
-and ran, but no pass helped, because they are about GPU lanes. A new chip needs its own passes, which is what the agent is for.
+away in plain tinygrad, and passes join in once you add the chip to their `CHIPS`. Tried with a CPU: it compiled and
+ran, but no pass helped, because they are about GPU lanes. A new chip needs its own passes, which is what the agent is
+for.
 
 **The agent.** `--improve` does one handoff:
 
@@ -50,9 +65,9 @@ and ran, but no pass helped, because they are about GPU lanes. A new chip needs 
 python build.py causal --chip nvidia --improve
 ```
 
-It prints a prompt file to give to any coding agent, and waits. All results here were made this way, with Claude Opus
-5.6 running as subagents of a Claude Code session. `--agent claude` should start Claude Code by itself, but that
-hasn't been tried, and it costs money.
+It prints a prompt file to give to any coding agent, and waits. The setup test and all four rounds were made this way,
+with Claude Opus 5.6 running as subagents of a Claude Code session. `--agent claude` should start Claude Code by
+itself, but that hasn't been tried, and it costs money.
 
 ## From attention to GPU code
 
@@ -114,19 +129,19 @@ faster on average but was sent back because one program came out at 0.95x. The v
 | [skip_masked](passes/skip_masked.py) | 194 | Intel | Skip blocks that the mask hides | 1.26x | |
 | [even_sizes](passes/even_sizes.py) | 159 | both | Round awkward sizes up | 1.27x | 1.47x |
 
-The speedup is what you lose, on average over the 8 practice programs, by switching that one pass off. \* `skip_masked`
-builds on these two, so it goes off with them.
+The speedup is what you lose, on average over the 8 practice programs, by switching that one pass off. \*
+`skip_masked` builds on these two, so it goes off with them.
 
 **There are two kinds.** The first four are rules about loops and reads, and know little or nothing about attention.
-The last three recognise attention. `one_kernel` in particular swaps in a whole kernel design, much like a hand-written
-[Flash Attention](https://arxiv.org/abs/2205.14135), so it isn't a small rule at all.
+The last three recognise attention. `one_kernel` in particular swaps in a whole kernel design, much like a
+hand-written [Flash Attention](https://arxiv.org/abs/2205.14135), so it isn't a small rule at all.
 
-| Average over plain tinygrad | Lines | Intel, practice | Intel, never seen | NVIDIA, practice | NVIDIA, never seen |
+| Average over plain tinygrad | Lines | Intel, practice | Intel, new | NVIDIA, practice | NVIDIA, new |
 |---|---|---|---|---|---|
 | Loop rules only | 282 | 2.73x | 2.20x | 1.94x | 1.48x |
 | All passes | 899 | 3.40x | 2.29x | 3.12x | 2.07x |
 
-On Intel the small rules do nearly all the work on new programs. On NVIDIA the big kernel matters.
+On Intel the small rules do nearly all the work on the new programs. On NVIDIA the big kernel matters.
 
 **What carries over**
 
@@ -149,8 +164,9 @@ On Intel the small rules do nearly all the work on new programs. On NVIDIA the b
 - **Merged:** the best ideas from all ten, combined into general passes. This too was done outside the loop.
 - **Rounds 1 to 4:** one agent per round, through the loop above. NVIDIA's jump in round 1 is `one_kernel`.
 
-It levels off. On new programs, rounds 3 and 4 added nothing on average. Round 4 fixed awkward sizes, which the averages
-don't include: causal attention with 1,000 tokens became 14x faster than plain tinygrad on Intel and 24x on NVIDIA.
+It levels off. On new programs, rounds 3 and 4 added nothing on average. Round 4 fixed awkward sizes, which the
+averages don't include: causal attention with 1,000 tokens became 14x faster than plain tinygrad on Intel and 24x on
+NVIDIA.
 
 **How much should agents get to hear?** Before the long run, six agents got the same task on Intel:
 
@@ -161,13 +177,13 @@ don't include: causal attention with 1,000 tokens became 14x faster than plain t
 | The same, plus earlier lessons | 1.76x, 1.73x | 203, 195 | 114k, 113k |
 
 Lessons helped most, though two runs each is little evidence. Two hand-ins were sent back, for programs at 0.95x and
-0.96x. That is close to timing noise: timed again, the second came out at 0.99x and 1.01x. The original decisions stand
-here, and since then the compiler times close calls twice. [All runs](results/setups.json)
+0.96x. That is close to timing noise: timed again, the second came out at 0.99x and 1.01x. The original decisions
+stand here, and since then the compiler times close calls twice. [All runs](results/setups.json)
 
 ## Every number
 
 <!-- python charts.py prints these tables -->
-**Never seen by the agents** (ms: plain tinygrad / ours / PyTorch)
+**New types and sizes, kept from the agents** (ms: plain tinygrad / ours / PyTorch)
 
 | Program | Intel | vs plain | vs PyTorch | NVIDIA | vs plain | vs PyTorch |
 |---|---|---|---|---|---|---|
@@ -186,34 +202,36 @@ here, and since then the compiler times close calls twice. [All runs](results/se
 
 | Program | Intel | vs plain | vs PyTorch | NVIDIA | vs plain | vs PyTorch |
 |---|---|---|---|---|---|---|
-| normal | 38.2 / 17.7 / 16.5 | 2.16x | 0.93x | 2.32 / 0.83 / 0.64 | 2.78x | 0.76x |
-| normal-small-heads | 127.2 / 20.7 / 26.3 | 6.15x | 1.27x | 4.05 / 0.88 / 0.59 | 4.60x | 0.67x |
-| causal | 75.9 / 10.9 / 10.8 | 6.94x | 0.99x | 2.43 / 0.89 / 0.41 | 2.73x | 0.47x |
-| sliding-window | 158.3 / 7.4 / 39.0 | 21.34x | 5.26x | 4.47 / 0.91 / 1.32 | 4.90x | 1.45x |
-| grouped-query | 41.3 / 20.3 / 17.0 | 2.03x | 0.84x | 9.60 / 0.84 / 0.68 | 11.40x | 0.81x |
-| linear | 7.4 / 4.9 / 2.8 | 1.50x | 0.56x | 0.67 / 0.46 / 0.83 | 1.47x | 1.82x |
-| gated-deltanet-token | 1.33 / 1.31 / 3.01 | 1.01x | 2.29x | 0.24 / 0.22 / 0.23 | 1.07x | 1.02x |
-| causal-1000-tokens | 182.8 / 13.3 / 10.8 | 13.80x | 0.81x | 25.70 / 1.06 / 0.44 | 24.15x | 0.41x |
-| **average** | | **3.47x** | **1.31x** | | **3.15x** | **0.91x** |
+| normal | 37.6 / 17.2 / 16.0 | 2.18x | 0.93x | 2.11 / 0.84 / 0.66 | 2.51x | 0.78x |
+| normal-small-heads | 126.5 / 20.8 / 26.2 | 6.08x | 1.26x | 3.55 / 0.88 / 0.62 | 4.04x | 0.71x |
+| causal | 75.6 / 10.7 / 10.8 | 7.05x | 1.01x | 2.44 / 0.90 / 0.42 | 2.71x | 0.47x |
+| sliding-window | 158.0 / 7.3 / 37.5 | 21.68x | 5.15x | 4.49 / 0.92 / 1.35 | 4.88x | 1.46x |
+| grouped-query | 40.8 / 19.3 / 16.4 | 2.12x | 0.85x | 9.72 / 0.85 / 0.67 | 11.40x | 0.79x |
+| linear | 7.3 / 4.8 / 2.7 | 1.51x | 0.56x | 0.67 / 0.45 / 0.83 | 1.49x | 1.87x |
+| gated-deltanet-token | 1.27 / 1.27 / 2.78 | 1.00x | 2.19x | 0.23 / 0.23 / 0.16 | 0.98x | 0.68x |
+| causal-1000-tokens | 182.3 / 12.7 / 10.7 | 14.35x | 0.85x | 26.19 / 1.09 / 0.43 | 23.96x | 0.40x |
+| **average** | | **3.50x** | **1.30x** | | **3.01x** | **0.87x** |
 
 "vs" columns say how many times faster ours is, so below 1x means slower. The average leaves out `causal-1000-tokens`,
-which was added late. PyTorch gets the faster of its built-in attention and the same formula written out.
+which was added late. PyTorch gets the faster of its built-in attention and the same formula written out. The practice
+table is the median of [three repeat runs](results/repeat.json). The new programs were timed once.
 
 **Where ours is slower**
-- **NVIDIA, against PyTorch:** most softmax attention, worst for causal (0.47x). PyTorch gets faster with a causal mask
-  (0.64 to 0.41 ms) and ours doesn't (0.83 to 0.89), because it still computes the hidden half.
+- **NVIDIA, against PyTorch:** most softmax attention, worst for causal (0.47x, and 0.40x at 1,000 tokens). PyTorch
+  gets faster with a causal mask (0.66 to 0.42 ms) and ours doesn't (0.84 to 0.90), because it still computes the
+  hidden half. One token of Gated DeltaNet is slower too (0.68x), and no pass helps it.
 - **Intel, linear attention against PyTorch (0.56x):** 60% of our time is one matrix multiply that no pass touches.
 - **Intel, 1,008 tokens:** 28 ms, against 11 for 1,024. [Sizes](results/sizes.json)
-- **Averages hide a lot.** On Intel, sliding window (5.3x) and one token of Gated DeltaNet (2.3x) make up the lead over
-  PyTorch on practice programs. PyTorch's built-in attention is slow there with any mask you pass in: 63 ms, against 26
-  without one (timed separately). So sliding window is compared with the written-out version, 39 ms.
+- **Averages hide a lot.** On Intel, sliding window (5.2x) and one token of Gated DeltaNet (2.2x) make up the lead
+  over PyTorch on practice programs. PyTorch's built-in attention is slow there with any mask you pass in: 63 ms,
+  against 26 without one (timed separately). So sliding window is compared with the written-out version, 38 ms.
 
-**Against tinygrad's own search (BEAM, width 2, one run each).** Ours was faster on 15 of 16. BEAM won on the Gated DeltaNet
-token on Intel (0.99 ms against 1.38). It searched for 2 to 5 minutes per program on Intel and 12 to 68 seconds on
-NVIDIA. A wider search might do better.
+**Against tinygrad's own search (BEAM, width 2, one run each).** Ours was faster on 15 of 16. BEAM won on the Gated
+DeltaNet token on Intel (0.99 ms against 1.38). It searched for 2 to 5 minutes per program on Intel and 12 to 68
+seconds on NVIDIA. A wider search might do better.
 
-**A whole model.** [This example](examples/gpt2_size.py) has the sizes of GPT-2 small with random weights. It reads a prompt
-and scores the next token:
+**A whole model.** [This example](examples/gpt2_size.py) has the sizes of GPT-2 small with random weights. It reads a
+prompt and scores the next token:
 
 | | Plain | Ours | Speedup |
 |---|---|---|---|
@@ -228,27 +246,34 @@ multiplies, which the passes barely change.
 ## How it was tested
 
 - **Right answers.** Compared with a 32-bit answer. The error may be at most 1.5 times plain tinygrad's, plus a small
-  margin. The tests add small, odd and extreme sizes, and inputs with huge numbers, infinities and NaNs. All 108 checks
-  per chip passed on practice programs, and all 102 on the new ones. This is testing, not proof.
+  margin. The tests add small, odd and extreme sizes, and inputs with huge numbers, infinities and NaNs. All 108
+  checks per chip passed on practice programs, and all 102 on the new ones. This is testing, not proof.
 - **Known difference.** Where plain tinygrad overflows 16 bits or rounds a tiny weight to 0, ours sometimes gives a
   number or infinity where plain gives NaN.
-- **Never-seen programs.** [held_out.py](held_out.py) has four new attention types and five new sizes. The agents had no
-  access to it, their transcripts were checked for that, and it ran once, after the passes were final. Whoever merged the
-  passes (the main Claude Code session) did know what was in it. Grouped-query attention was held out at first, but an agent thought of it by itself, so it moved to
-  practice before any held-out run, and two new types were added.
+- **New programs.** [held_out.py](held_out.py) has four new attention types and five new sizes. The first ten agents
+  could have opened it, because it was in the repo they worked from. Their transcripts show that none did. It was
+  moved out before the setup runs and the four rounds. It ran once, after the passes were final. Whoever merged the
+  passes (the main Claude Code session) did know what was in it. Grouped-query attention was held out at first, but an
+  agent thought of it by itself, so it moved to practice before any held-out run, and two new types were added.
 - **Hints.** Each round's agent got a note on where to look. For round 1 it said that small attention kernels avoid
   storing the scores, which is Flash Attention's idea. Round 3 was asked to trim.
-- **Timing.** The median of three sets of buffers, with versions taking turns. It turned out late that whichever version ran
-  right after plain tinygrad looked up to 10% slower on NVIDIA. That inflated the gains agents saw in rounds 1, 3 and 4.
-  All results on this page except the setup table and the handoff were timed again after the fix.
-- **Machine.** Core Ultra 7 255HX (its built-in GPU, driver 26.44.40734.8) and RTX 5060 Laptop (driver 617.71), in WSL2.
-  tinygrad 0.15.0, PyTorch 2.16.0. The settings and commands are in each file in [results](results/).
+- **Timing.** The median of three sets of buffers, with versions taking turns. It turned out late that whichever
+  version ran right after plain tinygrad looked up to 10% slower on NVIDIA. That inflated the gains agents saw in
+  rounds 1, 3 and 4. All results on this page except the setup table and the handoff were timed again after the fix.
+- **Repeat runs.** Practice programs were timed again at the end, three times per chip, with tinygrad's default
+  settings. The averages moved from 3.47x to 3.50x over plain tinygrad on Intel and from 3.15x to 3.01x on NVIDIA, and
+  against PyTorch from 1.31x to 1.30x and from 0.91x to 0.87x. On NVIDIA, plain tinygrad lands on one of two speeds
+  each time it starts, up to 15% apart on some programs, and the first run had mostly caught the slow one. The new
+  programs were not run again, so their NVIDIA numbers over plain tinygrad could be too high in the same way. The pass
+  tables and the chart over time also come from the first run.
+- **Machine.** Core Ultra 7 255HX (its built-in GPU, driver 26.44.40734.8) and RTX 5060 Laptop (driver 617.71), in
+  WSL2. tinygrad 0.15.0, PyTorch 2.16.0. The settings and commands are in each file in [results](results/).
 - **A bug a fresh install found.** tinygrad saves work on disk without knowing which passes were on, so plain and
-  improved kernels could get mixed up. The compiler now turns that cache off, and a test covers it. All results here
-  were measured with it off.
+  improved kernels could get mixed up. The compiler now turns that cache off, and a test covers it. The repeat runs
+  used default settings, and everything else was measured with it off.
 - **Tokens.** 859k for the six setup runs and 775k for the four rounds. The first ten agents weren't counted.
 
-To repeat it (`--torch` is a Python that has PyTorch, and `--held-out` runs the unseen programs):
+To repeat it (`--torch` is a Python that has PyTorch, and `--held-out` runs the new programs):
 
 ```
 python evaluate.py --chip nvidia --torch path/to/python
@@ -260,11 +285,11 @@ python charts.py
 
 ## Related work
 
-- **[KCert](https://arxiv.org/abs/2612.18795)** is the closest. Its agents also add reusable compiler passes, tested on
-  kernels they didn't see. It covers far more kernels, and its passes are formally proved, which ours are not. Ours is a
-  small version for attention that runs on a laptop and uses no search.
-- **[Flash Attention](https://arxiv.org/abs/2205.14135)** had the idea behind `one_kernel`: keep scores out of memory and carry
-  a running maximum.
+- **[KCert](https://arxiv.org/abs/2612.18795)** is the closest. Its agents also add reusable compiler passes, tested
+  on kernels they didn't see. It covers far more kernels, and its passes are formally proved, which ours are not. Ours
+  is a small version for attention that runs on a laptop and uses no search.
+- **[Flash Attention](https://arxiv.org/abs/2205.14135)** had the idea behind `one_kernel`: keep scores out of memory
+  and carry a running maximum.
 - **Agents or search that write compiler rules:** [RuleFlow](https://arxiv.org/abs/2602.09051),
   [Magellan](https://arxiv.org/abs/2601.21096), [PassNet](https://arxiv.org/abs/2605.29357),
   [LPO](https://arxiv.org/abs/2508.16125), [AGEN-Compiler](https://arxiv.org/abs/2612.29913).

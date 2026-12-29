@@ -35,7 +35,7 @@ def open_chip(chip):
     """Point tinygrad at a chip, and say clearly what's missing if that fails."""
     name = {"intel": "CL", "nvidia": "CUDA"}[chip]
     needs = {
-        "intel": "an Intel GPU with its OpenCL driver (check with `clinfo`), and pyopencl",
+        "intel": "an Intel GPU with its OpenCL driver and loader (see the README)",
         "nvidia": "an NVIDIA GPU with its driver (check with `nvidia-smi`)",
     }
     try:

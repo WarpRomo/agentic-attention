@@ -5,6 +5,7 @@ python charts.py
 
 import json
 import math
+import statistics
 from pathlib import Path
 
 RESULTS = Path(__file__).resolve().parent / "results"
@@ -23,6 +24,17 @@ STEPS = {
 
 def load(name):
     return json.loads((RESULTS / f"{name}.json").read_text(encoding="utf-8"))
+
+
+def timings(chip, ending=""):
+    """Times per program. Practice programs: the median of the three runs in repeat.json."""
+    found = load(chip + ending)["fast"]
+    if not ending:
+        runs = [run["fast"] for run in load("repeat")[chip]]
+        for name, times in found.items():
+            for way in ("plain", "ours", "torch"):
+                times[way] = statistics.median(run[name][way] for run in runs)
+    return found
 
 
 def average(values):
@@ -68,8 +80,11 @@ def speed():
         ),
     ]
     y = top
-    for title, ending in (("Never seen by the agents", "-held-out"), ("Practice programs", "")):
-        results = {chip: load(chip + ending)["fast"] for chip in CHIPS}
+    for title, ending in (
+        ("New types and sizes, kept from the agents", "-held-out"),
+        ("Practice programs", ""),
+    ):
+        results = {chip: timings(chip, ending) for chip in CHIPS}
         parts.append(text(20, y, title, weight="600"))
         y += 14
         first = y
@@ -110,7 +125,7 @@ def rounds():
     ]
     parts += [line(20, 50, 44, 50, SOFT, 2), text(50, 54, "practice programs", SOFT)]
     parts += [line(180, 50, 204, 50, SOFT, 2, 'stroke-dasharray="4 4"')]
-    parts.append(text(210, 54, "programs the agents never saw", SOFT))
+    parts.append(text(210, 54, "new types and sizes, kept from the agents", SOFT))
 
     def up(speedup):
         return bottom - (bottom - top) * (speedup - 1) / 3
@@ -155,11 +170,14 @@ def rounds():
 
 def tables():
     """The numbers behind the charts, as Markdown."""
-    for ending, title in (("-held-out", "Never seen by the agents"), ("", "Practice programs")):
+    for ending, title in (
+        ("-held-out", "New types and sizes, kept from the agents"),
+        ("", "Practice programs"),
+    ):
         print(f"\n**{title}** (ms: plain tinygrad / ours / PyTorch)\n")
         print("| Program | Intel | vs plain | vs PyTorch | NVIDIA | vs plain | vs PyTorch |")
         print("|---|---|---|---|---|---|---|")
-        results = {chip: load(chip + ending)["fast"] for chip in CHIPS}
+        results = {chip: timings(chip, ending) for chip in CHIPS}
         for name in results["intel"]:
             row = f"| {name} |"
             for chip in CHIPS:
