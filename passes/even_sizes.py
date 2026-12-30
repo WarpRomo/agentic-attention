@@ -14,7 +14,7 @@ from pathlib import Path
 
 from tinygrad.codegen.opt import Opt, OptOps
 from tinygrad.dtype import dtypes
-from tinygrad.helpers import prod, round_up
+from tinygrad.helpers import all_int, prod, round_up
 from tinygrad.uop.ops import AxisType, GroupOp, Ops, UOp
 
 from compiler import load
@@ -117,6 +117,8 @@ def product(u):
     if times.op is not Ops.MUL or times.dtype is not u.dtype:
         return None
     left, right = times.src
+    if not all_int(u.shape + left.shape):
+        return None  # a size that is only known when the program runs can't be rounded up now
     if left.shape[-2] != 1 or right.shape[-3] != 1:
         return None
     return unwrap(left.squeeze(-2)), unwrap(right.squeeze(-3))
@@ -152,7 +154,7 @@ def plan(k):
     """A loop over an odd number of things, like filling a mask, gets 1 lane per team. Use 32."""
     if len(k.rngs) != 1 or k.reduceops or k.rngs[0].src[0].divides(4) is not None:
         return False
-    if k.rngs[0].vmax < 4096:
+    if k.rngs[0].src[0].op is not Ops.CONST or k.rngs[0].vmax < 4096:
         return False
     k.apply_opt(Opt(OptOps.PADTO, 0, 32))  # the extra steps do nothing
     k.apply_opt(Opt(OptOps.SPLIT, 0, (32, AxisType.LOCAL)))

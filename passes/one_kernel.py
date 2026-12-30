@@ -64,7 +64,7 @@ def attention(u):
     if len(row) < 2 or not (mix := product(u, row)):
         return None
     (weights, at), (v, v_at), key = mix
-    if (scores := softmax(weights)) is None or at[-1] is not key:
+    if moving(*row, key) or (scores := softmax(weights)) is None or at[-1] is not key:
         return None
     query, column = row[-2:]
     score, pairs = UOp.param(99, dtypes.float, name="score", addrspace=AddrSpace.ALU), {}
@@ -75,6 +75,8 @@ def attention(u):
     reads = [(q, q_at), (k, k_at), (v, v_at)]
     reads += [(u.src[0], ()) for u in change.toposort() if u.op is Ops.INDEX]
     loops = {"query": query, "key": key, "number": number, "column": column}
+    if moving(change, *loops.values(), *q_at, *k_at, *v_at):
+        return None
     # Each input may only move with its own loops, and all sizes must fit whole tiles.
     apart = [(q_at, (key, column)), (k_at, (query, column)), (v_at, (query, number))]
     if any(r in UOp.sink(*i).ranges for i, rs in apart for r in rs):
@@ -83,6 +85,13 @@ def attention(u):
     if any(size[n] % TILE for n in size) or size["number"] + size["column"] > 256:
         return None
     return dict(reads=reads, loops=loops, size=size, outer=row[:-2], score=score, change=change)
+
+
+def moving(*parts):
+    """Is a length or position only known when the program runs? `vmax` is just its limit."""
+    # What happened to a table before we read it doesn't matter.
+    seen = UOp.sink(*parts).toposort(gate=lambda u: u.op is not Ops.AFTER)
+    return any(u.is_variable for u in seen)
 
 
 def follow(x, at):

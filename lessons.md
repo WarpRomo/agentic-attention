@@ -31,3 +31,10 @@ Agents get this file. Keep it short: replace what's out of date. Times are for t
 - `CUDA` in tinygrad writes PTX, not C. `render` only works for OpenCL.
 - `.simplify()` an index before matching on its terms.
 - A pass that only fires at some sizes can pass the small checks without ever running. Make sure yours applies.
+
+**From the last automatic run**
+- Round 1, broken checks: Leave sizes alone that are only known when the program runs. (accepted).
+  - Language models use sizes that are only known when the program runs. tinygrad then puts a formula (`UOp`) in the shape, so `n % 16 == 0` is always False and `if n % 8` crashes. `even_sizes` now leaves such multiplies alone: check `all_int(shape)` first.
+  - A loop's `vmax + 1` is only the largest length such a loop can have. `one_kernel` used it as the real length, so from reading the code it would have worked on too many keys or queries once the crash was gone. It now leaves these programs alone (`moving`).
+  - `PADTO` only works on loops with a fixed length, so `even_sizes.plan` checks that too.
+  - Not done: these programs now get tinygrad's plain softmax on NVIDIA. `one_kernel` also skips fixed sizes whose mask or position uses a run-time variable. Passing the variable to the kernel as an argument (`lift_args`) might allow it, but that is untested.
