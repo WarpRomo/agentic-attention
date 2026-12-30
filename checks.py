@@ -334,9 +334,11 @@ def everything(suite, randoms=40, seed=0):
     yield "a mask that hides the first block", programs.all_masked, first_block, False
     long = programs.recurrent(1, 2, 256, 32, 32)
     yield "256 tokens of recurrent memory", long_memory, lambda d: tensors(long, seed=d), False
-    for chunk in (8, 16):
-        fn, weights = models.tiny_answers(chunk)
-        yield f"a tiny Qwen3.5, chunks of {chunk}", fn, lambda _, w=weights: w, False
+    for name in ("tiny", "tiny-shared"):  # the second has heads that share keys, like the real one
+        for chunk in (8, 16):
+            fn, weights = models.tiny_answers(name, chunk)
+            text = f"a {name} Qwen3.5, chunks of {chunk}"
+            yield text, fn, lambda _, w=weights: w, False
     many = [(1, 8, 2048, 16)] * 3  # overwriting numbers too early only shows with many teams
     for which, name in enumerate(["queries", "keys", "values"]):
         text = f"the answer written over the {name}"

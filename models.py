@@ -36,9 +36,11 @@ MODELS = {  # from each model's config.json. Every fourth layer is normal attent
     "qwen3.5-0.8b": dict(num_blocks=24, dim=1024, hidden_dim=3584, n_heads=8, n_kv_heads=2),
     "qwen3.5-4b-4-layers": None,  # held out
     "tiny": dict(num_blocks=4, dim=64, hidden_dim=96, n_heads=2, n_kv_heads=1),
+    "tiny-shared": dict(num_blocks=4, dim=64, hidden_dim=96, n_heads=4, n_kv_heads=2),
 }
-MEMORY = {"qwen3.5-0.8b": (16, 16, 128), "tiny": (2, 2, 32)}  # key heads, value heads, their size
-VOCABULARY = {"tiny": 256}  # the others: 248320
+# Key heads, value heads, and their size
+MEMORY = {"qwen3.5-0.8b": (16, 16, 128), "tiny": (2, 2, 32), "tiny-shared": (2, 2, 32)}
+VOCABULARY = {"tiny": 256, "tiny-shared": 256}  # the others: 248320
 
 
 def config(name, context=2048):
@@ -49,7 +51,7 @@ def config(name, context=2048):
         sizes, (key_heads, value_heads, size) = MODEL["sizes"], MODEL["memory"]
     else:
         sizes, (key_heads, value_heads, size) = MODELS[name], MEMORY[name]
-    head = 32 if name == "tiny" else 256
+    head = 32 if name in VOCABULARY else 256
     return TransformerConfig(
         **sizes,
         norm_eps=1e-6,
@@ -319,14 +321,14 @@ def logits(model, tokens, at):
     return model.output(model.output_norm(x[:, -1:])).float()
 
 
-def tiny_answers(chunk, seed=0):
+def tiny_answers(name, chunk, seed=0):
     """A very small model reads two chunks and writes two tokens. (function, its inputs)"""
-    model = build("tiny", context=128)
+    model = build(name, context=128)
     names, weights = zip(*nn.state.get_state_dict(model).items(), strict=True)
     tokens = [int(x) for x in np.random.default_rng(seed).integers(0, 256, 2 * chunk + 2)]
 
     def fn(*weights):
-        fresh = Transformer(config("tiny", context=128))
+        fresh = Transformer(config(name, context=128))
         fresh.output.weight = fresh.token_embd.weight
         table = dict(zip(names, weights, strict=True))
         for key, p in nn.state.get_state_dict(fresh).items():
