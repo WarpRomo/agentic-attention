@@ -233,6 +233,12 @@ def layer(x, weights):
     return x @ weights.transpose(-1, -2)
 
 
+def layer_after_norm(x, weights):
+    """The same, with each token divided by its own size first."""
+    x = x.cast(dtypes.float)
+    return (x * (x.square().mean(-1, keepdim=True) + 1e-6).rsqrt()) @ weights.transpose(-1, -2)
+
+
 def layer_inputs(tokens, size, out, kind, draw):
     x = np.random.default_rng([draw, 0]).normal(size=(1, tokens, size))
     w = np.random.default_rng([draw, 1]).normal(size=(out, size)) * 0.05
@@ -255,6 +261,7 @@ def layer_inputs(tokens, size, out, kind, draw):
 
 
 LAYER = ["normal", "every size", "one large number", "sums overflow", "infinity", "nan", "zeros"]
+NORM_SIZES = [(1, 256, 512), (1, 1024, 3584), (1, 3584, 1024), (16, 1024, 512)]
 LAYER_SIZES = [(16, 128, 96), (128, 256, 512), (61, 192, 256), (1, 256, 128)]
 
 
@@ -374,6 +381,10 @@ def everything(suite, randoms=40, seed=0):
         for kind in LAYER:
             text = "a layer with {} tokens, {} numbers in and {} out".format(*sizes)
             yield f"{text}, {kind}", layer, partial(layer_inputs, *sizes, kind), False
+    for sizes in NORM_SIZES:  # large ones too, because passes plan those differently
+        for kind in ("normal", "infinity", "nan", "zeros"):
+            text = "a norm and a layer with {} tokens, {} numbers in and {} out".format(*sizes)
+            yield f"{text}, {kind}", layer_after_norm, partial(layer_inputs, *sizes, kind), False
     many = [(1, 8, 2048, 16)] * 3  # overwriting numbers too early only shows with many teams
     for which, name in enumerate(["queries", "keys", "values"]):
         text = f"the answer written over the {name}"
