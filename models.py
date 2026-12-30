@@ -30,6 +30,7 @@ import compiler
 
 CHUNKS = [16, 32, 64, 128]
 COMPILE = 120  # seconds one chunk size may take to compile. Longer isn't practical.
+SLOWER = 1.15  # if known code is this much slower than last time, the times don't count
 PROMPT, ANSWER = 1024, 32  # tokens to read, and then to write
 MODELS = {  # from each model's config.json. Every fourth layer is normal attention.
     "qwen3.5-0.8b": dict(num_blocks=24, dim=1024, hidden_dim=3584, n_heads=8, n_kv_heads=2),
@@ -239,17 +240,25 @@ def compare(device, name, versions, known=None, repeats=3):
     fastest = {v: best(s) for v, s in sizes.items()}
     if missing := [v for v, r in fastest.items() if r is None]:
         return None, f"No chunk size worked for {missing[0]}: {sizes[missing[0]]}", sizes
-    runs = {v: [] for v in versions}
-    for _ in range(repeats):
-        for v, passes in versions.items():
-            again = try_size(device, name, fastest[v]["chunk"], passes)
-            if isinstance(again, str):
-                return None, f"{v}, chunks of {fastest[v]['chunk']}: {again}", sizes
-            runs[v].append(again)
-    times = {
-        what: {v: round(float(np.median([r[what] for r in runs[v]])), 4) for v in versions}
-        for what in ("read", "write")
-    }
+    for _ in range(5):
+        runs = {v: [] for v in versions}
+        for _ in range(repeats):
+            for v, passes in versions.items():
+                again = try_size(device, name, fastest[v]["chunk"], passes)
+                if isinstance(again, str):
+                    return None, f"{v}, chunks of {fastest[v]['chunk']}: {again}", sizes
+                runs[v].append(again)
+        times = {
+            what: {v: round(float(np.median([r[what] for r in runs[v]])), 4) for v in versions}
+            for what in ("read", "write")
+        }
+        # The same code as last time should take as long as last time.
+        slow = max((times[w][v] / fastest[v][w] for v in known for w in times), default=1)
+        if slow < SLOWER:
+            break
+        print(f"{slow:.2f}x as slow as last time, so something disturbed it. Again.", flush=True)
+    else:
+        return None, "The times kept changing. Is something else using the GPU?", sizes
     if {"before", "after"} <= set(versions):  # the same code can't be faster or slower
         old, new = fastest["before"], fastest["after"]
         for what in times:

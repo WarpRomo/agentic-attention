@@ -106,14 +106,17 @@ def wait_for_quiet(looks=15, pause=2):
     last_quiet = time.time()
 
 
-def undisturbed(timing, looks=5, pause=2):  # our own work needs a moment to fade
+def undisturbed(timing, looks=8, pause=2):
     """Run timing() on a quiet GPU, and again if another program turns up before it ends."""
     global last_quiet
     while True:
         wait_for_quiet()
-        result = timing()
-        for _ in range(looks):
-            if (use := busy()) is None or use <= MOST:
+        result, quiet = timing(), 0
+        for _ in range(looks):  # our own work needs a moment to fade, and a game has short breaks
+            if (use := busy()) is None:
+                return result
+            quiet = quiet + 1 if use <= MOST else 0
+            if quiet == 3:
                 last_quiet = time.time()
                 return result
             time.sleep(pause)
@@ -442,6 +445,25 @@ def finish(folder, record):
         file.write(text + "\n")  # the first decision counts, also if a late hand-in comes after it
 
 
+def again(folder, why):
+    """Judge the last hand-in once more, if its times were disturbed. The first times are kept."""
+    if (folder / "round.json").exists():
+        raise SystemExit("This round is closed. It's too late to judge it again.")
+    path = folder / "tries.jsonl"
+    *before, last = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
+    with gpu(folder.parent):
+        record = judge(folder, folder / f"try-{last['number']}")
+    record |= {k: last[k] for k in ("number", "idea", "time")}
+    record["judged_before"] = dict(why=why, **{k: v for k, v in last.items() if k not in record})
+    record["judged_before"] |= {k: last[k] for k in ("accepted", "kind", "reason")}
+    lines = "".join(json.dumps(x) + "\n" for x in [*before, record])
+    path.write_text(lines, encoding="utf-8")
+    (folder / "decision.json").unlink(missing_ok=True)
+    finish(folder, record)
+    human(folder.parent, f"judged {folder.name} again: {why}")
+    return record["reason"]
+
+
 def human(run, what):
     with open(run / "human.jsonl", "a", encoding="utf-8") as file:
         file.write(json.dumps(dict(time=time.strftime("%Y-%m-%d %H:%M:%S %z"), what=what)) + "\n")
@@ -494,6 +516,9 @@ if __name__ == "__main__":
     c.add_argument("tokens", type=int, help="what your harness reports for it. -1 if unknown")
     c.add_argument("--transcript", type=Path, help="the agent's own log, to check what it read")
     c.add_argument("--hidden", nargs="*", default=[], help="more names it shouldn't have read")
+    c = commands.add_parser("again", help="judge the last hand-in again, after disturbed times")
+    c.add_argument("folder", type=Path)
+    c.add_argument("why")
     c = commands.add_parser("human", help="note something a person did during a run")
     c.add_argument("folder", type=Path)
     c.add_argument("what")
@@ -510,6 +535,8 @@ if __name__ == "__main__":
         )
     elif a.command == "used":
         used(a.folder.resolve(), a.tokens, a.transcript, a.hidden)
+    elif a.command == "again":
+        print(again(a.folder.resolve(), a.why))
     elif a.command == "human":
         human(a.folder, a.what)
     else:

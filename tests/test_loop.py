@@ -14,6 +14,7 @@ HERE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE))
 import improve  # noqa: E402
 import loop  # noqa: E402
+import models  # noqa: E402
 
 FAKE = f"{sys.executable} {HERE / 'tests' / 'fake_agent.py'}"
 START = """
@@ -276,14 +277,31 @@ def test_a_model_is_judged_by_its_own_speed(start):
 def test_it_waits_while_a_game_uses_the_gpu(monkeypatch, capsys):
     """A short dip isn't enough, and times don't count if the game is back before they end."""
     game, times = [60, 5, 40, 5, 5, 5], iter(["bad", "good"])
-    uses = game + [70] * 5 + [5] * 99
+    uses = game + [70, 5, 70, 5, 5, 70, 70, 5] + [5] * 99
     monkeypatch.setattr(improve, "busy", lambda: uses.pop(0))
     monkeypatch.setattr(improve.time, "sleep", lambda _: None)
     improve.wait_for_quiet(looks=3)
-    assert len(uses) == 104 and "60% of the GPU" in capsys.readouterr().out
+    assert len(uses) == 107 and "60% of the GPU" in capsys.readouterr().out
     monkeypatch.setattr(improve, "wait_for_quiet", lambda: None)
     assert improve.undisturbed(lambda: next(times)) == "good"
     assert "don't count" in capsys.readouterr().out
+
+
+def test_times_that_a_game_disturbed_do_not_count(monkeypatch):
+    """The same code was much faster last time, so the first three timings are thrown away."""
+    slow = iter([3.0] * 6 + [1.0] * 99)
+
+    def size(device, name, chunk, passes):
+        ms = 100.0 * next(slow) / (2 if passes == "new" else 1)
+        code = dict(read=passes, write=passes)
+        return dict(chunk=16, read=ms, write=ms, code=code, compile_seconds=1.0)
+
+    monkeypatch.setattr(models, "try_size", size)
+    last = {16: dict(chunk=16, read=100.0, write=100.0, code=dict(read="old", write="old"))}
+    monkeypatch.setattr(models, "CHUNKS", [16])
+    both = {"before": "old", "after": "new"}
+    times = models.compare("CUDA", "tiny", both, {"before": last})[0]
+    assert times["read"] == {"before": 100.0, "after": 50.0}
 
 
 def test_a_workspace_has_no_held_out_programs(tmp_path):
