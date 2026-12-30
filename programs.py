@@ -45,6 +45,21 @@ def gated_deltanet_token(q, k, v, state):
     return q @ state, state
 
 
+def gated_deltanet(q, k, v, beta, decay, state):
+    """Many tokens of Gated DeltaNet, the way tinygrad's language models write it: every token
+    changes the memory that the next one reads. beta and decay have a number per head and token."""
+    q, k = (x.float() / (x.float().square().sum(-1, keepdim=True) + 1e-6).sqrt() for x in (q, k))
+    q, k, v = q.unsqueeze(-2), k.unsqueeze(-2), v.float().unsqueeze(-1)
+    beta, decay = (x.float().sigmoid().unsqueeze(-1).unsqueeze(-1) for x in (beta, decay))
+    memory, found = state.float(), []
+    for t in range(q.shape[2]):
+        faded = memory * decay[:, :, t]
+        wrong = (v[:, :, t] - (faded * k[:, :, t]).sum(-1, keepdim=True)) * beta[:, :, t]
+        memory = faded + wrong * k[:, :, t]
+        found.append((memory * q[:, :, t]).sum(-1))
+    return Tensor.stack(*found, dim=2).contiguous(), memory.cast(state.dtype).contiguous()
+
+
 def joined(q, k, v):
     """Only used to check answers: results glued together, which makes loops run behind an `if`."""
     a, b = q @ k.transpose(-1, -2) @ v, q[:, :, :1] @ k.transpose(-1, -2) @ v
@@ -65,6 +80,13 @@ def qkv(tokens, heads, dim, kv_heads=None):
 
 def token(batch, heads, dim):
     return [(batch, heads, 1, dim)] * 3 + [(batch, heads, dim, dim)]
+
+
+def recurrent(batch, heads, tokens, keys, values):
+    """Sizes for gated_deltanet: q, k, v, beta, decay and the memory."""
+    qk = (batch, heads, tokens, keys)
+    each = (batch, heads, tokens)
+    return [qk, qk, (batch, heads, tokens, values), each, each, (batch, heads, values, keys)]
 
 
 PRACTICE = {
@@ -96,6 +118,9 @@ SMALL = {
     "linear-512": (linear, qkv(512, 2, 32)),
     "joined": (joined, qkv(256, 2, 64)),
     "gated-deltanet-token": (gated_deltanet_token, token(3, 5, 24)),
+    "gated-deltanet-8": (gated_deltanet, recurrent(1, 4, 8, 32, 32)),
+    "gated-deltanet-16": (gated_deltanet, recurrent(2, 2, 16, 64, 32)),
+    "gated-deltanet-13": (gated_deltanet, recurrent(1, 3, 13, 24, 40)),
 }
 
 
@@ -115,6 +140,7 @@ EDGES = {
     "grouped-query-128": (grouped_query, qkv(128, 4, 32, kv_heads=2)),
     "linear-256": (linear, qkv(256, 2, 32)),
     "gated-deltanet-token": (gated_deltanet_token, token(2, 2, 32)),
+    "gated-deltanet-8": (gated_deltanet, recurrent(1, 2, 8, 32, 32)),
 }
 
 

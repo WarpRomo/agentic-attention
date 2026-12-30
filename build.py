@@ -59,13 +59,14 @@ def main():
     parser.add_argument("--passes", type=Path, default=HERE / "passes")
     loop = parser.add_argument_group("improving")
     loop.add_argument("--improve", action="store_true", help="without a name, it picks the targets")
+    loop.add_argument("--model", help="make a whole language model faster, see models.py")
     loop.add_argument("--rounds", type=int, default=4)
     loop.add_argument("--max-tokens", type=int, default=1_000_000, help="0 for no limit")
     loop.add_argument("--minutes", type=float, default=90, help="for one agent")
     loop.add_argument(
         "--agent",
         default="claude",
-        help="claude, wait (you start it), or a command for your own",
+        help="claude, harness, wait, or a command (see docs/SETUP.md)",
     )
     loop.add_argument("--setup", choices=["one-shot", "handoffs", "memory"], default="memory")
     loop.add_argument("--run", help="name of the run, in work/. The same name carries on with it")
@@ -90,7 +91,7 @@ def improve(a):
 
     loop.refuse_surprise_bills(a.agent, a.allow_api_billing)
     folder = HERE / "work" / (a.run or f"loop-{a.chip}")
-    run = loop.Run(folder, DEVICES[a.chip], a.passes.resolve(), HERE / "lessons.md")
+    run = loop.Run(folder, DEVICES[a.chip], a.passes.resolve(), HERE / "lessons.md", a.model)
     limits = a.rounds, a.max_tokens, a.minutes
     loop.improve_passes(run, a.agent, *limits, a.setup, a.attention, a.shapes, a.hide)
 

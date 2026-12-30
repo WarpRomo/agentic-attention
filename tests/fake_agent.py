@@ -14,9 +14,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import improve
+import models
 
 HERE = Path(__file__).resolve().parent.parent
-folder, plan = Path.cwd(), Path(sys.argv[1])
+folder, plan = Path.cwd(), Path((sys.argv + [""])[1])
 
 
 def say(**line):
@@ -44,11 +45,21 @@ def fake_times(chip, after, before):
     return {"causal": dict(plain=20.0, before=20 / speed(before), after=20 / speed(after))}, None
 
 
+def fake_model(device, name, chunk, passes):
+    """Our passes only speed up reading, and chunks of 32 never compile."""
+    if chunk == 32:
+        return "not compiled after 120 seconds"
+    ms, fast = 1024 / chunk**0.5, speed(passes) if passes else 0.5
+    code = dict(read=str(fast), write="same")
+    return dict(chunk=chunk, read=ms / fast, write=32.0, code=code, compile_seconds=1.0)
+
+
 def hand_in():
     if os.environ.get("REAL"):
         command = [sys.executable, str(HERE / "improve.py"), "hand-in", str(folder)]
         return subprocess.run(command, check=True)
     improve.check_on, improve.time_on = fake_checks, fake_times
+    models.try_size, improve.wait_for_quiet = fake_model, lambda: None
     improve.hand_in(folder)
 
 
@@ -88,4 +99,5 @@ def main():
     say(type="result", is_error=False, total_cost_usd=0.5, modelUsage=model)
 
 
-main()
+if __name__ == "__main__":
+    main()

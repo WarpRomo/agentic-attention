@@ -26,6 +26,7 @@ import improve
 
 HERE = Path(__file__).resolve().parent
 PATIENCE = 2  # rounds in a row without a gain
+BY_HAND = ("wait", "harness")  # the loop doesn't start these itself
 SESSIONS = 3  # how often an interrupted agent is started again on the same round
 GRACE = 600  # seconds an agent gets after the decision, to write down its lesson
 POLL = 2
@@ -48,7 +49,7 @@ BILLED = [  # any of these makes Claude Code bill something other than the plan 
 
 def command_for(agent, hidden=()):
     """How to start an agent. The prompt goes at the end. None means a person starts it."""
-    if agent == "wait":
+    if agent in BY_HAND:
         return None
     if agent != "claude":
         return shlex.split(agent)
@@ -63,7 +64,7 @@ def command_for(agent, hidden=()):
 
 def refuse_surprise_bills(agent, allowed):
     """Stop before an agent can bill an API account, unless the user said that's fine."""
-    if allowed or agent == "wait":
+    if allowed or agent in BY_HAND:
         return
     more = "To use it anyway, add --allow-api-billing."
     if found := [name for name in BILLED if os.environ.get(name)]:
@@ -249,6 +250,32 @@ def write_profile(passes, output, only=None, *shapes):
     Path(output).write_text(json.dumps(found), encoding="utf-8")
 
 
+def write_model_profile(passes, output, name, chunk):
+    import compiler
+    import models
+
+    loaded = compiler.saved(passes)
+    found = [models.steps(name, n, loaded) for n in (int(chunk), 1)]
+    Path(output).write_text(json.dumps(found), encoding="utf-8")
+
+
+def profile_model(chip, passes, output, name, chunk):
+    command = [
+        sys.executable,
+        __file__,
+        "profile-model",
+        str(passes),
+        str(output),
+        name,
+        str(chunk),
+    ]
+    env = os.environ | {"DEV": chip, "TUPLE_ORDER": "0"}
+    done = subprocess.run(command, cwd=HERE, env=env, capture_output=True, text=True)
+    if done.returncode:
+        raise SystemExit(f"Timing the model's steps failed on {chip}:\n{done.stderr[-2000:]}")
+    return json.loads(output.read_text(encoding="utf-8"))
+
+
 def choose(found, failed):
     """The program whose slowest step takes the most time, next to all of plain tinygrad's."""
 
@@ -265,7 +292,8 @@ def choose(found, failed):
 class Run:
     """One run, kept in a folder. It reads everything back from there, so a crash loses nothing."""
 
-    def __init__(self, folder, chip, passes, lessons):
+    def __init__(self, folder, chip, passes, lessons, model=None):
+        self.model = model
         self.folder, self.chip = folder, chip
         self.passes, self.lessons = passes, lessons
         folder.mkdir(parents=True, exist_ok=True)
@@ -311,7 +339,7 @@ class Run:
             filecmp.cmpfiles(now, self.passes, names[0], shallow=False)[1:]
         )
 
-    def begin(self):
+    def begin(self, harness=False):
         """Start, or carry on after an interruption."""
         first = not (self.folder / "start").exists()
         if first:
@@ -324,9 +352,8 @@ class Run:
                 f"{self.passes} changed since {self.folder.name} last ran, and going on would undo "
                 "that. Start a new run with --run <name>."
             )
-        with open(self.folder / "human.jsonl", "a", encoding="utf-8") as file:
-            what = "started the run" if first else "started it again"
-            file.write(json.dumps(dict(time=now(), what=what)) + "\n")
+        if first or not harness:  # a harness calls again after every round, and that's no person
+            improve.human(self.folder, "started the run" if first else "started it again")
         for folder in self.handoffs():
             if not (folder / "prompt.md").exists():
                 shutil.rmtree(folder)  # it was interrupted while the folder was being made
@@ -351,8 +378,61 @@ class Run:
                 raise SystemExit(f"Timing failed on {self.chip}:\n{problem}")
             speed = improve.average({p: t["plain"] / t["after"] for p, t in times.items()})
             found = dict(chips=chips, broken=broken, over_plain=round(speed, 4))
+            if self.model:
+                found |= self.time_model(passes)
             self.write("start.json", found)
         return found
+
+    def time_model(self, passes):
+        """How fast the model is in plain tinygrad and with the passes we start with."""
+        import models
+
+        with improve.gpu(self.folder):
+            default = models.try_size(self.chip, self.model, 1, None)  # what tinygrad does itself
+            both = {"plain": None, "ours": passes}
+            times, problem, sizes = models.compare(self.chip, self.model, both)
+        if times is None or isinstance(default, str):
+            raise SystemExit(f"Timing {self.model} failed: {problem or default}")
+        speed = models.per_second(times)
+        return dict(
+            model=self.model,
+            model_plain={w: t["plain"] for w, t in times.items()},
+            plain_speed={w: t["plain"] for w, t in speed.items()},
+            default_speed={
+                "read": round(models.PROMPT * 1000 / default["read"], 1),
+                "write": round(models.ANSWER * 1000 / default["write"], 1),
+            },
+            speed={w: t["ours"] for w, t in speed.items()},
+            sizes=sizes["ours"],
+            plain_sizes=sizes["plain"],
+        )
+
+    def model_now(self):
+        """(tokens per second, results per chunk size) with the newest passes."""
+        start = self.state()
+        speed, sizes = dict(start["speed"]), start["sizes"]
+        for r in self.rounds():
+            if r["accepted"] and r["model_result"]:
+                sizes = r["model_result"]["sizes"]
+                for what, ms in r["model_result"]["ms"].items():  # the gain, measured side by side
+                    speed[what] = round(speed[what] * ms["before"] / ms["after"], 1)
+        return speed, sizes
+
+    def model_report(self, start):
+        import models
+
+        speed, sizes = self.model_now()
+        chunk = models.best(sizes)["chunk"]
+        with improve.gpu(self.folder):
+            output = self.folder / "profile.json"
+            reading, writing = profile_model(self.chip, self.passes, output, self.model, chunk)
+        shown = models.show_sizes(sizes)
+        plain, used = start["plain_speed"], self.pass_names()
+        about = (plain, speed, shown, reading, writing, chunk)
+        return improve.report_model(self.model, self.chip, used, *about)
+
+    def pass_names(self):
+        return sorted(p.stem for p in self.passes.glob("*.py") if f'"{self.chip}"' in p.read_text())
 
     def next_round(self, setup, only, shapes):
         """Pick a target and make the agent's folder."""
@@ -362,6 +442,10 @@ class Run:
         if broken:
             name, text = "broken checks", improve.report_broken(broken)
             why = f"{sum(map(len, broken.values()))} checks fail"
+        elif self.model:
+            name, text = self.model, self.model_report(start)
+            speed = self.model_now()[0]
+            why = f"reads {speed['read']} and writes {speed['write']} tokens per second"
         else:
             with improve.gpu(self.folder):
                 output = self.folder / "profile.json"
@@ -373,8 +457,7 @@ class Run:
             why = (
                 f"{slowest['name']} takes {slowest['ms']:.2f} ms, all of plain tinygrad {plain:.2f}"
             )
-            used = [p.stem for p in self.passes.glob("*.py") if f'"{self.chip}"' in p.read_text()]
-            text = improve.report(name, steps, sorted(used), plain)
+            text = improve.report(name, steps, self.pass_names(), plain)
         return improve.hand_off(
             self.folder,
             self.chip,
@@ -383,7 +466,9 @@ class Run:
             setup,
             self.passes,
             self.lessons,
-            dict(chips=start["chips"], broken=sorted(broken), why=why, began=now()),
+            dict(chips=start["chips"], broken=sorted(broken), why=why, began=now())
+            | dict(model=self.model, model_plain=start.get("model_plain"))
+            | dict(model_sizes=self.model_now()[1] if self.model else None),
         )
 
     def close(self, folder, ended):
@@ -397,8 +482,10 @@ class Run:
             json.loads((folder / "job.json").read_text()),
         )
         used = tokens_in(sessions(folder))
-        if not sessions(folder) and "tokens" in result:  # noted by hand, see improve.py used
-            used |= dict(tokens=result["tokens"], known=True, exact=True)
+        if note := noted(folder):  # what the harness said, see improve.py used
+            known = note["tokens"] >= 0
+            used |= dict(tokens=max(0, note["tokens"]), known=known, exact=known)
+            used |= {k: note[k] for k in ("transcript", "looked") if k in note}
         keys = (
             "number",
             "idea",
@@ -407,6 +494,7 @@ class Run:
             "reason",
             "speedup",
             "over_plain",
+            "tokens_per_second",
             "time",
         )
         lesson = folder / "lesson.md"
@@ -422,6 +510,8 @@ class Run:
                 idea=result.get("idea", ""),
                 kept=f"{folder.name}/try-{result['number']}" if result["accepted"] else None,
                 over_plain=result.get("over_plain", {}).get(self.chip),
+                gain=result.get("speedup", {}).get(self.chip),
+                model_result=result.get("model_result"),
                 tries=[{k: t[k] for k in keys if k in t} for t in tries(folder)],
                 sessions=len(sessions(folder)),
                 used=used,
@@ -458,6 +548,9 @@ class Run:
             return f"{len(done)} rounds done"
         if max_tokens and self.used() >= max_tokens:
             return "the token limit is reached"
+        most = max((r["used"]["tokens"] for r in done), default=0)
+        if max_tokens and not can_count and self.used() + most > max_tokens:
+            return "another round like the biggest one would pass the token limit"
         if max_tokens and can_count and not all(r["used"]["known"] for r in done):
             return "the agent doesn't say how many tokens it used (--max-tokens 0 goes on anyway)"
         return None
@@ -467,8 +560,18 @@ class Run:
         rounds, start = self.rounds(), self.read("start.json") or {}
         speed = start.get("over_plain")
         for r in rounds:
-            speed = r["over_plain"] or speed if r["accepted"] else speed
-            r["speed_after"] = speed
+            if r["accepted"] and speed:  # gains are measured side by side, so they multiply
+                speed *= r["gain"] or 1
+            r["speed_after"] = speed and round(speed, 3)
+        if self.model and start:
+            read = start["speed"]
+            for r in rounds:
+                if r["accepted"] and r["model_result"]:
+                    ms = r["model_result"]["ms"]
+                    read = {
+                        w: round(x * ms[w]["before"] / ms[w]["after"], 1) for w, x in read.items()
+                    }
+                r["model_after"] = read
         tried = [t for r in rounds for t in r["tries"]]
         human = (self.folder / "human.jsonl").read_text(encoding="utf-8").splitlines()
         used = [r["used"] for r in rounds]
@@ -490,6 +593,7 @@ class Run:
             human_steps=[json.loads(x) for x in human],
             broken_at_start={c: len(p) for c, p in start.get("broken", {}).items()},
             speed_at_start=start.get("over_plain"),
+            model={k: start.get(k) for k in ("model", "default_speed", "plain_speed", "speed")},
             rounds=rounds,
         )
         self.write("results.json", found)
@@ -518,12 +622,14 @@ def improve_passes(run, agent, rounds, max_tokens, minutes, setup, only, shapes,
         except BlockingIOError:
             raise SystemExit(f"{run.folder.name} is already running.") from None
         try:
-            run.begin()
+            run.begin(agent == "harness")
             while True:
                 waiting = [f for f in run.handoffs() if not (f / "round.json").exists()]
                 stopped = None if waiting else run.should_stop(rounds, max_tokens, command)
                 if stopped:
                     break
+                if agent == "harness" and not ready(waiting):
+                    return hand_over(run, waiting, setup, only, shapes)
                 one_round(run, waiting, command, max_tokens, minutes, setup, only, shapes)
                 run.results(agent, limits, None)
         except KeyboardInterrupt:
@@ -535,8 +641,37 @@ def improve_passes(run, agent, rounds, max_tokens, minutes, setup, only, shapes,
     first = found["speed_at_start"]
     last = found["rounds"][-1]["speed_after"] if found["rounds"] else first
     print(f"Average speedup over plain tinygrad: {first}x at the start, {last}x now.")
+    if run.model:
+        speed = found["rounds"][-1]["model_after"] if found["rounds"] else found["model"]["speed"]
+        print(
+            f"{run.model}, tokens per second: {found['model']['speed']} at the start, {speed} now."
+        )
     print(f"Results and chart: {run.folder}")
     return found
+
+
+def noted(folder):
+    path = folder / "used.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
+def ready(waiting):
+    """Did the harness's agent finish, and do we know what it used?"""
+    return bool(waiting and noted(waiting[0]))
+
+
+def hand_over(run, waiting, setup, only, shapes):
+    """Say what the harness should do next. It comes back with the same command afterwards."""
+    folder = waiting[0] if waiting else run.next_round(setup, only, shapes)
+    job = json.loads((folder / "job.json").read_text())
+    print(f"\nRound {int(folder.name.split('-')[1])}: {job['program']} ({job['why']})")
+    print("\n1. Start one new subagent with exactly this prompt, and nothing else:\n")
+    print(f"   Read {improve.shown(folder / 'prompt.md')} and do what it says.")
+    print(
+        "\n2. When it has finished, note the tokens your harness reports for it (-1 if unknown):\n"
+    )
+    print(f"   python improve.py used {folder} <tokens> --transcript <its log, if there is one>")
+    print("\n3. Run this same command again.")
 
 
 def one_round(run, waiting, command, max_tokens, minutes, setup, only, shapes):
@@ -565,6 +700,29 @@ def one_round(run, waiting, command, max_tokens, minutes, setup, only, shapes):
     print(f"  {result}\n  {done['used']['tokens']:,} tokens{about}", flush=True)
 
 
+NEEDED = "build charts checks compiler improve loop measure models programs".split()
+
+
+def workspace(folder):
+    """A copy with only what a run needs, so agents don't come across the held-out programs, their
+    results, or the kernels that tinygrad already has for other chips."""
+    folder = Path(folder)
+    folder.mkdir(parents=True)
+    for name in [f"{x}.py" for x in NEEDED] + ["prompt.md", "lessons.md"]:
+        shutil.copy(HERE / name, folder)
+    shutil.copytree(HERE / "passes", folder / "passes", ignore=shutil.ignore_patterns("__*"))
+    source = Path(improve.importlib.util.find_spec("tinygrad").origin).parent
+    skip = shutil.ignore_patterns("__pycache__", "*.uir", "*.so")
+    shutil.copytree(source, folder / "tinygrad-source", ignore=skip)
+    print(f"Run the loop from {folder}. Accepted passes end up in its passes/.")
+
+
 if __name__ == "__main__":
-    assert sys.argv[1] == "profile", "start the loop with build.py --improve"
-    write_profile(*sys.argv[2:])
+    if sys.argv[1:2] == ["profile"]:
+        write_profile(*sys.argv[2:])
+    elif sys.argv[1:2] == ["profile-model"]:
+        write_model_profile(*sys.argv[2:])
+    elif sys.argv[1:2] == ["workspace"]:
+        workspace(sys.argv[2])
+    else:
+        raise SystemExit("Start the loop with build.py --improve")

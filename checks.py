@@ -26,6 +26,7 @@ import numpy as np
 from tinygrad import Device, Tensor, UOp, dtypes
 
 import compiler
+import models
 import programs
 from measure import answer
 from programs import inputs
@@ -208,6 +209,17 @@ def some_queries(q, k, v, now):
     return table
 
 
+def long_memory(q, k, v, beta, decay, state):
+    """Chunk after chunk, so that small mistakes in the memory have time to add up."""
+    found = []
+    for at in range(0, q.shape[2], 16):
+        part = [x[:, :, at : at + 16].contiguous() for x in (q, k, v, beta, decay)]
+        out, state = programs.gated_deltanet(*part, state)
+        out.realize(state)
+        found.append(out)
+    return (*found, state)
+
+
 MOVING = {  # function: (queries, room for keys, where it is now)
     growing_memory: [(1, 512, 300), (32, 512, 77), (32, 512, 0), (100, 512, 412)],
     growing_memory_causal: [(1, 512, 300), (32, 512, 77), (64, 512, 256)],
@@ -320,6 +332,11 @@ def everything(suite, randoms=40, seed=0):
             False,
         )
     yield "a mask that hides the first block", programs.all_masked, first_block, False
+    long = programs.recurrent(1, 2, 256, 32, 32)
+    yield "256 tokens of recurrent memory", long_memory, lambda d: tensors(long, seed=d), False
+    for chunk in (8, 16):
+        fn, weights = models.tiny_answers(chunk)
+        yield f"a tiny Qwen3.5, chunks of {chunk}", fn, lambda _, w=weights: w, False
     many = [(1, 8, 2048, 16)] * 3  # overwriting numbers too early only shows with many teams
     for which, name in enumerate(["queries", "keys", "values"]):
         text = f"the answer written over the {name}"
@@ -354,9 +371,9 @@ def run(suite, passes, randoms=40, seed=0, part=1, parts=1):
 
 def where(problem):
     """The last line of a pass that a crash went through, if any."""
-    steps = traceback.extract_tb(problem.__traceback__)
-    ours = [s for s in steps if Path(s.filename).parent.name.startswith(("passes", "try-"))]
-    return f" in {Path(ours[-1].filename).name}, line {ours[-1].lineno}" if ours else ""
+    steps = traceback.walk_tb(problem.__traceback__)
+    ours = [(f, line) for f, line in steps if isinstance(f.f_globals.get("CHIPS"), tuple)]
+    return f" in {Path(ours[-1][0].f_code.co_filename).name}, line {ours[-1][1]}" if ours else ""
 
 
 def in_parallel(device, passes, randoms, seed, parts=4, held_out=False):
@@ -416,7 +433,8 @@ def main():
     passes = compiler.saved(a.passes) if a.passes else compiler.saved()
     suite = programs.SMALL | programs.PRACTICE
     if a.held_out:
-        suite = importlib.import_module("held_out").HELD_OUT
+        held_out = importlib.import_module("held_out")
+        suite = held_out.HELD_OUT | held_out.RECURRENT
     count, failed = 0, 0
     for name, problem in run(suite, passes, a.random, a.seed, part, parts):
         count, failed = count + 1, failed + bool(problem)

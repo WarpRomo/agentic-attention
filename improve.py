@@ -41,6 +41,10 @@ SETUPS = {  # how many times an agent can hand in, whether it hears back, whethe
 }
 
 
+OR_MODEL = """ It is also accepted if `{name}` reads or writes at least 1.03x more tokens per \
+second. That model is what we want faster now."""
+
+
 def lines(folder):
     return sum(len(p.read_text(encoding="utf-8").splitlines()) for p in Path(folder).glob("*.py"))
 
@@ -60,7 +64,33 @@ def gpu(run):
     """One at a time, or they'd slow each other down."""
     with open(run.parent / "gpu.lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        wait_for_quiet()
         yield
+
+
+def busy():
+    """How busy other programs keep an NVIDIA GPU, in percent. None if we can't tell."""
+    command = ["nvidia-smi", "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"]
+    seen = []
+    for _ in range(5):
+        try:
+            done = subprocess.run(command, capture_output=True, text=True, timeout=20)
+            seen.append(int(done.stdout.split()[0]))
+        except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+            return None
+        time.sleep(1)
+    return sum(seen) / len(seen)
+
+
+def wait_for_quiet(most=15, every=60):
+    """A game or another program on the same GPU makes every time wrong, so wait until it stops."""
+    told = False
+    while (use := busy()) is not None and use > most:
+        if not told:
+            text = f"Something else uses {use:.0f}% of the GPU. Waiting until it's done, because "
+            print(text + "times would be wrong.", flush=True)
+            told = True
+        time.sleep(every)
 
 
 def average(speedups):
@@ -77,16 +107,60 @@ def report(name, found, passes, before_ms):
     text = f"# Compiler report: `{name}`\n\n"
     text += f"Plain tinygrad takes {before_ms:.2f} ms, and with our passes {total:.2f} ms.\n\n"
     text += "| Step | Time | Share | Passes that changed it |\n|---|---|---|---|\n"
+    text += rows(found, total)
+    return text + slowest_code(slowest, passes)
+
+
+def rows(found, total):
+    text = ""
     for i, s in enumerate(found, 1):
-        by = ", ".join(s["passes"]) or "none"
-        text += f"| {i}. `{s['name']}` | {s['ms']:.3f} ms | {s['ms'] / total:.0%} | {by} |\n"
+        by, times = ", ".join(s["passes"]) or "none", f" x {s.get('count')}" * ("count" in s)
+        text += f"| {i}. `{s['name']}`{times} | {s['ms']:.3f} ms | {s['ms'] / total:.0%} | {by} |\n"
+    return text
+
+
+def slowest_code(slowest, passes, longest=9000):
     asleep = [p for p in passes if p not in slowest["passes"]]
-    text += f"\nThe slowest step is `{slowest['name']}`. These passes left it alone: "
+    text = f"\nThe slowest step is `{slowest['name']}`. These passes left it alone: "
     text += f"{', '.join(asleep) or 'none'}.\n\nIts code"
     code = slowest["code"]
-    if len(code) > 9000:
-        code = f"{code[:6000]}\n\n... {len(code) - 9000} characters left out ...\n\n{code[-3000:]}"
+    if len(code) > longest:
+        start, end = code[: longest * 2 // 3], code[-longest // 3 :]
+        code = f"{start}\n\n... {len(code) - longest} characters left out ...\n\n{end}"
     return f"{text}:\n\n```\n{code}\n```\n"
+
+
+def shown(path):
+    """A path the way the agent sees it. AGENT_ON_WINDOWS is for agents outside of WSL."""
+    if not os.environ.get("AGENT_ON_WINDOWS"):
+        return str(path)
+    done = subprocess.run(["wslpath", "-w", str(path)], capture_output=True, text=True, check=True)
+    return done.stdout.strip()
+
+
+def report_model(name, chip, passes, plain, now, sizes, reading, writing, chunk):
+    """The same for a whole language model. plain and now are tokens per second."""
+    text = f"# Compiler report: `{name}`, a whole language model\n\n"
+    text += (
+        "`models.py` builds and times it. The model's own code is tinygrad's `llm/model.py`.\n\n"
+    )
+    text += "| Tokens per second | plain tinygrad | with our passes |\n|---|---|---|\n"
+    text += f"| Reading a prompt | {plain['read']} | {now['read']} |\n"
+    text += f"| Writing an answer | {plain['write']} | {now['write']} |\n\n"
+    text += "A prompt is read a number of tokens at once, and the fastest number counts. Now:\n\n"
+    text += sizes + "\n"
+    for title, found in (
+        (f"Reading {chunk} tokens at once", reading),
+        ("Writing a token", writing),
+    ):
+        total = sum(s["ms"] for s in found)
+        found = sorted(found, key=lambda s: -s["ms"])
+        text += f"## {title}: {total:.1f} ms\n\nEvery kernel timed alone, slowest first.\n\n"
+        text += (
+            "| Kernel, x how often | Time | Share | Passes that changed it |\n|---|---|---|---|\n"
+        )
+        text += rows(found[:40], total) + slowest_code(found[0], passes, 6000) + "\n"
+    return text
 
 
 def report_broken(broken):
@@ -110,7 +184,7 @@ def hand_off(run, chip, name, text, setup, passes_from, lessons=HERE / "lessons.
     folder.mkdir()
     shutil.copytree(passes_from, folder / "passes")
     shutil.copytree(passes_from, folder / "before")
-    for file in ("compiler.py", "programs.py", "measure.py", "checks.py"):
+    for file in ("compiler.py", "programs.py", "measure.py", "checks.py", "models.py"):
         shutil.copy(HERE / file, folder)
     if gets_lessons:
         shutil.copy(lessons, folder / "lessons.md")
@@ -121,13 +195,20 @@ def hand_off(run, chip, name, text, setup, passes_from, lessons=HERE / "lessons.
     prompt = (HERE / "prompt.md").read_text(encoding="utf-8")
     memory = "- `lessons.md`: what earlier agents learned. Read it before you plan anything.\n"
     back = f"You can hand in {tries} times. If it isn't accepted, you hear exactly why."
-    tinygrad = Path(importlib.util.find_spec("tinygrad").origin).parent
-    fill = dict(tinygrad=tinygrad, chip=CHIPS[chip], device=chip, folder=folder, here=HERE)
+    source = HERE / "tinygrad-source"  # a workspace has its own copy, see loop.py
+    tinygrad = (
+        source if source.exists() else Path(importlib.util.find_spec("tinygrad").origin).parent
+    )
+    python = os.environ.get("AGENT_PYTHON", "python")
+    fill = dict(tinygrad=shown(tinygrad), chip=CHIPS[chip], folder=shown(folder))
+    fill |= dict(command=f"{python} {HERE}/improve.py", inside=folder)
     fill |= dict(lessons=memory if gets_lessons else "", program=name)
     fill |= dict(back=back if hears_back else "You can hand in once, and won't hear how it did.")
     repair = "**First job: repair.** The passes you're getting fail some checks, and `report.md` "
     repair += "lists them. Fix the cause in the passes. This time a hand-in is accepted when every "
     repair += "check passes and no program gets slower, even if nothing gets faster.\n\n"
+    fill |= dict(or_model=OR_MODEL.format(name=job["model"]) if job.get("model") else "")
+    fill |= dict(minutes=30 if job.get("model") else 10)
     fill |= dict(repair=repair if job.get("broken") else "")
     (folder / "prompt.md").write_text(prompt.format(**fill), encoding="utf-8")
     return folder
@@ -189,7 +270,8 @@ def too_close(times):
     """Is a result within timing noise of a limit, on either side?"""
     found = gains(times)
     near = any(abs(g - SLOWEST) <= NOISE for g in found.values())
-    return near or abs(average(found) - FASTER) <= NOISE
+    counts = found.values() if "read" in found else [average(found)]  # a model's gains count alone
+    return near or any(abs(g - FASTER) <= NOISE for g in counts)
 
 
 def judge(work, after=None):
@@ -235,6 +317,25 @@ def judge(work, after=None):
             reason = f"It failed on {chip}:\n{problem}"
             return record | dict(accepted=False, kind="crashed", reason=reason)
         record["chips"][chip] = times
+    model = {}
+    if job.get("model") and job["chip"] in chips:
+        import models
+
+        def try_model():
+            both = {"before": before, "after": after}
+            known = {"before": job["model_sizes"]}
+            return models.compare(job["chip"], job["model"], both, known)
+
+        times, problem, sizes = try_model()
+        if times and too_close(times):
+            record["first_model_timing"] = times
+            times, problem, sizes = try_model()
+        if times is None:
+            reason = f"{job['model']} failed on {job['chip']}: {problem}"
+            return record | dict(accepted=False, kind="crashed", reason=reason)
+        model = {w: t | dict(plain=job["model_plain"][w]) for w, t in times.items()}
+        record["model_result"] = dict(ms=model, sizes=sizes["after"])
+        record["tokens_per_second"] = models.per_second(model)
     results = record["chips"]
     record["speedup"] = {c: round(average(gains(t)), 4) for c, t in results.items()}
     record["over_plain"] = {
@@ -242,12 +343,14 @@ def judge(work, after=None):
         for c, times in results.items()
     }
     rows = [(c, p, t, t["before"] / t["after"]) for c, r in results.items() for p, t in r.items()]
+    rows += [(job["chip"], w, t, t["before"] / t["after"]) for w, t in model.items()]
     slower = [f"{p} on {c}: {gain:.2f}x" for c, p, _, gain in rows if gain < SLOWEST]
     table = "\n".join(
         f"{c:5}{p:24}{t['before']:8.2f} ms -> {t['after']:.2f} ms  {gain:.2f}x"
         for c, p, t, gain in rows
     )
     best, worst = max(record["speedup"].values()), min(record["speedup"].values())
+    best = max(best, *gains(model).values()) if model else best
     saves = record["lines"][0] - record["lines"][1] >= FEWER and worst >= 0.99
     if slower:
         kind, reason = "slower", f"Something got slower: {', '.join(slower)}."
@@ -258,6 +361,9 @@ def judge(work, after=None):
     else:
         kind = "too little gain"
         reason = f"Not enough gain: {best:.3f}x on average, and it needs {FASTER}x."
+        if model:
+            reason = f"Not enough gain: {best:.3f}x at best, and it needs {FASTER}x on average for "
+            reason += "the practice programs, or for the model's reading or writing."
     return record | dict(accepted=kind == "accepted", kind=kind, reason=f"{reason}\n{table}")
 
 
@@ -300,10 +406,42 @@ def finish(folder, record):
         file.write(text + "\n")  # the first decision counts, also if a late hand-in comes after it
 
 
-def used(folder, tokens):
-    """Note how many tokens the agent used, for the log."""
-    finished = decision(folder) | dict(tokens=tokens)
-    (folder / "decision.json").write_text(json.dumps(finished, indent=1) + "\n", encoding="utf-8")
+def human(run, what):
+    with open(run / "human.jsonl", "a", encoding="utf-8") as file:
+        file.write(json.dumps(dict(time=time.strftime("%Y-%m-%d %H:%M:%S %z"), what=what)) + "\n")
+
+
+HIDDEN = ("held_out", "held-out", "llm/kernels", ".uir")  # agents aren't meant to read these
+
+
+def used(folder, tokens, transcript=None, hidden=()):
+    """Note what an agent used, after it finished: the tokens, and any look at hidden files."""
+    note = dict(tokens=tokens, time=time.strftime("%Y-%m-%d %H:%M:%S %z"))
+    if transcript:
+        import loop
+
+        if not looked(transcript, [""]):  # every call has "" in it
+            raise SystemExit(f"There are no tool calls in {transcript}. Is it the right file?")
+        note |= dict(transcript=loop.tokens_in([transcript]), looked=looked(transcript, hidden))
+        for call in note["looked"]:
+            print(f"It may have looked at something hidden: {call}")
+    (folder / "used.json").write_text(json.dumps(note, indent=1) + "\n", encoding="utf-8")
+
+
+def looked(transcript, hidden=()):
+    """Every tool call that names a hidden file, from an agent's own transcript."""
+    found = []
+    for text in transcript.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            blocks = json.loads(text)["message"]["content"]
+            calls = [b for b in blocks if b["type"] == "tool_use"]
+        except (ValueError, KeyError, TypeError):
+            continue
+        for call in calls:
+            asked = json.dumps(call["input"]).replace("\\\\", "/")
+            if any(name in asked for name in (*HIDDEN, *hidden)):
+                found.append(f"{call['name']} {asked[:300]}")
+    return found
 
 
 if __name__ == "__main__":
@@ -317,7 +455,12 @@ if __name__ == "__main__":
     c.add_argument("why")
     c = commands.add_parser("used", help="note an agent's token use")
     c.add_argument("folder", type=Path)
-    c.add_argument("tokens", type=int)
+    c.add_argument("tokens", type=int, help="what your harness reports for it. -1 if unknown")
+    c.add_argument("--transcript", type=Path, help="the agent's own log, to check what it read")
+    c.add_argument("--hidden", nargs="*", default=[], help="more names it shouldn't have read")
+    c = commands.add_parser("human", help="note something a person did during a run")
+    c.add_argument("folder", type=Path)
+    c.add_argument("what")
     c = commands.add_parser("test")
     c.add_argument("passes")
     c.add_argument("before")
@@ -330,6 +473,8 @@ if __name__ == "__main__":
             dict(accepted=False, kind="no idea", reason=f"Nothing worth doing: {a.why}"),
         )
     elif a.command == "used":
-        used(a.folder.resolve(), a.tokens)
+        used(a.folder.resolve(), a.tokens, a.transcript, a.hidden)
+    elif a.command == "human":
+        human(a.folder, a.what)
     else:
         test(a.passes, a.before)

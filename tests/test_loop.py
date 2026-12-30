@@ -20,7 +20,9 @@ START = """
 import sys
 sys.path[:0] = [{here!r}, {here!r} + "/tests"]
 from pathlib import Path
-import improve, loop
+import fake_agent, improve, loop, models
+models.try_size, improve.wait_for_quiet = fake_agent.fake_model, lambda: None
+loop.profile_model = lambda *_: [[s | dict(count=2) for s in steps] for _ in range(2)]
 loop.POLL = 0.05
 steps = [dict(name="softmax", ms=5.0, passes=[], code="")]
 found = {{"causal": dict(plain=20.0, steps=steps), "linear": dict(plain=40.0, steps=steps)}}
@@ -31,7 +33,7 @@ def wrong(chip, passes, seed):
 improve.check_on = wrong
 improve.time_on = lambda *_: ({{"causal": dict(plain=20.0, before=20.0, after=20.0)}}, None)
 work = Path({work!r})
-run = loop.Run(work / "work" / "run", "CUDA", work / "passes", work / "lessons.md")
+run = loop.Run(work / "work" / "run", "CUDA", work / "passes", work / "lessons.md", {model!r})
 loop.improve_passes(run, {agent!r}, {rounds}, {max_tokens}, {minutes}, "memory", None, None)
 """
 
@@ -43,11 +45,11 @@ def start(tmp_path):
     (tmp_path / "passes" / "a.py").write_text('CHIPS = ("CL", "CUDA")\n# speed 1.0\n')
     (tmp_path / "lessons.md").write_text("# What we know\n")
 
-    def go(plan=None, rounds=9, max_tokens=0, minutes=5, wait=True, agent=None):
+    def go(plan=None, rounds=9, max_tokens=0, minutes=5, wait=True, agent=None, model=None):
         if plan is not None:
             (tmp_path / "plan").write_text("\n".join(plan))
         fill = dict(here=str(HERE), work=str(tmp_path), rounds=rounds, max_tokens=max_tokens)
-        fill |= dict(agent=agent or f"{FAKE} {tmp_path / 'plan'}", minutes=minutes)
+        fill |= dict(agent=agent or f"{FAKE} {tmp_path / 'plan'}", minutes=minutes, model=model)
         command = [sys.executable, "-c", START.format(**fill)]
         process = subprocess.Popen(
             command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
@@ -231,3 +233,55 @@ def test_claude_code_may_not_read_the_held_out_programs():
     command = loop.command_for("claude")
     assert f"Read(/{HERE}/held_out.py)" in command[command.index("--disallowedTools") :]
     assert command[-1] == "--"
+
+
+def test_a_harness_can_run_the_agents(start):
+    """Each call does the next bit of work, and says which prompt to give to a new subagent."""
+    folder = start.folder / "work" / "run" / "handoff-01"
+    output = start(rounds=1, agent="harness")[0]
+    assert f"Read {folder / 'prompt.md'} and do what it says." in output
+    assert "Round 1" in start(rounds=1, agent="harness")[0]  # asking again changes nothing
+    (start.folder / "plan").write_text("2.0")
+    fake = [*FAKE.split(), str(start.folder / "plan")]
+    log = subprocess.run(fake, cwd=folder, capture_output=True, text=True, check=True).stdout
+    peek = {"type": "tool_use", "name": "Read", "input": {"file_path": "C:\\repo\\held_out.py"}}
+    log += json.dumps({"message": {"content": [peek]}})
+    (start.folder / "log.jsonl").write_text(log)
+    (start.folder / "empty.jsonl").write_text("")
+    with pytest.raises(SystemExit, match="no tool calls"):
+        improve.used(folder, 1234, start.folder / "empty.jsonl")
+    improve.used(folder, 1234, start.folder / "log.jsonl")
+    output, found = start(rounds=1, agent="harness")
+    assert found["stopped"] == "1 rounds done", output
+    used = found["rounds"][0]["used"]
+    assert found["rounds"][0]["accepted"] and used["tokens"] == 1234
+    assert used["transcript"]["tokens"] == 1500 and "held_out.py" in used["looked"][0]
+    assert len(found["human_steps"]) == 1
+
+
+def test_a_model_is_judged_by_its_own_speed(start):
+    """Reading gets 1.5x faster, then not at all, and the practice programs don't matter."""
+    output, found = start(["1.5", "1.5"], rounds=2, model="qwen3.5-0.8b")
+    assert [r["accepted"] for r in found["rounds"]] == [True, False], output
+    model = found["model"]
+    assert model["default_speed"]["read"] == 500 and model["plain_speed"]["read"] == 2000
+    assert model["speed"]["read"] == 4000 and found["rounds"][-1]["model_after"]["read"] == 6000
+    assert found["rounds"][0]["model_after"]["write"] == model["speed"]["write"]
+    report = (start.folder / "work" / "run" / "handoff-02" / "report.md").read_text()
+    assert "| 6000" in report and "not compiled" in report and "x 2" in report
+    chart = (start.folder / "work" / "run" / "chart.svg").read_text()
+    assert "plain tinygrad, its default: 500" in chart
+
+
+def test_it_waits_while_a_game_uses_the_gpu(monkeypatch, capsys):
+    uses = [60, 40, 5]
+    monkeypatch.setattr(improve, "busy", lambda: uses.pop(0))
+    improve.wait_for_quiet(every=0)
+    assert not uses and "60% of the GPU" in capsys.readouterr().out
+
+
+def test_a_workspace_has_no_held_out_programs(tmp_path):
+    loop.workspace(tmp_path / "copy")
+    names = [p.name for p in (tmp_path / "copy").rglob("*")]
+    assert "build.py" in names and "one_kernel.py" in names and "model.py" in names
+    assert not [n for n in names if "held" in n or n.endswith(".uir")]

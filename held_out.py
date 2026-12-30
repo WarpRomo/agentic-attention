@@ -5,7 +5,16 @@ It shows whether a saved pass is a general trick or only fits the programs it wa
 
 from tinygrad import Tensor
 
-from programs import causal, gated_deltanet_token, linear, normal, qkv, token
+from programs import (
+    causal,
+    gated_deltanet,
+    gated_deltanet_token,
+    linear,
+    normal,
+    qkv,
+    recurrent,
+    token,
+)
 
 
 def alibi(q, k, v):
@@ -34,6 +43,54 @@ def cross(q, k, v):
     real = Tensor.arange(k.shape[-2]) < k.shape[-2] - 100
     return real.where(scores, -float("inf")).softmax(-1) @ v
 
+
+# ---- memories that change with every token, written before any agent worked on a language model
+
+
+def kimi_delta(q, k, v, beta, decay, state):
+    """Kimi's version: every number of the memory's keys fades at its own rate."""
+    q, k = (x.float() / (x.float().square().sum(-1, keepdim=True) + 1e-6).sqrt() for x in (q, k))
+    memory, found = state.float(), []
+    for t in range(q.shape[2]):
+        faded = memory * decay[:, :, t].float().sigmoid().unsqueeze(-2)
+        key = k[:, :, t].unsqueeze(-2)
+        wrong = v[:, :, t].float().unsqueeze(-1) - (faded * key).sum(-1, keepdim=True)
+        memory = faded + wrong * beta[:, :, t].float().sigmoid().reshape(*q.shape[:2], 1, 1) * key
+        found.append((memory * q[:, :, t].unsqueeze(-2)).sum(-1))
+    return Tensor.stack(*found, dim=2).contiguous(), memory.cast(state.dtype).contiguous()
+
+
+def retention(q, k, v, state):
+    """RetNet's version: old text fades, new text is added, and nothing is corrected."""
+    memory, found = state.float(), []
+    for t in range(q.shape[2]):
+        memory = memory * 0.96875 + v[:, :, t].float().unsqueeze(-1) * k[:, :, t].unsqueeze(-2)
+        found.append((memory * q[:, :, t].float().unsqueeze(-2)).sum(-1))
+    return Tensor.stack(*found, dim=2).contiguous(), memory.cast(state.dtype).contiguous()
+
+
+def kimi_sizes(batch, heads, tokens, keys, values):
+    sizes = recurrent(batch, heads, tokens, keys, values)
+    return [*sizes[:4], sizes[0], sizes[5]]
+
+
+def retention_sizes(batch, heads, tokens, keys, values):
+    sizes = recurrent(batch, heads, tokens, keys, values)
+    return [*sizes[:3], sizes[5]]
+
+
+RECURRENT = {
+    "gated-deltanet-12": (gated_deltanet, recurrent(1, 32, 12, 128, 128)),
+    "gated-deltanet-16-small-heads": (gated_deltanet, recurrent(2, 24, 16, 64, 96)),
+    "gated-deltanet-24": (gated_deltanet, recurrent(1, 16, 24, 128, 128)),
+    "kimi-delta-16": (kimi_delta, kimi_sizes(1, 16, 16, 128, 128)),
+    "retention-16": (retention, retention_sizes(1, 16, 16, 128, 128)),
+}
+# Qwen3.5-4B's real sizes, with 4 of its 32 layers: 3 with Gated DeltaNet and 1 with full attention.
+MODEL = dict(
+    sizes=dict(num_blocks=4, dim=2560, hidden_dim=9216, n_heads=16, n_kv_heads=4),
+    memory=(16, 32, 128),
+)
 
 HELD_OUT = {
     "cosine": (cosine, qkv(1024, 32, 128)),

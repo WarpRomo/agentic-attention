@@ -190,19 +190,32 @@ def loop(found, path):
     chip = {"CL": "intel", "CUDA": "nvidia"}[found["chip"]]
     label, color = CHIPS[chip]
     rounds, start = found["rounds"], found["speed_at_start"] or 1
-    speeds = [start] + [r["speed_after"] or start for r in rounds]
+    speeds, unit = [start] + [r["speed_after"] or start for r in rounds], "x"
+    title, lines = f"Average speedup over plain tinygrad after each round, on {label}", {}
+    if (model := found["model"])["model"]:
+        speeds = [model["speed"]["read"]] + [r["model_after"]["read"] for r in rounds]
+        title, unit = f"Reading a prompt with {model['model']}, after each round, on {label}", ""
+        lines = {
+            "plain tinygrad, best setting": model["plain_speed"]["read"],
+            "plain tinygrad, its default": model["default_speed"]["read"],
+        }
     most = max(2, math.ceil(max(speeds) * 1.1))
+    if not unit:
+        most = math.ceil(most / 100) * 100
     gap = (right - left - 60) / max(1, len(rounds))
 
     def up(speed):
         return bottom - (bottom - top) * speed / most
 
-    title = f"Average speedup over plain tinygrad after each round, on {label}"
     parts = [text(20, 30, title, size=17, weight="600")]
-    parts.append(text(20, 52, "filled: the round's change was kept", SOFT))
+    note = "tokens per second, higher is better. " * (not unit)
+    parts.append(text(20, 52, note + "Filled: the round's change was kept", SOFT))
     for n in range(0, most + 1, max(1, most // 4)):
         parts += [line(left, up(n), right, up(n), GRID)]
-        parts.append(text(left - 12, up(n) + 4, f"{n}x", SOFT, 11, "end"))
+        parts.append(text(left - 12, up(n) + 4, f"{n}{unit}", SOFT, 11, "end"))
+    for name, speed in lines.items():
+        parts.append(line(left, up(speed), right, up(speed), SOFT, 1.5, 'stroke-dasharray="4 4"'))
+        parts.append(text(right, up(speed) + 15, f"{name}: {speed:.0f}", SOFT, 11, "end"))
     dots = [(left + 30 + i * gap, up(s)) for i, s in enumerate(speeds)]
     path_ = " ".join(f"{x:.1f},{y:.1f}" for x, y in dots)
     parts.append(f'<polyline points="{path_}" fill="none" stroke="{color}" stroke-width="2"/>')
@@ -211,7 +224,9 @@ def loop(found, path):
         filled = color if not i or rounds[i - 1]["accepted"] else PAGE
         dot = f'<circle cx="{x:.1f}" cy="{y:.1f}" r="5" fill="{filled}"'
         parts.append(f'{dot} stroke="{color}" stroke-width="2"/>')
-        parts.append(text(x, y - 14, f"{speeds[i]:.2f}x", INK, 12, "middle"))
+        parts.append(
+            text(x, y - 14, f"{speeds[i]:.2f}x" if unit else f"{speeds[i]:.0f}", INK, 12, "middle")
+        )
         parts.append(text(x, 344, f"round {i}" if i else "start", SOFT, 12, "middle"))
         if i:
             back = [t["kind"] for t in rounds[i - 1]["tries"] if not t["accepted"]]
