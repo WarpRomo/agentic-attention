@@ -214,10 +214,11 @@ def loop(found, path):
     for n in range(0, most + 1, max(1, most // 4)):
         parts += [line(left, up(n), right, up(n), GRID)]
         parts.append(text(left - 12, up(n) + 4, f"{n}{unit}", SOFT, 11, "end"))
+    above = None
     for i, (name, speed) in enumerate(lines.items()):
-        if i and up(speed) - up(best) < 15:  # no room for a second line and its name
+        if above and up(speed) - up(above) < 15:  # no room for a second line and its name
             break
-        best = speed
+        above = speed
         parts.append(line(left, up(speed), right, up(speed), SOFT, 1.5, 'stroke-dasharray="4 4"'))
         parts.append(text(right, up(speed) - 6, f"{name}: {speed:.0f}", SOFT, 11, "end"))
     dots = [(left + 30 + i * gap, up(s)) for i, s in enumerate(speeds)]
