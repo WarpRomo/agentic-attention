@@ -274,7 +274,7 @@ def check_on(chip, passes, seed, enough=None):
 
 
 def check_all(chips, passes, seed, enough=None):
-    """check_on for every chip at once: answers don't get worse on a busy computer, only times do."""
+    """check_on for every chip at once. A busy computer only makes times worse, not answers."""
     with futures.ThreadPoolExecutor() as pool:
         found = pool.map(lambda chip: check_on(chip, passes, seed, enough), chips)
         return dict(zip(chips, found, strict=True))

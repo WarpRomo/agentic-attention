@@ -30,6 +30,11 @@ BY_HAND = ("wait", "harness")  # the loop doesn't start these itself
 SESSIONS = 3  # how often an interrupted agent is started again on the same round
 GRACE = 600  # seconds an agent gets after the decision, to write down its lesson
 POLL = 2
+REPORTED = (
+    "What the user's own coding agent reported for each subagent. How it counts isn't known. "
+    "A round's transcript has a second count from the subagent's log, if there is one. "
+    "Tokens spent outside the loop, for example on building it, are not included."
+)
 COUNTED = (
     "Everything the agents read for the first time or wrote: input, cache writes and output. "
     "Text they read again from the cache is listed apart, as cache_reads. "
@@ -585,12 +590,12 @@ class Run:
             tokens=sum(u["tokens"] for u in used),
             cache_reads=sum(u["cache_reads"] for u in used),
             dollars_estimate=round(sum(u["dollars_estimate"] for u in used), 2),
-            tokens_exact=all(u["exact"] for u in used),
+            tokens_exact=None if agent in BY_HAND else all(u["exact"] for u in used),
         )
         about = dict(chip=self.chip, agent=agent, limits=limits, stopped=stopped, finished=now())
         found = about | dict(
             total=total,
-            what_tokens_include=COUNTED,
+            what_tokens_include=REPORTED if agent in BY_HAND else COUNTED,
             human_steps=[json.loads(x) for x in human],
             broken_at_start={c: len(p) for c, p in start.get("broken", {}).items()},
             speed_at_start=start.get("over_plain"),

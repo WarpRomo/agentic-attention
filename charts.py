@@ -236,7 +236,7 @@ def loop(found, path):
             for row, kind in enumerate(dict.fromkeys(back)):
                 parts.append(text(x, 408 + 14 * row, kind, SOFT, 11, "middle"))
     t = found["total"]
-    used = f"{t['tokens'] / 1000:,.0f}k tokens" + ("" if t["tokens_exact"] else " or more")
+    used = f"{t['tokens'] / 1000:,.0f}k tokens" + (" or more" if t["tokens_exact"] is False else "")
     words = f"{t['rounds']} rounds, {t['tries_accepted']} of {t['tries']} hand-ins kept, {used}"
     parts.append(text(20, 470, words, INK, 14, weight="600"))
     save(path, 760, 490, parts)
