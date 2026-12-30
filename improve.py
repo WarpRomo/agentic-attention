@@ -409,7 +409,6 @@ def judge(work, after=None):
 
 
 def hand_in(folder):
-    job = json.loads((folder / "job.json").read_text())
     if decision(folder):
         return "This handoff is finished. Stop here."
     if not (folder / "idea.txt").exists():
@@ -425,7 +424,13 @@ def hand_in(folder):
     record |= dict(number=number, idea=idea, time=time.strftime("%Y-%m-%d %H:%M:%S %z"))
     with open(history, "a", encoding="utf-8") as file:
         file.write(json.dumps(record) + "\n")
-    left = job["tries"] - number
+    return reply(folder, record)
+
+
+def reply(folder, record):
+    """What the agent hears. The round ends if the change was accepted or no tries are left."""
+    job = json.loads((folder / "job.json").read_text())
+    left = job["tries"] - record["number"]
     if record["accepted"] or left <= 0:
         finish(folder, record)
     if not job["hears_back"]:
@@ -461,9 +466,8 @@ def again(folder, why):
     lines = "".join(json.dumps(x) + "\n" for x in [*before, record])
     path.write_text(lines, encoding="utf-8")
     (folder / "decision.json").unlink(missing_ok=True)
-    finish(folder, record)
     human(folder.parent, f"judged {folder.name} again: {why}")
-    return record["reason"]
+    return f"Your last hand-in was judged again: {why}.\n{reply(folder, record)}"
 
 
 def human(run, what):

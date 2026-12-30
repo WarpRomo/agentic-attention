@@ -304,6 +304,22 @@ def test_the_idea_log_keeps_guesses_apart():
     assert found["open"] == ["Not tried: longer rows."]
 
 
+def test_a_hand_in_judged_again_leaves_the_other_tries(tmp_path, monkeypatch):
+    folder = tmp_path / "run" / "handoff-01"
+    (folder / "try-1").mkdir(parents=True)
+    (folder / "job.json").write_text(json.dumps(dict(tries=3, hears_back=True)))
+    first = dict(number=1, idea="x", time="", accepted=True, kind="accepted", reason="Accepted.")
+    (folder / "tries.jsonl").write_text(json.dumps(first) + "\n")
+    (folder / "decision.json").write_text("{}")
+    slower = dict(accepted=False, kind="slower", reason="Something got slower.")
+    monkeypatch.setattr(improve, "judge", lambda *_: dict(slower))
+    said = improve.again(folder, "a game was running")
+    assert "Something got slower.\nYou can hand in 2 more times." in said
+    assert not (folder / "decision.json").exists()
+    record = loop.tries(folder)[0]
+    assert record["judged_before"]["accepted"] and not record["accepted"]
+
+
 def test_times_that_a_game_disturbed_do_not_count(monkeypatch):
     """The same code was much faster last time, so the first three timings are thrown away."""
     slow = iter([3.0] * 6 + [1.0] * 99)
