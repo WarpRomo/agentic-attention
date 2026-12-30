@@ -214,9 +214,12 @@ def loop(found, path):
     for n in range(0, most + 1, max(1, most // 4)):
         parts += [line(left, up(n), right, up(n), GRID)]
         parts.append(text(left - 12, up(n) + 4, f"{n}{unit}", SOFT, 11, "end"))
-    for name, speed in lines.items():
+    for i, (name, speed) in enumerate(lines.items()):
+        if i and up(speed) - up(best) < 15:  # no room for a second line and its name
+            break
+        best = speed
         parts.append(line(left, up(speed), right, up(speed), SOFT, 1.5, 'stroke-dasharray="4 4"'))
-        parts.append(text(right, up(speed) + 15, f"{name}: {speed:.0f}", SOFT, 11, "end"))
+        parts.append(text(right, up(speed) - 6, f"{name}: {speed:.0f}", SOFT, 11, "end"))
     dots = [(left + 30 + i * gap, up(s)) for i, s in enumerate(speeds)]
     path_ = " ".join(f"{x:.1f},{y:.1f}" for x, y in dots)
     parts.append(f'<polyline points="{path_}" fill="none" stroke="{color}" stroke-width="2"/>')
@@ -238,7 +241,7 @@ def loop(found, path):
                 parts.append(text(x, 408 + 14 * row, kind, SOFT, 11, "middle"))
     y = 450
     for i, r in enumerate(rounds, 1):  # what each round tried, in the agent's own words
-        said = f"“{html.escape(r['idea'])}”" if r["idea"] else "no idea worth trying"
+        said = f"“{html.escape(r['idea'].rstrip('.'))}”" if r["idea"] else "no idea worth trying"
         parts.append(text(20, y, f"Round {i}", SOFT, 12))
         parts.append(text(80, y, f"{said}, {'kept' if r['accepted'] else 'not kept'}", INK, 12))
         y += 20
@@ -260,7 +263,7 @@ def loop(found, path):
         (t["rounds"], "rounds"),
         (f"{t['tries_accepted']} of {t['tries']}", "hand-ins kept"),
         (sum(x["kind"] == "wrong answers" for x in done), "wrong answers caught"),
-        (used, "tokens used"),
+        (used, "tokens, as reported"),
     ]
     if counts:
         numbers.insert(2, (f"up to {max(counts)}", "checks per hand-in"))
@@ -268,7 +271,32 @@ def loop(found, path):
     for i, (number, what) in enumerate(numbers):
         parts.append(text(20 + 148 * i, y, str(number), INK, 22, weight="600"))
         parts.append(text(20 + 148 * i, y + 20, what, SOFT, 12))
-    save(path, 760, y + 40, parts)
+    logs = [r["used"].get("transcript") for r in rounds]
+    if logs and all(logs):  # a second count, from the agents' own logs
+        new = sum(x["tokens"] for x in logs) / 10**6
+        parts.append(text(20 + 148 * i, y + 36, f"{new:.2f}M new in logs", SOFT, 12))
+    save(path, 760, y + 56, parts)
+
+
+def qwen():
+    """The rounds on Qwen, with every version timed again later in five fresh starts."""
+    found, name = load("qwen"), "nvidia-qwen3.5-0.8b"
+    history = load(name)["history"]
+
+    def speed(version):
+        """Tokens per second. For writing, the chunk size makes no difference, so all runs count."""
+        sizes = [r for r in history[version].values() if isinstance(r, list)]
+        read = min(statistics.median(x["read"] for x in r) for r in sizes)
+        write = statistics.median(x["write"] for r in sizes for x in r)
+        return dict(read=1024e3 / read, write=32e3 / write)
+
+    model, now = found["model"], speed("before")
+    model["plain_speed"], model["speed"] = speed("plain"), now
+    for r in found["rounds"]:
+        now = speed(f"9-qwen-{r['round']}") if r["accepted"] else now
+        r["model_after"] = now
+        print(r["round"], {k: round(v, 1) for k, v in now.items()})
+    loop(found, RESULTS / "qwen.svg")
 
 
 def idea(name, chip, program, before, after, draw, notes):
@@ -462,6 +490,7 @@ if __name__ == "__main__":
     speed()
     rounds()
     ideas()
+    qwen()
     headline()
     groups()
     tables()

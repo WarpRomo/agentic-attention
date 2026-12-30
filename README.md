@@ -1,8 +1,8 @@
 # agentic-attention
 
-An agentic system that improves an ML compiler for attention. Your coding agent writes the compiler passes, and checks
-and timing on a real GPU decide what stays. It is built on [tinygrad](https://github.com/tinygrad/tinygrad) and tested on
-Intel and NVIDIA GPUs.
+An agentic system that improves an ML compiler for attention. A coding agent writes compiler passes, and correctness
+checks and timing on a real GPU decide which ones stay. It is built on [tinygrad](https://github.com/tinygrad/tinygrad)
+and runs on Intel and NVIDIA GPUs.
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 420}}}%%
@@ -17,160 +17,159 @@ flowchart TB
     class D ours
 ```
 
-## How it works
-
-A compiler pass is a step that rewrites a program to make it faster. In each round:
-
-1. **The loop picks a target.** It times each kernel and writes a report on what is slow. If the current passes fail a
-   check, fixing that comes first.
-2. **An agent edits the passes.** It gets the report, the passes and the lessons from earlier rounds.
-3. **The loop checks and times them.** Every change has to pass [over 200 checks](docs/EVALUATION.md#how-it-was-tested)
-   per GPU, with odd sizes, overflows, infinities, NaNs and new random programs each time.
-4. **It keeps the change or sends it back.** A change stays if the programs get at least 3% faster on average, or the
-   passes get shorter, and no program slows down by more than 3%. A repair doesn't need a gain. When a change is sent
-   back, the agent gets the reason and can try again.
-
-The agent is only used to improve the passes. Normal compilation doesn't run an agent or a search.
-
-## Run it with your own coding agent
-
-Requires Linux or WSL, Python 3.12, and an Intel or NVIDIA GPU. Intel GPUs also need an
-[OpenCL driver](docs/SETUP.md).
-
-```
-pip install -r requirements.txt
-```
-
-Open the repo in Claude Code and ask it to improve the passes. It follows
-[these instructions](.claude/skills/improve-passes/SKILL.md) and starts a new subagent for each round. Other coding
-agents can follow the same file, but only Claude Code has been used so far.
-
-You can also run it from the command line, without anyone watching:
-
-```
-python build.py --improve --chip nvidia --rounds 4
-```
-
-Both use up tokens of your plan. [More on the loop](docs/SETUP.md)
-
 ## Results
 
-Average speedup on 9 attention programs that the agents did not work on (4 new attention types, 5 new sizes):
+**A whole model.** Seven rounds on Qwen3.5-0.8B, which mixes softmax attention with Gated DeltaNet, on an RTX 5060 laptop
+GPU:
+
+![Tokens per second after each round, and what was sent back](results/qwen.svg)
+
+| Tokens per second | Plain tinygrad | With the passes |
+|---|---|---|
+| Qwen3.5-0.8B, reading a prompt | 238 | 3,568 |
+| Qwen3.5-0.8B, writing | 47 | 88 |
+| Held out: first 4 layers of Qwen3.5-4B, reading | 674 | 5,997 |
+| Held out: first 4 layers of Qwen3.5-4B, writing | 44 | 95 |
+
+- **Baseline:** tinygrad 0.15 at its best chunk size, 16 tokens at once. Larger chunks don't compile in two minutes there.
+  With the passes they do, and 128 is fastest.
+- **Prompt length:** 1,024 tokens, which fills whole chunks. Other lengths are slower per token
+  ([numbers](docs/EVALUATION.md#prompt-length-and-chunk-size)).
+- **Weights:** random. With the real ones, one run went from 276 to 3,447 tokens per second for reading and from 47 to
+  91 for writing, and gave the same 64 tokens as plain tinygrad after 5 of 5 test prompts.
+- No comparison with llama.cpp or other inference engines has been made.
+
+**Single attention programs.** Average speedup on 9 programs that no agent worked on (4 new attention types, 5 new
+sizes):
 
 | Compared with | Intel | NVIDIA |
 |---|---|---|
 | tinygrad | 2.34x | 2.02x |
 | PyTorch | 1.30x | 0.93x |
 
-PyTorch is faster on 6 of the 9 programs on NVIDIA. The numbers are medians of ten runs on two laptop GPUs: the one
-built into a Core Ultra 7 255HX, and an RTX 5060. In an earlier run, the two passes we started from gave 1.23x over
-tinygrad on Intel and 1.00x on NVIDIA.
+On NVIDIA, PyTorch is faster on 6 of the 9. These are medians of ten starts on the GPU built into a Core Ultra 7 255HX
+and on the RTX 5060. [Every number, and how it was measured](docs/EVALUATION.md)
 
-![Speedup over tinygrad for each program](results/speed.svg)
+## How a round works
 
-[All results and how they were measured](docs/EVALUATION.md)
+1. **Report.** The loop times every kernel of the target and lists them with their share of the time, the passes that
+   changed them and the code of the slowest one. If the current passes fail a check, repairing that comes first.
+2. **Edit.** An agent gets the report, the passes, tinygrad's source and the lessons from earlier rounds. It can change
+   anything in `passes/`. It can't run code, except to hand in.
+3. **Check.** Every answer is compared with plain tinygrad's and with a 32-bit one: all attention programs, odd sizes,
+   masks, overflow, infinities, NaNs, a tiny Qwen, and 40 new random programs per hand-in.
+4. **Time.** Old and new passes take turns on the same GPU. A change stays if the practice programs get 1.03x faster on
+   average, or the model gets 1.03x faster at reading or writing, or the passes get 10 lines shorter. Nothing may drop
+   below 0.97x. Close calls get more fresh starts.
+5. **Feedback.** If it is sent back, the agent hears why and can hand in twice more. At the end it writes a few lessons
+   for the next agent.
 
-## Ideas from the agents
+**Round 6, as an example.** The report showed that about 60% of the reading time went to matmuls of 32-bit activations
+with 16-bit weights. NVIDIA's matrix units only take 16-bit inputs, so these ran as plain loops. The agent wrote a pass that
+splits each 32-bit number into two 16-bit ones, the rounded value and the remainder, runs both through the matrix units
+and accumulates in 32 bits. The first hand-in crashed on a check where a tensor is multiplied by itself. The second
+passed all 257 checks and made reading 1.24x faster in the final timing. It also made chunks of 16 and 32 tokens slower,
+which the loop didn't measure then and does now.
 
-Four examples. The pictures are simplified, and the times are for a whole attention program just before and after the
-idea was added.
+The agent is only used to improve the passes. Compiling a program runs no agent and no search.
 
-**1. Read memory side by side.** A GPU runs its threads, called lanes, in teams of 16 (Intel) or 32 (NVIDIA). tinygrad
-gave each lane its own row to add up, so they all read from different places. Two agents, one per GPU, made the lanes share
-a row instead. Shown: attention with 64 small heads on Intel.
+## Two ideas from the agents
+
+Every idea, kept or not, is in the [idea log](docs/IDEAS.md). The pictures are simplified, and the times are for one
+attention program just before and after the pass was added.
+
+**Lanes share a row.** GPU threads, or lanes, run in teams of 16 (Intel) or 32 (NVIDIA). tinygrad gave each lane its own
+row to reduce, so a team read from as many distant places. Two agents, one per GPU, unrolled the loop along the row
+instead, so neighbouring lanes read neighbouring numbers. Shown: attention with 64 small heads on Intel.
 
 ![Lanes reading separate rows, then sharing one row](results/idea-neighbours.svg)
 
-**2. Never store the scores.** Attention computes a score for every pair of tokens. An agent wrote a single kernel that
-uses each block of scores right away and throws it out. This is the idea behind
-[Flash Attention](https://arxiv.org/abs/2205.14135). Shown: causal attention on NVIDIA.
+**Never store the scores.** An agent fused softmax attention into a single kernel that uses each block of scores right
+away and never writes it to memory. This is the idea behind [Flash Attention](https://arxiv.org/abs/2205.14135). Shown:
+causal attention on NVIDIA.
 
 ![All scores stored, then one block at a time](results/idea-one-kernel.svg)
 
-**3. Skip what the mask hides.** With a sliding window, each token only looks at the last 256, but every score was still
-computed. An agent used the mask's formula to find blocks that are fully hidden, and skips them. Shown: sliding-window
-attention on Intel.
+## Run it
 
-![All scores computed, then only blocks near the diagonal](results/idea-skip-masked.svg)
+It needs Linux or WSL, Python 3.12, and an Intel or NVIDIA GPU. Intel GPUs also need an
+[OpenCL driver](docs/SETUP.md).
 
-**4. Pad awkward sizes.** The fast matrix instructions work on blocks of 16. With 1,000 tokens the blocks don't fit, so
-tinygrad used slow loops. An agent padded the inputs to fit, and hid the extra tokens so that the answer stays the
-same. Shown: causal attention with 1,000 tokens on NVIDIA.
+```
+git clone https://github.com/WarpRomo/agentic-attention
+cd agentic-attention
+pip install -r requirements.txt
+```
 
-![A size that doesn't fit blocks, then padded to fit](results/idea-even-sizes.svg)
+**Compile an attention program** and see the time of each kernel. The GPU code goes in `out/`:
 
-The passes have been merged and trimmed since. [All 7 passes](docs/PASSES.md)
+```
+python build.py causal --chip nvidia     # or --chip intel
+python build.py examples/my_attention.py:prefix --chip intel --shapes 1x16x1024x64 1x16x1024x64 1x16x1024x64
+```
+
+**Improve the passes** from inside your coding agent: open the repo in Claude Code and ask it to improve the passes. It
+follows [these instructions](.claude/skills/improve-passes/SKILL.md) and starts a new subagent for each round. Any agent
+that can start subagents could follow them, but Claude Code is the only one used so far. A round took 150k to 340k tokens
+as Claude Code reports them, and 280k to 1.35M new tokens by the agents' own logs.
+
+It also runs from the command line, without anyone watching. That way has only been tested with a scripted agent:
+
+```
+python build.py --improve --chip nvidia --rounds 4      # add --model qwen3.5-0.8b to work on the model
+```
+
+**Run the tests:** `python -m pytest tests`, with `DEV=CL` or `DEV=CUDA` to include the GPU tests. [More on setup and the
+loop](docs/SETUP.md)
 
 ## The compiler
 
-tinygrad turns Python tensor code into GPU kernels in stages. This project adds 7 passes, which are steps
-that rewrite the program between those stages. The passes are in blue, and the arrows show what tinygrad produces at
-each stage:
+tinygrad lowers Python tensor code to GPU kernels in stages. The 12 passes, in blue, hook in between them:
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 420}}}%%
 flowchart TB
-    A[Attention in Python] -- "graph of the whole computation" --> P1["<b>Rewrite the graph</b><br/>one_kernel, skip_masked, even_sizes, shared_heads"]
-    P1 -- "kernels, as loops" --> P2["<b>Divide the loops across the GPU</b><br/>neighbours, intel_matmul"]
+    A[Attention in Python] -- "graph of the whole computation" --> P1["<b>Rewrite the graph</b><br/>one_kernel, skip_masked, even_sizes,<br/>shared_heads, recurrent, one_token"]
+    P1 -- "kernels, as loops" --> P2["<b>Divide the loops across the GPU</b><br/>growing_length, two_halves, share_reads,<br/>neighbours, intel_matmul"]
     P2 -- "low-level code" --> P3["<b>Change how memory is read</b><br/>block_reads"]
     P3 --> O["GPU code: OpenCL for Intel, PTX for NVIDIA"]
     classDef ours fill:#1f6feb,stroke:#1f6feb,color:#ffffff
     class P1,P2,P3 ours
 ```
 
-Some passes are only for one of the two GPUs. [What each pass does](docs/PASSES.md)
+[What each pass does](docs/PASSES.md)
 
-To compile an attention program and see the time of each kernel:
-
-```
-python build.py causal --chip nvidia     # or --chip intel
-```
-
-The GPU code goes in `out/`. For your own attention function, give its file, its name and its input shapes:
-
-```
-python build.py examples/my_attention.py:prefix --chip intel --shapes 1x16x1024x64 1x16x1024x64 1x16x1024x64
-```
-
-To run the tests:
-
-```
-python -m pytest tests                   # set DEV=CL or DEV=CUDA to include the GPU tests
-```
-
-## Code
+**Design choices**
+- **Agents edit the compiler, not kernels.** One pass applies to every program it matches. The passes from the Qwen
+  rounds also make five held-out recurrent programs 1.3x to 3.4x faster than plain tinygrad.
+- **Tests, not proofs.** That lets an agent write arbitrary rewrites in Python, but a wrong pass can still slip through.
+- **Fresh starts.** The same code can run several percent faster or slower each time a program starts, so a single start
+  can't settle a small gain.
+- **Bigger kernels cost compile time.** A chunk of 128 tokens takes about 21 seconds to compile with the passes, and all
+  chunk sizes together about 47.
 
 | | |
 |---|---|
-| [loop.py](loop.py) | The agent loop: picks targets, starts agents, keeps score |
-| [improve.py](improve.py) | One round: the report, accepting or rejecting changes |
-| [passes/](passes) | The 7 passes ([what each one does](docs/PASSES.md)) |
-| [compiler.py](compiler.py) | Connects the passes to tinygrad |
-| [checks.py](checks.py) | The correctness checks that every change has to pass |
-| [measure.py](measure.py) | Timing, for whole programs and single kernels |
-| [programs.py](programs.py), [held_out.py](held_out.py) | The attention programs used for development and for the final test |
-| [models.py](models.py) | Whole language models as targets, with random weights |
-| [history/](history) | The passes after each round |
+| [loop.py](loop.py), [improve.py](improve.py) | The agent loop, and one round of it |
+| [passes/](passes), [history/](history) | The passes, now and after each accepted round |
+| [compiler.py](compiler.py) | Hooks the passes into tinygrad |
+| [checks.py](checks.py), [measure.py](measure.py) | Correctness and timing |
+| [programs.py](programs.py), [models.py](models.py) | Practice programs and whole models |
+| [held_out.py](held_out.py), [evaluate.py](evaluate.py) | Programs agents never get, and the final tests |
 
 ## Limitations
 
-- Only attention, and only tested on the two GPUs above.
-- A new GPU needs passes that suit it. The agent loop is meant to write those, as it did for Intel and NVIDIA, but it
-  hasn't been tried on a third GPU. tinygrad has to support the GPU, and it takes
-  [a few lines to connect it](docs/SETUP.md).
+- On NVIDIA it is slower than PyTorch on average, and only two laptop GPUs were tested.
 - The passes are tested, not proven correct.
-- When a size is only known while the program runs, as in many language models, `one_kernel` and `even_sizes` don't
-  apply yet.
-- On a GPT-2-sized model with random weights, the speedup over tinygrad is 3.1x on Intel and
-  1.2x on NVIDIA.
+- The model speeds are for one model family, mostly with random weights and with prompts that fill whole chunks.
+- The five passes from the Qwen rounds are for NVIDIA only. A new kind of GPU needs its own passes.
 
 ## Related work
 
-[KernelAgent](https://github.com/meta-pytorch/KernelAgent) and
+[KCert](https://arxiv.org/abs/2612.18795) is the closest: its agents also write reusable compiler passes, for many more
+kernels and with proofs. [KernelAgent](https://github.com/meta-pytorch/KernelAgent) and
 [TLX Agent](https://facebookexperimental.github.io/triton/website/tlx-agent.html) use agents to optimize individual
-kernels. Here the agent changes the compiler, so an improvement applies to every program it matches.
-[KCert](https://arxiv.org/abs/2612.18795) also has agents write compiler passes, for many more kernels and with proofs.
-[Full comparison](docs/PASSES.md#how-it-compares)
+kernels. [Comparison and more](docs/PASSES.md#how-it-compares)
 
 ## License
 

@@ -8,10 +8,10 @@ Back to the [README](../README.md).
 |---|---|---|
 | Attention code | A Python function like the ones in [programs.py](../programs.py) | yours |
 | Graph | The whole computation, before it's cut into kernels | tinygrad |
-| | `one_kernel`, `skip_masked`, `even_sizes` and `shared_heads` rewrite it here | **passes** |
+| | `one_kernel`, `skip_masked`, `even_sizes`, `shared_heads`, `recurrent` and `one_token` rewrite it here | **passes** |
 | Loops | Each kernel as a few nested loops | tinygrad |
-| | `neighbours` and `intel_matmul` choose how lanes and unrolling cut them up | **passes** |
-| Nearly finished code | `block_reads` changes how memory is read | **passes** |
+| | `growing_length` simplifies them, `two_halves` replaces some, and `share_reads`, `neighbours` and `intel_matmul` choose how lanes and unrolling cut them up | **passes** |
+| Nearly finished code | `block_reads` changes how memory is read, and `share_reads` the order of additions | **passes** |
 | OpenCL or PTX | The text the GPU driver compiles | tinygrad |
 | Checked and timed | The answer is compared with a 32-bit one, then each version is timed in turn | [measure.py](../measure.py) |
 
@@ -49,8 +49,25 @@ half4 a = as_half4(intel_sub_group_block_read_us4(scores + (group<<12) + (team<<
 The speedup is what you lose, on average over the 8 practice programs, by switching that one pass off. \*
 `skip_masked` builds on these two, so it goes off with them.
 
-**There are two kinds.** The first four are rules about loops and reads, and know little or nothing about attention.
-The last three recognise attention. `one_kernel` in particular swaps in a whole kernel design, much like a
+**From the rounds on Qwen3.5-0.8B**, all for NVIDIA. They leave the practice programs' code exactly as it was, so their
+gain is for the model, from the version before to the version with the round's change ([five starts
+each](EVALUATION.md#the-rounds-on-qwen)):
+
+| Pass | Lines | Round | What it does | Gain |
+|---|---|---|---|---|
+| [share_reads](../passes/share_reads.py) | 155 | 1, 5 | 32-bit x 16-bit matmuls: lanes split a row, and keep what they read in registers for several rows and up to 16 tokens | reading 2.31x, writing 1.80x, then reading 1.05x |
+| [recurrent](../passes/recurrent.py) | 206 | 2 | Gated DeltaNet and similar recurrences in one kernel, with the state in registers across all tokens | reading 4.07x |
+| [growing_length](../passes/growing_length.py) | 52 | 3 | Cancels `x // length` and `x % length` when the length is a run-time variable, so other passes can see the loops | reading 1.21x |
+| [two_halves](../passes/two_halves.py) | 182 | 6 | Splits 32-bit activations into two 16-bit parts, for the matrix units | reading 1.24x |
+| [one_token](../passes/one_token.py) | 101 | 7 | Fuses norms and gates into the next matmul, for fewer launches per written token | writing 1.09x |
+
+**Why `recurrent` helped so much.** For every few tokens, tinygrad started a new kernel that worked out the state again
+from the first token. That made the work grow with the square of the chunk size, and chunks of 32 or more didn't compile
+in two minutes. One kernel that walks through the tokens does each update once. About 1.8x of its gain is at 16 tokens at
+once, and the rest is from larger chunks.
+
+**There are two kinds.** In the first table, the first four are rules about loops and reads, and know little or nothing
+about attention. The last three recognise attention. `one_kernel` in particular swaps in a whole kernel design, much like a
 hand-written [Flash Attention](https://arxiv.org/abs/2205.14135), so it isn't a general rule at all.
 
 | Average over plain tinygrad | Lines | Intel, practice | Intel, new | NVIDIA, practice | NVIDIA, new |
@@ -58,7 +75,7 @@ hand-written [Flash Attention](https://arxiv.org/abs/2205.14135), so it isn't a 
 | Loop rules only | 282 | 2.73x | 2.20x | 1.94x | 1.48x |
 | All passes | 899 | 3.40x | 2.29x | 3.12x | 2.07x |
 
-These two tables come from the first run, before the ten starts.
+This table and the first one come from the first run, before the ten starts and before the Qwen rounds.
 
 On Intel the loop rules do nearly all the work on the new programs. On NVIDIA the big kernel matters.
 

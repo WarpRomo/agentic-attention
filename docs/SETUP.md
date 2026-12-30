@@ -51,5 +51,10 @@ python build.py --improve --agent harness --chip nvidia --rounds 4
 
 Each time you run the last command, it does the next piece of work and prints what to do next.
 
+**A hidden test after each round.** The copy has no held-out programs, so run this from the full repo after an accepted
+round, and don't show agents the result: `python evaluate.py --chip nvidia --only correct --held-out --passes
+<copy>/passes`.
+
 **A whole language model.** With `--model qwen3.5-0.8b`, the loop tries to make that model read and write faster. It
-builds the model with random weights, so there is nothing to download. See [models.py](../models.py).
+builds the model with random weights, so there is nothing to download. See [models.py](../models.py). A
+change is judged on a long prompt, a short one and writing.

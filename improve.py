@@ -36,10 +36,10 @@ FEWER = 10  # or saves this many lines without making them slower,
 SLOWEST = 0.97  # as long as no single program gets slower than this.
 RANDOM = 40  # random programs to check, new ones for every hand-in
 NOISE = 0.02  # a result this close to a limit, on either side, is timed in more fresh starts
-ALMOST = """- `almost/`: these same passes with the best change that was sent back, and `almost.md` \
+MORE = 4  # this many more. All of them count.
+ALMOST = """- `almost/`: these passes with the best change that was sent back, and `almost.md` \
 says why. Use what you like from it, or nothing.
 """
-MORE = 4  # this many more. All of them count.
 SETUPS = {  # how many times an agent can hand in, whether it hears back, whether it gets lessons
     "one-shot": (1, False, False),
     "handoffs": (3, True, False),
@@ -48,8 +48,8 @@ SETUPS = {  # how many times an agent can hand in, whether it hears back, whethe
 
 
 OR_MODEL = """ It is also accepted if `{name}` gets at least 1.03x faster at reading a long prompt \
-({long} tokens), at reading a short one ({short} tokens, so in smaller chunks) or at writing, and none \
-of the three gets slower than 0.97x. That model is what we want faster now."""
+({long} tokens), at reading a short one ({short} tokens, so in smaller chunks) or at writing, and \
+none of the three gets slower than 0.97x. That model is what we want faster now."""
 
 
 def lines(folder):
@@ -183,7 +183,8 @@ def report_model(name, chip, passes, plain, now, sizes, reading, writing, chunk)
         "`models.py` builds and times it. The model's own code is tinygrad's `llm/model.py`.\n\n"
     )
     text += "| Tokens per second | plain tinygrad | with our passes |\n|---|---|---|\n"
-    text += f"| Reading a prompt | {plain['read']} | {now['read']} |\n"
+    text += f"| Reading a prompt that fills whole chunks | {plain['read']} | {now['read']} |\n"
+    text += f"| Reading one that doesn't | {plain['short']} | {now['short']} |\n"
     text += f"| Writing an answer | {plain['write']} | {now['write']} |\n\n"
     text += "A prompt is read a number of tokens at once, and the fastest number counts. Now:\n\n"
     text += sizes + "\n"
@@ -194,7 +195,8 @@ def report_model(name, chip, passes, plain, now, sizes, reading, writing, chunk)
         total = sum(s["ms"] for s in found)
         found = sorted(found, key=lambda s: -s["ms"])
         text += f"## {title}\n\nEvery kernel timed alone, slowest first. Together they take "
-        text += f"{total:.1f} ms, and the whole step takes {whole:.1f} ms.\n\n"
+        text += f"{total:.1f} ms, and the whole step takes {whole:.1f} ms. The rest is mostly "
+        text += f"starting {sum(s['count'] for s in found)} kernels, which the times leave out.\n\n"
         text += (
             "| Kernel, x how often | Time | Share | Passes that changed it |\n|---|---|---|---|\n"
         )
@@ -341,8 +343,8 @@ def gains(times):
 def time_well(chip, after, before):
     """time_on, and MORE fresh starts if it's a close call. Returns (times, problem, every start).
 
-    A whole start can be off by a few percent, so one start can't settle a close call. Here the median
-    of all of them counts. Timing it once more and forgetting the first would leave it to luck.
+    A whole start can be off by a few percent, so one start can't settle a close call. Here the
+    median of all of them counts. Timing it again and forgetting the first would leave it to luck.
     """
     starts = []
     for i in range(1 + MORE):

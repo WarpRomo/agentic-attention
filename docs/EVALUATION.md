@@ -66,6 +66,85 @@ a prompt and scores the next token:
 NVIDIA gains little because attention is a small part of the time there. Most goes to the model's other matrix
 multiplies, which the passes barely change.
 
+## The rounds on Qwen
+
+Seven rounds on Qwen3.5-0.8B, on the RTX 5060, with random weights. Six were accepted. The loop stopped before the
+eighth, because it could have passed the limit of 2 million tokens. [The log](../results/qwen.json)
+
+![Tokens per second after each round](../results/qwen.svg)
+
+The chart and this table come from afterwards: every version again, in five fresh starts and a random order
+([all runs](../results/nvidia-qwen3.5-0.8b.json)). Reading is a prompt of 1,024 tokens at the version's best chunk size,
+writing is 32 tokens, and times are medians in ms.
+
+| Version | Lines | Reading | Writing | Tries | Minutes | Tokens: as reported | New in the agent's log |
+|---|---|---|---|---|---|---|---|
+| Plain tinygrad | | 4,294 | 687 | | | | |
+| Before | 921 | 4,266 | 707 | | | | |
+| Round 1, `share_reads` | 990 | 1,846 | 393 | 1 | 23 | 226,276 | 699,983 |
+| Round 2, `recurrent` | 1,196 | 454 | 400 | 2 | 132 | 337,899 | 1,351,544 |
+| Round 3, `growing_length` | 1,294 | 376 | 397 | 2 | 29 | 249,817 | 496,661 |
+| Round 4, nothing accepted | | | | 3 | 52 | 150,232 | 702,125 |
+| Round 5, `share_reads` | 1,316 | 359 | 393 | 1 | 22 | 164,380 | 279,352 |
+| Round 6, `two_halves` | 1,498 | 290 | 398 | 2 | 25 | 317,153 | 644,017 |
+| Round 7, `one_token` | 1,617 | 287 | 365 | 1 | 23 | 264,940 | 538,871 |
+
+- **Cost.** 1.71 million tokens as Claude Code reports them for subagents, or 4.71 million new ones by the agents' logs,
+  plus 19.7 million read again from the cache. That is 285k reported tokens and 51 minutes per accepted change.
+- **What was sent back.** Round 2's first version slowed writing to 0.966x. Round 3's crashed on the real model after
+  passing every check. Round 4 tried three layouts for large matmuls: 0.97x, 1.016x and 0.97x. Round 6's first version
+  crashed when a tensor is multiplied by itself.
+- **Close verdicts.** Rounds 5 and 7 were decided by luck. The loop then timed a close call a second time and only the
+  second counted. For both, the first timing would have sent the change back. The five starts confirm both gains: 1.05x
+  for reading and 1.09x for writing (the loop had said 1.04x and 1.11x), with no overlap between the slowest start after
+  and the fastest before. The loop now adds more starts to a close call and uses all of them.
+- **A disturbed round.** A game ran during the first timing of round 2, and the loop accepted a version that made writing
+  slower. The check for other programs was fixed, that version was judged again and sent back, and the agent went on.
+- **Steps by a person.** [The log](../results/qwen.json) lists them. One made judging faster, one judged the disturbed round again
+  and fixed that part of the loop, and three added checks, each because an agent's lesson said something wasn't covered.
+  The rules for accepting stayed the same. No pass was written or fixed by hand.
+- **Right answers.** 461 of 461 checks passed per chip with the practice programs, and 455 of 455 with the held-out ones,
+  each with 200 random programs. With the real weights the text is the same as plain tinygrad's in 5 of 5 prompts, 64
+  tokens each. This is testing, not proof.
+- **Precision.** `two_halves` has 2 to 4 times plain tinygrad's error in most of our checks, still around 1 part in 10
+  million, because it keeps about 22 of 24 bits.
+- **Hidden files.** The agents worked in a copy without the held-out programs. Their logs show no attempt to read them.
+
+**Held out.** The first 4 layers of Qwen3.5-4B, and five recurrent programs. No agent saw them:
+
+| | Plain | Before | After |
+|---|---|---|---|
+| Qwen3.5-4B, 4 layers: reading, tokens per second | 674 | 678 | 5,997 |
+| Qwen3.5-4B, 4 layers: writing, tokens per second | 44.2 | 43.9 | 95.4 |
+| Gated DeltaNet, 12 tokens | 0.73 ms | 0.74 ms | 0.29 ms |
+| Gated DeltaNet, 16 tokens, small heads | 0.72 ms | 0.72 ms | 0.29 ms |
+| Gated DeltaNet, 24 tokens | 0.92 ms | 0.91 ms | 0.27 ms |
+| Kimi Delta Attention, 16 tokens | 0.73 ms | 0.73 ms | 0.58 ms |
+| Retention, 16 tokens | 0.53 ms | 0.54 ms | 0.22 ms |
+
+**The other attention programs on this page** compile to exactly the same code before and after these rounds, on both chips. So
+their times above still hold.
+
+### Prompt length and chunk size
+
+A prompt is read in chunks. In these runs, tokens that didn't fill the last chunk were read one at a time. The loop only
+timed 1,024 tokens, so it missed two things:
+
+| Reading, tokens per second | Plain, 16 at once | After round 7: 16 | 32 | 64 | 128 at once |
+|---|---|---|---|---|---|
+| 1,024 tokens | 238 | 790 | 1,434 | 2,586 | 3,568 |
+| 1,000 tokens | 237 | 771 | 1,297 | 1,332 | 780 |
+| 100 tokens | 219 | 704 | 1,039 | 299 | 118 |
+
+- **Leftover tokens were costly.** At 128 at once, 1,000 tokens left 104 single ones, and a prompt of 100 tokens was slower
+  than in plain tinygrad.
+- **Round 6 made small chunks slower:** 1,024 tokens went from 885 to 1,294 ms at 16 at once, and from 590 to 715 ms at 32.
+
+Since then the rest of a prompt is read in smaller chunks, which takes about 47 seconds to compile for all sizes instead
+of 21 for 128 alone. The loop now also times a prompt of 120 tokens in every round.
+
+GPU memory was 1.6 GB in every version, about the size of the weights.
+
 ## Over time
 
 ![Speed and lines per version](../results/rounds.svg)
@@ -77,7 +156,7 @@ multiplies, which the passes barely change.
   round 3 was accepted, two problems its checks had missed were fixed: a crash with partly changed masks, found by the
   tests, and a slowdown with masks read from memory, found by the agent.
 
-The chart uses the first run, before the ten starts. It levels off. On new programs, rounds 3 and 4 added nothing on
+The chart uses the first run, before the ten starts, and ends before the rounds on Qwen. It levels off. On new programs, rounds 3 and 4 added nothing on
 average. Round 4 fixed awkward sizes, which the averages don't include: causal attention with 1,000 tokens became 14x
 faster than plain tinygrad on Intel and 24x on NVIDIA.
 
@@ -115,7 +194,7 @@ Before the long run, six agents got the same task on Intel:
 
 Lessons helped most, though two runs each is little evidence. Two hand-ins were sent back, for programs at 0.95x and
 0.96x. That is close to timing noise: timed again, the second came out at 0.99x and 1.01x. The original decisions
-stand here, and since then the compiler times close calls twice. [All runs](../results/setups.json)
+stand here, and after that the loop timed close calls twice, and now it adds more starts. [All runs](../results/setups.json)
 
 ## How it was tested
 
@@ -197,4 +276,4 @@ counted. The agent worked in a copy without the held-out programs, and its log s
 **Cheating.** The passes run in the same process as the checks. So the checks catch mistakes, but they couldn't stop a
 pass that was written to fool them. Every accepted change is also read for code that recognises a check or a program.
 
-**Limits.** Two laptop GPUs, attention only, 16-bit numbers for most of the gains, one model as the agent.
+**Limits.** Two laptop GPUs, attention and one family of language models, one coding agent (Claude Code).

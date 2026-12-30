@@ -119,7 +119,7 @@ class Reader:
 
     What is left after the last whole chunk goes in smaller chunks, and the very last tokens one by
     one. With 128 at once, 1,000 tokens would otherwise end with 104 single ones, which took longer
-    than all the rest. Filling up the chunk isn't safe: a recurrent memory would remember the filling.
+    than all the rest. Filling up the chunk isn't safe: a recurrent memory would remember it.
     """
 
     def __init__(self, model, chunk):
