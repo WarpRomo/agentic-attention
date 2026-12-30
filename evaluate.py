@@ -4,6 +4,8 @@
     python evaluate.py --chip intel                      everything, on the practice programs
     python evaluate.py --chip intel --torch <python>     adds PyTorch, from its own environment
     python evaluate.py --chip intel --held-out           the programs agents never saw. Run it last.
+    python evaluate.py --chip nvidia --model qwen3.5-0.8b --before history/8-repair --held-out
+                                                         a whole language model, before and after
 
 correct   everything in checks.py: all types, odd sizes, masks, bad inputs and 200 random programs
 fast      wall-clock time next to plain tinygrad, its BEAM search and PyTorch
@@ -153,6 +155,34 @@ def history(suite, folder):
 # ---- all of it
 
 
+# ---- whole language models
+
+
+def models_too(chip, name, passes, before, held_out):
+    """Tokens per second, and with held_out also the models and recurrences agents never saw."""
+    import compiler
+    import improve
+    import models
+
+    ways = {"plain": None, "before": before.resolve(), "ours": passes.resolve()}
+    result = {"models": {}}
+    for one in [name] + ["qwen3.5-4b-4-layers"] * held_out:
+        default = models.try_size(DEVICES[chip], one, 1, None)  # tinygrad's own choice: 1 at a time
+        ms, problem, sizes = models.compare(DEVICES[chip], one, ways)
+        found = dict(problem=problem, sizes=sizes, default_ms=default)
+        if ms:
+            found |= dict(ms=ms, tokens_per_second=models.per_second(ms))
+        result["models"][one] = found
+        print(one, problem or found["tokens_per_second"], flush=True)
+    if held_out:
+        from held_out import RECURRENT
+
+        loaded = {way: (compiler.saved(p) if p else [], 0) for way, p in ways.items()}
+        improve.wait_for_quiet()
+        result["recurrent"] = fast(RECURRENT, loaded)
+    return result
+
+
 def versions(chip):
     import importlib.metadata
 
@@ -181,6 +211,8 @@ def main():
     parser.add_argument("--beam", type=int, default=2, help="BEAM width, for --only beam. Slow")
     parser.add_argument("--torch", metavar="PYTHON", help="a Python that has PyTorch")
     parser.add_argument("--passes", type=Path, default=HERE / "passes")
+    parser.add_argument("--model", help="only this language model, see models.py")
+    parser.add_argument("--before", type=Path, help="with --model: the passes to compare with")
     parser.add_argument("--only", nargs="+", choices=["correct", "fast", "lean", "history", "beam"])
     a = parser.parse_args()
     os.environ["DEV"] = DEVICES[a.chip]
@@ -189,6 +221,10 @@ def main():
     import programs
 
     compiler.open_chip(a.chip)
+
+    if a.model:
+        about = (a.chip, a.model, a.passes, a.before or a.passes, a.held_out)
+        return save(a, models_too(*about), ["models"])
 
     suite = programs.PRACTICE
     if a.held_out:
@@ -230,7 +266,8 @@ def save(a, result, parts):
     command = " ".join(["python", "evaluate.py", *sys.argv[1:]])
     if a.torch:
         command = command.replace(a.torch, "<python with PyTorch>")
-    path = HERE / "results" / f"{a.chip}{'-held-out' if a.held_out else ''}.json"
+    end = f"-{a.model}" if a.model else "-held-out" if a.held_out else ""
+    path = HERE / "results" / f"{a.chip}{end}.json"
     path.parent.mkdir(exist_ok=True)
     old = json.loads(path.read_text()) if path.exists() else {}
     result["commands"] = old.get("commands", {}) | dict.fromkeys(parts, command)
