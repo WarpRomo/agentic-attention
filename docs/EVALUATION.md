@@ -34,9 +34,10 @@ Back to the [README](../README.md). The passes are explained in [PASSES.md](PASS
 | causal-1000-tokens | 182.4 / 12.6 / 10.8 | 14.45x | 0.86x | 26.73 / 1.11 / 0.44 | 23.98x | 0.39x |
 | **average** | | **3.54x** | **1.32x** | | **2.99x** | **0.86x** |
 
-"vs" columns say how many times faster ours is, so below 1x means slower. The average leaves out `causal-1000-tokens`,
-which was added late. PyTorch gets the faster of its built-in attention and the same formula written out. Both tables
-are medians of ten fresh starts ([practice](../results/repeat.json), [new](../results/repeat-held-out.json)).
+"vs" columns say how many times faster ours is, so below 1x means slower. Averages are geometric means, and leave out
+`causal-1000-tokens`, which was added late. PyTorch gets the faster of its built-in attention and the same formula
+written out. Both tables are medians of ten fresh starts ([practice](../results/repeat.json),
+[new](../results/repeat-held-out.json)).
 
 **Where ours is slower**
 - **NVIDIA, against PyTorch:** most softmax attention, worst for causal (0.47x, and 0.39x at 1,000 tokens). PyTorch

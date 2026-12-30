@@ -44,8 +44,8 @@ inference engine has been made.
 - **Held out,** random weights: on the first 4 layers of Qwen3.5-4B, reading went from 674 to 5,997 and writing from 44 to
   95.
 
-**Single attention programs.** Average speedup on 9 programs that no agent worked on (4 new attention types, 5 new
-sizes):
+**Single attention programs.** Average speedup (geometric mean) on 9 programs that no agent worked on, 4 new attention
+types and 5 new sizes:
 
 | Compared with | Intel | NVIDIA |
 |---|---|---|
@@ -176,6 +176,18 @@ flowchart TB
 kernels and with proofs. [KernelAgent](https://github.com/meta-pytorch/KernelAgent) and
 [TLX Agent](https://facebookexperimental.github.io/triton/website/tlx-agent.html) use agents to optimize individual
 kernels. [Comparison and more](docs/PASSES.md#how-it-compares)
+
+## Built on
+
+| Source | What we use from it |
+|---|---|
+| [tinygrad](https://github.com/tinygrad/tinygrad) | The compiler. The passes plug into it, and it does everything else |
+| [Flash Attention](https://arxiv.org/abs/2205.14135), Dao et al., NeurIPS 2022 | The idea behind `one_kernel`: don't store the scores |
+| [Gated Delta Networks](https://arxiv.org/abs/2412.06464), Yang et al., ICLR 2025 | The memory update in the recurrent programs, which Qwen3.5 also uses |
+| [Rigorous Benchmarking in Reasonable Time](https://doi.org/10.1145/2464157.2464160), Kalibera and Jones, ISMM 2013 | Repeating fresh starts, not only runs within one start |
+| [Scientific Benchmarking of Parallel Computing Systems](https://doi.org/10.1145/2807591.2807644), Hoefler and Belli, SC 2015 | Medians, a random order of versions, geometric means of speedups |
+| [Producing Wrong Data Without Doing Anything Obviously Wrong](https://doi.org/10.1145/1508244.1508275), Mytkowicz et al., ASPLOS 2009 | Not trusting a small gain measured in a single setup |
+| [KCert](https://arxiv.org/abs/2612.18795), Venkatesh et al., 2026, preprint | Testing accepted passes on programs the agents never see |
 
 ## License
 

@@ -35,6 +35,7 @@ def build(steps, outs):
 
 
 KEPT = 4  # programs that stay ready, so that versions can take turns
+TURN = 50  # ms. In shorter turns, the time it takes the computer to wake up counts too much
 
 
 def compiled(core, device, model, profile):
@@ -66,7 +67,7 @@ def run(core, device, job, ready):
     found = [request.get_output_tensor(i).data.copy() for i in range(len(job["outs"]))]
     np.savez(os.path.join(job["folder"], "out.npz"), *found)
     times = []
-    for _ in range(job["calls"]):
+    while len(times) < job["calls"] or (times and sum(times) < TURN):
         begin = time.perf_counter()
         request.infer()
         times.append((time.perf_counter() - begin) * 1000)
