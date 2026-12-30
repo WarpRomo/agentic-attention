@@ -99,6 +99,12 @@ def build(name, dtype=dtypes.half, **more):
     return ready(model)
 
 
+def real(path):
+    """The model from a .gguf file, and what the file says about it."""
+    model, about = Transformer.from_gguf(path, max_context=2048, realize=True)
+    return ready(model), about
+
+
 def ready(model):
     """Reads one token, which makes the model's memories. tinygrad 0.15.0 hangs on NVIDIA if the
     first thing Qwen3.5-0.8B reads is a chunk."""
@@ -176,13 +182,13 @@ def clock(reader, tokens, repeats=5):
     return np.median(np.array(times[1:]) * 1000, axis=0).tolist()
 
 
-def one_size(name, chunk, passes, lengths=()):
+def one_size(name, chunk, passes, lengths=(), weights=None):
     """Compile and time one chunk size, and the smaller ones it needs. Runs in its own process.
 
     read: a prompt that fills whole chunks. short: one that doesn't, and needs every smaller size.
-    lengths: other prompt lengths to read too.
+    lengths: other prompt lengths to read too. weights: a .gguf file, instead of random ones.
     """
-    model = build(name)
+    model = real(weights)[0] if weights else build(name)
     print("BUILT", flush=True)
     tokens = prompt(PROMPT, model.config.vocab_size)
     reader = Reader(model, chunk)
@@ -205,11 +211,11 @@ def one_size(name, chunk, passes, lengths=()):
     print("RESULT " + json.dumps(result))
 
 
-def try_size(device, name, chunk, passes, lengths=()):
+def try_size(device, name, chunk, passes, lengths=(), weights=None):
     """one_size in a new process, on a quiet GPU. Returns its result, or what went wrong."""
     import improve
 
-    return improve.undisturbed(lambda: run_size(device, name, chunk, passes, lengths))
+    return improve.undisturbed(lambda: run_size(device, name, chunk, passes, lengths, weights))
 
 
 def so_far(output):
@@ -217,9 +223,10 @@ def so_far(output):
     return os.pread(output.fileno(), os.fstat(output.fileno()).st_size, 0).decode(errors="replace")
 
 
-def run_size(device, name, chunk, passes, lengths=()):
+def run_size(device, name, chunk, passes, lengths=(), weights=None):
     command = [sys.executable, __file__, name, "--chunk", str(chunk)]
     command += ["--lengths", *map(str, lengths)] if lengths else []
+    command += ["--speed", "--weights", str(weights)] if weights else []
     command += ["--passes", str(passes)] if passes else ["--plain"]
     env = os.environ | {"DEV": device, "TUPLE_ORDER": "0"}  # else Python gives up on big kernels
     with tempfile.TemporaryFile("w+", encoding="utf-8") as output:
@@ -429,8 +436,7 @@ def same_text(path, chunk, passes, count=64):
     """
     from tinygrad.llm.tokenizer import SimpleTokenizer
 
-    model, about = Transformer.from_gguf(path, max_context=2048, realize=True)
-    ready(model)
+    model, about = real(path)
     words = SimpleTokenizer.from_gguf_kv(about)
     found, code, texts = {}, {}, TEXTS
     if chunk > CHUNKS[0]:
@@ -479,13 +485,16 @@ def main():
         "--lengths", type=int, nargs="+", default=[], help="with --chunk: also these"
     )
     parser.add_argument("--weights", type=Path, help="a .gguf file, to compare the text it writes")
+    parser.add_argument("--speed", action="store_true", help="with --weights: only time it")
     a = parser.parse_args()
     passes = None if a.plain else a.passes
-    if a.weights:
+    if a.weights and not a.speed:
         return same_text(a.weights, a.chunk or 16, compiler.saved(passes) if passes else [])
     if a.chunk:
         with contextlib.suppress(KeyboardInterrupt):
-            one_size(a.model, a.chunk, compiler.saved(passes) if passes else [], a.lengths)
+            one_size(
+                a.model, a.chunk, compiler.saved(passes) if passes else [], a.lengths, a.weights
+            )
         return
     sizes = every_size(os.environ["DEV"], a.model, passes, [1, *CHUNKS])
     print(show_sizes(sizes))

@@ -8,6 +8,8 @@
                                                          a whole language model, before and after
     python evaluate.py --chip nvidia --model qwen3.5-0.8b --only history
                                                          the same model after every round
+    python evaluate.py --chip nvidia --model qwen3.5-0.8b --only prompts [--weights <file.gguf>]
+                                                         prompts of all lengths, also with real weights
 
 correct   everything in checks.py: all types, odd sizes, masks, bad inputs and 200 random programs
 fast      wall-clock time next to plain tinygrad, its BEAM search and PyTorch
@@ -220,6 +222,32 @@ def model_history(chip, name, starts=5):
     return found
 
 
+PROMPTS = [30, 100, 300, 500, 700, 1000]  # ordinary lengths, and models.PROMPT itself
+
+
+def prompts(chip, name, passes, weights, starts=5):
+    """Reading prompts of ordinary lengths, plain and with passes, in several fresh starts."""
+    import random
+
+    import improve
+    import models
+
+    ways = {"plain": (16, None)} | {f"ours {c}": (c, passes.resolve()) for c in models.CHUNKS}
+    found, order = {way: [] for way in ways}, list(ways)
+    for start in range(starts):
+        random.Random(start).shuffle(order)
+        for way in order:
+            chunk, used = ways[way]
+            with improve.gpu():
+                one = models.try_size(DEVICES[chip], name, chunk, used, PROMPTS, weights)
+            if isinstance(one, str):
+                raise SystemExit(f"{way}: {one}")
+            del one["code"]
+            found[way].append(one)
+            print(start, way, {n: round(ms, 1) for n, ms in one["lengths"].items()}, flush=True)
+    return found
+
+
 def versions(chip):
     import importlib.metadata
 
@@ -249,8 +277,9 @@ def main():
     parser.add_argument("--torch", metavar="PYTHON", help="a Python that has PyTorch")
     parser.add_argument("--passes", type=Path, default=HERE / "passes")
     parser.add_argument("--model", help="only this language model, see models.py")
+    parser.add_argument("--weights", type=Path, help="with --only prompts: a .gguf file")
     parser.add_argument("--before", type=Path, help="with --model: the passes to compare with")
-    parser.add_argument("--only", nargs="+", choices=["correct", "fast", "lean", "history", "beam"])
+    parser.add_argument("--only", nargs="+", choices=["correct", "fast", "lean", "history", "beam", "prompts"])
     a = parser.parse_args()
     os.environ["DEV"] = DEVICES[a.chip]
 
@@ -259,6 +288,9 @@ def main():
 
     compiler.open_chip(a.chip)
 
+    if a.model and a.only == ["prompts"]:
+        part = "prompts_real_weights" if a.weights else "prompts"
+        return save(a, {part: prompts(a.chip, a.model, a.passes, a.weights)}, [part])
     if a.model and a.only == ["history"]:
         return save(a, {"history": model_history(a.chip, a.model)}, ["history"])
     if a.model:
@@ -305,6 +337,8 @@ def save(a, result, parts):
     command = " ".join(["python", "evaluate.py", *sys.argv[1:]])
     if a.torch:
         command = command.replace(a.torch, "<python with PyTorch>")
+    if a.weights:
+        command = command.replace(str(a.weights), a.weights.name)
     end = f"-{a.model}" if a.model else "-held-out" if a.held_out else ""
     path = HERE / "results" / f"{a.chip}{end}.json"
     path.parent.mkdir(exist_ok=True)

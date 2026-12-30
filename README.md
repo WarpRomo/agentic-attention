@@ -24,20 +24,25 @@ GPU:
 
 ![Tokens per second after each round, and what was sent back](results/qwen.svg)
 
-| Tokens per second | Plain tinygrad | With the passes |
-|---|---|---|
-| Qwen3.5-0.8B, reading a prompt | 238 | 3,568 |
-| Qwen3.5-0.8B, writing | 47 | 88 |
-| Held out: first 4 layers of Qwen3.5-4B, reading | 674 | 5,997 |
-| Held out: first 4 layers of Qwen3.5-4B, writing | 44 | 95 |
+All speeds here are compared with plain tinygrad only, in tokens per second. No comparison with llama.cpp or another
+inference engine has been made.
 
-- **Baseline:** tinygrad 0.15 at its best chunk size, 16 tokens at once. Larger chunks don't compile in two minutes there.
-  With the passes they do, and 128 is fastest.
-- **Prompt length:** 1,024 tokens, which fills whole chunks. Other lengths are slower per token
-  ([numbers](docs/EVALUATION.md#prompt-length-and-chunk-size)).
-- **Weights:** random. With the real ones, one run went from 276 to 3,447 tokens per second for reading and from 47 to
-  91 for writing, and gave the same 64 tokens as plain tinygrad after 5 of 5 test prompts.
-- No comparison with llama.cpp or other inference engines has been made.
+| Tokens per second | Plain tinygrad, 16 at once | With the passes, 128 at once |
+|---|---|---|
+| Reading 1,024 tokens, which fills whole chunks | 238 | 3,568 |
+| Reading 1,000 tokens | 237 | 780 |
+| Reading 100 tokens | 219 | **118, slower** |
+| Writing 32 tokens | 47 | 88 |
+
+- **How measured:** random weights, medians of five fresh starts. 16 tokens at once is plain tinygrad's best: larger
+  chunks don't compile in two minutes there.
+- **Uneven prompts were slow** because tokens that didn't fill the last chunk were read one at a time. They now go in
+  smaller chunks, which is not in this table yet. [Every length and chunk
+  size](docs/EVALUATION.md#prompt-length-and-chunk-size)
+- **Real weights, a single run,** 1,024 tokens: reading went from 276 to 3,447 and writing from 47 to 91. The text was the
+  same as plain tinygrad's after 5 of 5 test prompts, 64 tokens each.
+- **Held out,** random weights: on the first 4 layers of Qwen3.5-4B, reading went from 674 to 5,997 and writing from 44 to
+  95.
 
 **Single attention programs.** Average speedup on 9 programs that no agent worked on (4 new attention types, 5 new
 sizes):
@@ -161,7 +166,7 @@ flowchart TB
 
 - On NVIDIA it is slower than PyTorch on average, and only two laptop GPUs were tested.
 - The passes are tested, not proven correct.
-- The model speeds are for one model family, mostly with random weights and with prompts that fill whole chunks.
+- The model speeds are for one model family, and mostly with random weights.
 - The five passes from the Qwen rounds are for NVIDIA only. A new kind of GPU needs its own passes.
 
 ## Related work
