@@ -27,20 +27,23 @@ GPU:
 All speeds here are compared with plain tinygrad only, in tokens per second. No comparison with llama.cpp or another
 inference engine has been made.
 
-| Tokens per second | Plain tinygrad, 16 at once | With the passes, 128 at once |
-|---|---|---|
-| Reading 1,024 tokens, which fills whole chunks | 238 | 3,568 |
-| Reading 1,000 tokens | 237 | 780 |
-| Reading 100 tokens | 219 | **118, slower** |
-| Writing 32 tokens | 47 | 88 |
+| Tokens per second, real weights | Plain tinygrad, 16 at once | With the passes, 128 at once | |
+|---|---|---|---|
+| Reading 1,024 tokens, which fills whole chunks | 245 | 3,460 | 14.2x |
+| Reading 1,000 tokens | 238 | 2,589 | 10.9x |
+| Reading 300 tokens | 221 | 1,516 | 6.9x |
+| Reading 100 tokens | 222 | 1,266 | 5.7x |
+| Reading 30 tokens | 96 | 214 | 2.2x |
+| Writing 32 tokens | 47 | 91 | 1.9x |
 
-- **How measured:** random weights, medians of five fresh starts. 16 tokens at once is plain tinygrad's best: larger
-  chunks don't compile in two minutes there.
-- **Uneven prompts were slow** because tokens that didn't fill the last chunk were read one at a time. They now go in
-  smaller chunks, which is not in this table yet. [Every length and chunk
-  size](docs/EVALUATION.md#prompt-length-and-chunk-size)
-- **Real weights, a single run,** 1,024 tokens: reading went from 276 to 3,447 and writing from 47 to 91. The text was the
-  same as plain tinygrad's after 5 of 5 test prompts, 64 tokens each.
+- **How measured:** medians of five fresh starts per version, in a random order. In both, what is left of a prompt
+  after the last whole chunk goes in smaller chunks down to 16, and the last 15 or fewer tokens one at a time. That is
+  why short prompts gain less.
+- **16 at once is plain tinygrad's best:** larger chunks don't compile in two minutes there. Its own default for this
+  model on NVIDIA is one token at a time.
+- **Compile time:** 48 seconds with the passes for all chunk sizes, 11 for plain tinygrad at 16.
+- **Same text** as plain tinygrad after 5 of 5 test prompts, 64 tokens each. The chart is from the rounds, which use random
+  weights. [Every length and chunk size](docs/EVALUATION.md#prompt-length-and-chunk-size)
 - **Held out,** random weights: on the first 4 layers of Qwen3.5-4B, reading went from 674 to 5,997 and writing from 44 to
   95.
 
@@ -151,7 +154,7 @@ flowchart TB
 - **Fresh starts.** The same code can run several percent faster or slower each time a program starts, so a single start
   can't settle a small gain.
 - **Bigger kernels cost compile time.** A chunk of 128 tokens takes about 21 seconds to compile with the passes, and all
-  chunk sizes together about 47.
+  chunk sizes together 48.
 
 | | |
 |---|---|
@@ -167,7 +170,7 @@ flowchart TB
 
 - On NVIDIA it is slower than PyTorch on average, and only two laptop GPUs were tested.
 - The passes are tested, not proven correct.
-- The model speeds are for one model family, and mostly with random weights.
+- The model speeds are for one model family, on one GPU.
 - The five passes from the Qwen rounds are for NVIDIA only. A new kind of GPU needs its own passes.
 
 ## Related work

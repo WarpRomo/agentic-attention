@@ -128,8 +128,8 @@ their times above still hold.
 
 ### Prompt length and chunk size
 
-A prompt is read in chunks. In these runs, tokens that didn't fill the last chunk were read one at a time. The loop only
-timed 1,024 tokens, so it missed two things:
+**Before the fix.** A prompt is read in chunks. After round 7, tokens that didn't fill the last chunk were read one at a
+time. The loop only timed 1,024 tokens, so it missed two things. With random weights:
 
 | Reading, tokens per second | Plain, 16 at once | After round 7: 16 | 32 | 64 | 128 at once |
 |---|---|---|---|---|---|
@@ -141,8 +141,30 @@ timed 1,024 tokens, so it missed two things:
   than in plain tinygrad.
 - **Round 6 made small chunks slower:** 1,024 tokens went from 885 to 1,294 ms at 16 at once, and from 590 to 715 ms at 32.
 
-Since then the rest of a prompt is read in smaller chunks, which takes about 47 seconds to compile for all sizes instead
-of 21 for 128 alone. The loop now also times a prompt of 120 tokens in every round.
+**After the fix.** What is left after the last whole chunk now goes in smaller chunks down to 16, and only the last 15 or
+fewer tokens one at a time. This is the same for both versions. Medians of five fresh starts, with the real weights:
+
+| Reading, tokens per second | Plain, 16 at once | Ours: 16 | 32 | 64 | 128 at once |
+|---|---|---|---|---|---|
+| 1,024 tokens | 245 | 807 | 1,397 | 2,478 | 3,460 |
+| 1,000 tokens | 238 | 773 | 1,243 | 2,105 | 2,589 |
+| 700 tokens | 235 | 755 | 1,147 | 1,782 | 2,083 |
+| 500 tokens | 244 | 813 | 1,279 | 2,062 | 2,414 |
+| 300 tokens | 221 | 696 | 983 | 1,387 | 1,516 |
+| 100 tokens | 222 | 701 | 991 | 1,274 | 1,266 |
+| 30 tokens | 96 | 217 | 215 | 216 | 214 |
+| *Writing 32 tokens* | 47 | 88 | 90 | 87 | 91 |
+| *Compile time* | 11 s | 9 s | 18 s | 29 s | 48 s |
+
+- **Random weights give nearly the same speeds,** within 6% everywhere.
+- **An earlier single run** with real weights gave 276 for plain tinygrad and 3,447 for ours at 1,024 tokens. The medians
+  above replace it.
+- **Plain tinygrad** reads one token at a time by default for this model on NVIDIA. On some AMD GPUs it has hand-written
+  kernels for it, which we haven't measured.
+
+`python evaluate.py --chip nvidia --model qwen3.5-0.8b --only prompts --weights Qwen3.5-0.8B-BF16.gguf` gives this table,
+and without `--weights` the random one. Every start is in [the results](../results/nvidia-qwen3.5-0.8b.json). The loop now
+also times a prompt of 120 tokens in every round.
 
 GPU memory was 1.6 GB in every version, about the size of the weights.
 
