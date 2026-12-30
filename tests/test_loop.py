@@ -28,7 +28,7 @@ steps = [dict(name="softmax", ms=5.0, passes=[], code="")]
 found = {{"causal": dict(plain=20.0, steps=steps), "linear": dict(plain=40.0, steps=steps)}}
 loop.profile = lambda *_: found
 improve.can_open = lambda chip: chip == "CUDA"
-def wrong(chip, passes, seed):
+def wrong(chip, passes, seed, enough=None):
     return 200, ["causal: off by 3"] * ("BROKEN" in (Path(passes) / "a.py").read_text())
 improve.check_on = wrong
 improve.time_on = lambda *_: ({{"causal": dict(plain=20.0, before=20.0, after=20.0)}}, None)

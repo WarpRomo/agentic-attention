@@ -31,7 +31,7 @@ def spend(number, tokens):
         say(type="assistant", message=message)
 
 
-def fake_checks(chip, passes, seed):
+def fake_checks(chip, passes, seed, enough=None):
     wrong = "BROKEN" in "".join(p.read_text() for p in Path(passes).glob("*.py"))
     return 200, ["causal: off by 3"] * wrong
 

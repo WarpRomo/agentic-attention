@@ -376,8 +376,11 @@ def where(problem):
     return f" in {Path(ours[-1][0].f_code.co_filename).name}, line {ours[-1][1]}" if ours else ""
 
 
-def in_parallel(device, passes, randoms, seed, parts=4, held_out=False):
-    """Every check, split over a few processes. Returns how many there were, and what is wrong."""
+def in_parallel(device, passes, randoms, seed, parts=4, held_out=False, enough=None):
+    """Every check, split over a few processes. Returns how many there were, and what is wrong.
+
+    With enough=8 it stops once that many are wrong.
+    """
     command = [
         sys.executable,
         __file__,
@@ -398,20 +401,24 @@ def in_parallel(device, passes, randoms, seed, parts=4, held_out=False):
             stderr=output,
         )
         started.append((process, output))
-    count, problems, end = 0, [], time.time() + 300 + 5 * randoms
+    count, problems, end, stopped = 0, [], time.time() + 300 + 5 * randoms, False
+    while any(process.poll() is None for process, _ in started) and time.time() < end:
+        time.sleep(0.5)
+        if (
+            enough
+            and sum(models.so_far(output).count("WRONG  ") for _, output in started) >= enough
+        ):
+            stopped = True
+            break
     for process, output in started:
-        try:
-            process.wait(max(1, end - time.time()))
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait()
-        output.seek(0)
-        found = output.read().splitlines()
+        process.kill()
+        process.wait()
+        found = models.so_far(output).splitlines()
         problems += [x.removeprefix("WRONG  ") for x in found if x.startswith("WRONG  ")]
         done = [x for x in found if x.startswith("CHECKED ")]
         if done:
             count += int(done[0].split()[1])
-        else:
+        elif not stopped:
             at = [x.removeprefix("NOW    ") for x in found if x.startswith("NOW    ")][-1:]
             text = "\n".join(x for x in found[-15:] if not x.startswith("NOW    "))
             problems.append(f"The checks got stuck or crashed at: {''.join(at)}\n{text}")

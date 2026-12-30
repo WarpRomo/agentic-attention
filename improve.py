@@ -22,6 +22,7 @@ import shutil
 import subprocess
 import sys
 import time
+from concurrent import futures
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -80,13 +81,18 @@ def busy():
         return None
 
 
+last_quiet = 0.0  # when we last saw a quiet GPU
+
+
 def wait_for_quiet(looks=15, pause=2):
     """A game or another program on the same GPU makes every time wrong, so wait until it stops.
 
     A game uses little for a few seconds now and then, so it has to stay quiet for a while.
     """
+    global last_quiet
     seen, told = [], False
-    while len(seen) < looks:
+    need = 1 if time.time() - last_quiet < 20 else looks  # 1 if we have been watching all along
+    while len(seen) < need:
         if (use := busy()) is None:
             return
         seen = [*seen, use] if use <= MOST else []
@@ -94,16 +100,21 @@ def wait_for_quiet(looks=15, pause=2):
             text = f"Something else uses {use}% of the GPU. Waiting until it's done, because "
             print(text + "times would be wrong.", flush=True)
             told = True
-        time.sleep(pause)
+        need = need if seen else looks
+        if len(seen) < need:
+            time.sleep(pause)
+    last_quiet = time.time()
 
 
 def undisturbed(timing, looks=5, pause=2):  # our own work needs a moment to fade
     """Run timing() on a quiet GPU, and again if another program turns up before it ends."""
+    global last_quiet
     while True:
         wait_for_quiet()
         result = timing()
         for _ in range(looks):
             if (use := busy()) is None or use <= MOST:
+                last_quiet = time.time()
                 return result
             time.sleep(pause)
         print("Something else started using the GPU, so these times don't count.", flush=True)
@@ -255,11 +266,18 @@ def test(passes, before):
     print("RESULT " + json.dumps(result))
 
 
-def check_on(chip, passes, seed):
+def check_on(chip, passes, seed, enough=None):
     """Every check in checks.py. Returns how many there were, and what went wrong."""
     import checks
 
-    return checks.in_parallel(chip, passes, RANDOM, seed)
+    return checks.in_parallel(chip, passes, RANDOM, seed, enough=enough)
+
+
+def check_all(chips, passes, seed, enough=None):
+    """check_on for every chip at once: answers don't get worse on a busy computer, only times do."""
+    with futures.ThreadPoolExecutor() as pool:
+        found = pool.map(lambda chip: check_on(chip, passes, seed, enough), chips)
+        return dict(zip(chips, found, strict=True))
 
 
 def time_on(chip, after, before):
@@ -318,11 +336,13 @@ def judge(work, after=None):
         reason = "The change is only for chips this computer doesn't have."
         return record | dict(accepted=False, kind="no change", reason=reason)
     record["checks"] = dict(first_random_program=(seed := random.randrange(10**6)), count={})
-    for chip in chips:  # right answers first. Speed doesn't matter without them.
-        record["checks"]["count"][chip], problems = check_on(chip, after, seed)
+    # Right answers first. Speed doesn't matter without them. After 8 problems it's clear enough.
+    for chip, (count, problems) in check_all(chips, after, seed, enough=8).items():
+        record["checks"]["count"][chip] = count
         if problems:
             shown = "\n".join(problems[:8])
-            reason = f"Wrong on {chip} in {len(problems)} checks (see checks.py):\n{shown}"
+            many = f"{len(problems)} checks" if len(problems) < 8 else "8 checks or more"
+            reason = f"Wrong on {chip} in {many} (see checks.py):\n{shown}"
             return record | dict(accepted=False, kind="wrong answers", reason=reason)
     for chip in chips:
         times, problem = time_on(chip, after, before)

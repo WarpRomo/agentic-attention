@@ -369,8 +369,7 @@ class Run:
             print("Checking and timing the passes we start with.", flush=True)
             passes, broken = self.folder / "start", {}
             with improve.gpu(self.folder):
-                for chip in chips:
-                    _, problems = improve.check_on(chip, passes, 0)
+                for chip, (_, problems) in improve.check_all(chips, passes, 0).items():
                     if problems:
                         broken[chip] = problems
                 times, problem = improve.time_on(self.chip, passes, passes)

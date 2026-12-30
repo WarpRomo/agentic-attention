@@ -150,6 +150,7 @@ def fingerprint(jitted):
 def one_size(name, chunk, passes, repeats=5):
     """Compile and time one chunk size. Runs in its own process."""
     model = build(name)
+    print("BUILT", flush=True)
     tokens = prompt(PROMPT, model.config.vocab_size)
     reader = Reader(model, chunk)
     with compiler.use(passes):
@@ -179,24 +180,30 @@ def try_size(device, name, chunk, passes):
     return improve.undisturbed(lambda: run_size(device, name, chunk, passes))
 
 
+def so_far(output):
+    """What a process wrote into a file up to now. A seek would also move the place it writes to."""
+    return os.pread(output.fileno(), os.fstat(output.fileno()).st_size, 0).decode(errors="replace")
+
+
 def run_size(device, name, chunk, passes):
     command = [sys.executable, __file__, name, "--chunk", str(chunk)]
     command += ["--passes", str(passes)] if passes else ["--plain"]
     env = os.environ | {"DEV": device, "TUPLE_ORDER": "0"}  # else Python gives up on big kernels
     with tempfile.TemporaryFile("w+", encoding="utf-8") as output:
         process = subprocess.Popen(command, env=env, stdout=output, stderr=output)
-        end, compiled, text = time.time() + COMPILE + 60, None, ""  # 60 to make the weights
+        end, built, compiled, text = time.time() + 120, None, None, ""  # 120 to make the weights
         while process.poll() is None:
             time.sleep(0.5)
-            output.seek(0)
-            text = output.read()
-            compiled = compiled or ("COMPILED" in text and time.time())
-            if time.time() > (compiled + 300 if compiled else end):
+            text = so_far(output)
+            if not built and "BUILT" in text:
+                built, end = True, time.time() + COMPILE
+            if not compiled and "COMPILED" in text:
+                compiled, end = True, time.time() + 300
+            if time.time() > end:
                 process.kill()
                 process.wait()
                 return "too slow to run" if compiled else f"not compiled after {COMPILE} seconds"
-        output.seek(0)
-        lines = output.read().splitlines()
+        lines = so_far(output).splitlines()
     found = [json.loads(x[7:]) for x in lines if x.startswith("RESULT ")]
     if not found:
         return "crashed: " + " ".join(x for x in lines[-3:] if not x.startswith("compiling"))[-300:]
