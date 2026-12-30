@@ -20,6 +20,7 @@ import sys
 import tempfile
 import time
 import traceback
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -227,6 +228,36 @@ MOVING = {  # function: (queries, room for keys, where it is now)
 }
 
 
+def layer(x, weights):
+    """A layer of a language model: 32-bit numbers times 16-bit weights."""
+    return x @ weights.transpose(-1, -2)
+
+
+def layer_inputs(tokens, size, out, kind, draw):
+    x = np.random.default_rng([draw, 0]).normal(size=(1, tokens, size))
+    w = np.random.default_rng([draw, 1]).normal(size=(out, size)) * 0.05
+    if kind == "every size":  # some tokens are enormous and some tiny, so 16 bits can't hold them
+        x *= 10.0 ** np.linspace(-20, 30, tokens)[None, :, None]
+    elif kind == "one large number":
+        x[:, :, 3] = 1e5
+    elif kind == "sums overflow":
+        x[:, -2:] = 3e38
+        w = np.abs(w)
+    elif kind == "infinity":
+        x[0, -1, 5], w[2, 7] = np.inf, -np.inf
+    elif kind == "nan":
+        x[0, -1, 5], w[2, 7] = np.nan, np.nan
+    elif kind == "zeros":
+        x *= 0
+    with np.errstate(over="ignore"):
+        x, w = Tensor(x.astype("f4")), Tensor(w.astype("f4"))
+    return [x.realize(), w.cast(dtypes.half).realize()]
+
+
+LAYER = ["normal", "every size", "one large number", "sums overflow", "infinity", "nan", "zeros"]
+LAYER_SIZES = [(16, 128, 96), (128, 256, 512), (61, 192, 256), (1, 256, 128)]
+
+
 def over_an_input(which):
     """The answer goes into the memory that the queries, keys or values are read from."""
 
@@ -339,6 +370,10 @@ def everything(suite, randoms=40, seed=0):
             fn, weights = models.tiny_answers(name, chunk)
             text = f"a {name} Qwen3.5, chunks of {chunk}"
             yield text, fn, lambda _, w=weights: w, False
+    for sizes in LAYER_SIZES:
+        for kind in LAYER:
+            text = "a layer with {} tokens, {} numbers in and {} out".format(*sizes)
+            yield f"{text}, {kind}", layer, partial(layer_inputs, *sizes, kind), False
     many = [(1, 8, 2048, 16)] * 3  # overwriting numbers too early only shows with many teams
     for which, name in enumerate(["queries", "keys", "values"]):
         text = f"the answer written over the {name}"

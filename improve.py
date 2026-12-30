@@ -408,7 +408,63 @@ def judge(work, after=None):
     return record | dict(accepted=kind == "accepted", kind=kind, reason=f"{reason}\n{table}")
 
 
+def new_kernels(old, new, most=8):
+    """Which kernels a change replaced, and by what. Kernels with the same code are left out."""
+
+    def by_code(steps):
+        found = {}
+        for s in steps:
+            key = s["name"], s["code"], str(s.get("lanes"))
+            one = found.setdefault(key, dict(name=s["name"], ms=0, count=0))
+            one["ms"] += s["ms"]
+            one["count"] += s.get("count", 1)
+        return found
+
+    old, new = by_code(old), by_code(new)
+    gone = [x for key, x in old.items() if key not in new]
+    come = [x for key, x in new.items() if key not in old]
+    if not gone and not come:
+        return "No kernel changed."
+    text = []
+    for title, found in (("Before", gone), ("After", come)):
+        text.append(f"{title}, {sum(x['ms'] for x in found):.3f} ms together:")
+        for x in sorted(found, key=lambda x: -x["ms"])[:most]:
+            text.append(f"  {x['ms']:8.3f} ms  {x['name']} x {x['count']}")
+        if len(found) > most:
+            text.append(f"  and {len(found) - most} faster ones")
+    return "\n".join(text)
+
+
+def explain(folder, record):
+    """Time the changed kernels one by one, so the agent can see what helped and what hurt."""
+    import loop
+
+    job = json.loads((folder / "job.json").read_text())
+    sides = folder / "before", folder / f"try-{record['number']}"
+    output, chip = folder / "steps.json", job["chip"]
+    if job.get("model"):
+        works = {
+            int(c): r["read"] for c, r in record["model_result"]["sizes"].items() if "read" in r
+        }
+        chunk = min(works, key=works.get)
+        about = job["model"], chunk
+        old, new = (
+            undisturbed(lambda p=p: loop.profile_model(chip, p, output, *about)) for p in sides
+        )
+        parts = {f"Reading {chunk} tokens at once": 0, "Writing a token": 1}
+        found = {title: new_kernels(old[i], new[i]) for title, i in parts.items()}
+    else:
+        name = job["program"]
+        old, new = (undisturbed(lambda p=p: loop.profile(chip, p, output, name)) for p in sides)
+        found = {name: new_kernels(old[name]["steps"], new[name]["steps"])}
+    output.unlink()
+    return "\n".join(
+        f"\n{title}, kernels you changed, each timed alone.\n{x}" for title, x in found.items()
+    )
+
+
 def hand_in(folder):
+    job = json.loads((folder / "job.json").read_text())
     if decision(folder):
         return "This handoff is finished. Stop here."
     if not (folder / "idea.txt").exists():
@@ -422,6 +478,9 @@ def hand_in(folder):
         record = judge(folder, kept)
     idea = (folder / "idea.txt").read_text(encoding="utf-8").strip().splitlines()[0]
     record |= dict(number=number, idea=idea, time=time.strftime("%Y-%m-%d %H:%M:%S %z"))
+    if record["kind"] in ("slower", "too little gain") and job["tries"] > number:
+        with gpu(), contextlib.suppress(SystemExit):  # it's only extra help
+            record["kernels"] = explain(folder, record)
     with open(history, "a", encoding="utf-8") as file:
         file.write(json.dumps(record) + "\n")
     return reply(folder, record)
@@ -437,7 +496,7 @@ def reply(folder, record):
         return "Received. That was your one hand-in, so you're done."
     if record["accepted"]:
         return record["reason"]
-    return f"{record['reason']}\n" + (
+    return f"{record['reason']}\n{record.get('kernels', '')}\n" + (
         f"You can hand in {left} more times." if left else "No more tries."
     )
 
