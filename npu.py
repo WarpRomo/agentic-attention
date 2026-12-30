@@ -27,6 +27,8 @@ from tinygrad import dtypes
 from tinygrad.uop.ops import GroupOp, Ops, UOp
 
 import compiler
+import programs
+from checks import typical
 
 HERE = Path(__file__).resolve().parent
 TYPES = {dtypes.half: "f16", dtypes.float: "f32", dtypes.bool: "boolean", dtypes.int: "i32"}
@@ -339,14 +341,17 @@ def reshaped(old, held, new):
     return tuple(result)
 
 
-def translate(fn, args, passes=()):
-    """The steps for fn(*args), the numbers of the steps with its answers."""
+def translate(fn, args, passes=(), used=None):
+    """The steps for fn(*args), and which of them are its answers. The names of the passes that
+    changed something go into the list `used`."""
     out = fn(*args)
     outs = out if isinstance(out, tuple) else (out,)
     graph = UOp.sink(*(t.uop for t in outs))
     for p in passes:
         if "NPU" in p.CHIPS and (new := compiler.attempt(p, "graph", (graph,), True)) is not None:
             graph = new
+            if used is not None:
+                used.append(p.__name__)
     graph = without_stores(graph)
     t = Translation([a.uop for a in args])
     return t.steps, [t.full(u) for u in graph.src]
@@ -373,10 +378,12 @@ class Runner:
         command = ["wslpath", "-w", str(path)]
         return subprocess.run(command, capture_output=True, text=True, check=True).stdout.strip()
 
-    def __call__(self, steps, outs, args, calls=0):
-        """Returns (answers, ms per call). It only times with calls > 0."""
+    def __call__(self, steps, outs, args, calls=0, profile=False):
+        """Returns (answers, ms per call). It only times with calls > 0. After a call with
+        profile=True, `operations` has the time of every operation."""
         np.savez(self.path / "in.npz", *args)
         job = dict(steps=steps, outs=outs, calls=calls, folder=self.seen(self.path))
+        job["profile"] = profile
         self.process.stdin.write(json.dumps(job) + "\n")
         self.process.stdin.flush()
         line = self.process.stdout.readline()
@@ -385,6 +392,7 @@ class Runner:
         found = json.loads(line)
         if "problem" in found:
             raise RuntimeError(found["problem"])
+        self.operations = found.get("operations")
         with np.load(self.path / "out.npz") as file:
             return [file[k] for k in file.files], found["ms"]
 
@@ -405,90 +413,173 @@ def shared_folder(python):
 def answers(fn, args, passes, runner, calls=0):
     """What the NPU makes of fn(*args), as one row of numbers like measure.answer, and ms per call."""
     found, ms = runner(*translate(fn, args, passes), [a.numpy() for a in args], calls)
-    return np.concatenate([x.astype("f4").ravel() for x in found]), ms
+    return as_row(found), ms
 
 
+def as_row(found):
+    return np.concatenate([x.astype("f4").ravel() for x in found])
+
+
+def tuple_of(out):
+    return [t.numpy() for t in (out if isinstance(out, tuple) else (out,))]
+
+
+# ---- what the loop needs
+
+
+PRACTICE = {
+    "normal": (programs.normal, programs.qkv(1024, 8, 64)),
+    "causal": (programs.causal, programs.qkv(1024, 8, 64)),
+    "linear": (programs.linear, programs.qkv(1024, 8, 64)),
+    "gated-deltanet-token": (programs.gated_deltanet_token, programs.token(1, 16, 128)),
+    "gated-deltanet-16": (programs.gated_deltanet, programs.recurrent(1, 16, 16, 128, 128)),
+}
 EXTREME = ("large", "huge", "infinity", "nan", "zeros", "every size", "one large", "overflow")
 
 
-def check(runner, passes, part, parts):
+def measure(runner, fn, shapes, versions, rounds=15, calls=5):
+    """Like measure.measure: versions take turns in a new order each round. Returns {name: ms} and
+    {name: speedup over the first}. A version with a wrong answer isn't timed, it raises."""
+    args = programs.inputs(shapes)
+    given = [a.numpy() for a in args]
+    jobs = {name: translate(fn, args, passes) for name, passes in versions.items()}
+    exact = as_row(tuple_of(fn(*(a.float() for a in args))))
+    for name, job in jobs.items():
+        found = as_row(runner(*job, given)[0])
+        if not typical(found - exact) < 0.01 * typical(exact):
+            raise RuntimeError(f"wrong answers from the version `{name}`")
+    times = np.zeros((rounds, len(jobs)))
+    for turn in times:
+        for i in np.random.permutation(len(jobs)):
+            turn[i] = runner(*list(jobs.values())[i], given, calls)[1]
+    ms, speedup = np.median(times, axis=0), np.median(times[:, :1] / times, axis=0)
+    same = [job == next(iter(jobs.values())) for job in jobs.values()]  # then it's only noise
+    speedup = [1.0 if s else x for s, x in zip(same, speedup.tolist(), strict=True)]
+    return dict(zip(jobs, ms.tolist(), strict=True)), dict(zip(jobs, speedup, strict=True))
+
+
+def test(runner, after, before):
+    """The same as improve.test, on the NPU."""
+    result = {}
+    for name, (fn, shapes) in PRACTICE.items():
+        ms, faster = measure(runner, fn, shapes, {"before": before, "after": after, "plain": []})
+        result[name] = {k: round(v, 4) for k, v in ms.items()}
+        result[name]["gain"] = round(faster["after"], 4)
+    print("RESULT " + json.dumps(result))
+
+
+def profile(runner, passes, only=None):
+    """Time every operation. In the same form as loop.write_profile, so the report is the same."""
+    found = {}
+    for name, (fn, shapes) in PRACTICE.items():
+        if only not in (None, name):
+            continue
+        args, used = programs.inputs(shapes), []
+        given, (steps, outs) = [a.numpy() for a in args], translate(fn, args, passes, used)
+        plain = runner(*translate(fn, args), given, 20)[1]
+        runner(steps, outs, given, profile=True)
+        code = "\n".join(
+            f"{i}: {name} {reads} {more}" for i, (name, reads, more) in enumerate(steps)
+        )
+        kinds = {}
+        for x in runner.operations:
+            one = kinds.setdefault(x["kind"], dict(name=x["kind"], ms=0, count=0))
+            one["ms"], one["count"] = one["ms"] + x["ms"], one["count"] + 1
+        for one in kinds.values():
+            one |= dict(passes=used, code=f"(all steps, as npu.py translated them)\n{code}")
+        found[name] = dict(plain=plain, steps=list(kinds.values()))
+    return found
+
+
+def check(runner, passes, randoms=40, seed=0, part=1, parts=1):
     """The checks of checks.py. The exact answer and plain tinygrad's come from the GPU, as always.
 
     The NPU works in 16 bits throughout, also where a program asks for 32, and doesn't keep every
-    infinity and NaN. So its error may be as large as plain tinygrad's in 16 bits, and checks with
-    extreme numbers are counted on their own.
+    infinity and NaN. So its error may be as large as plain tinygrad's in 16 bits. And what is just
+    as wrong without passes isn't the fault of a pass: those are counted on their own.
     """
     import checks
-    import programs
     from measure import answer
 
-    ordinary, extreme, skipped = [0, 0], [0, 0], 0  # right, wrong
-    for i, (name, fn, make, _) in enumerate(checks.everything(programs.SMALL)):
+    right, wrong, skipped, without = 0, 0, 0, {"ordinary": 0, "extreme": 0}
+    for i, (name, fn, make, _) in enumerate(checks.everything(programs.SMALL, randoms, seed)):
         if i % parts != part - 1:
             continue
-        args, count = make(0), extreme if any(x in name for x in EXTREME) else ordinary
+        args, problems = make(0), []
+        given = [a.numpy() for a in args]
         try:
-            found = answers(fn, args, passes, runner)[0]
+            jobs = [translate(fn, args, passes), translate(fn, args)]
         except (NotImplementedError, KeyError) as problem:
             skipped += 1
             print(f"SKIP   {name}: {str(problem)[:100]}", flush=True)
-            continue
-        except RuntimeError as problem:
-            count[1] += 1
-            print(f"WRONG  {name}: it stopped with {str(problem)[:100]}", flush=True)
             continue
         plain, exact = (
             answer(fn, [a.cast(d).realize() if a.dtype in FLOATS else a for a in args])
             for d in FLOATS
         )
-        problem = checks.wrong(found, plain, exact)
-        count[problem is not None] += 1
-        if problem:
-            print(f"WRONG  {name}: {problem}", flush=True)
-    print(f"ordinary numbers: {ordinary[0]} right, {ordinary[1]} wrong")
-    print(f"beyond 16 bits, infinity, NaN or only zeros: {extreme[0]} right, {extreme[1]} wrong")
-    print(f"not translated: {skipped}")
+        for job in jobs[:1] if jobs[0] == jobs[1] else jobs:
+            try:
+                problems.append(checks.wrong(as_row(runner(*job, given)[0]), plain, exact))
+            except RuntimeError as problem:
+                problems.append(f"it stopped with {str(problem)[:300]}")
+            if problems[-1] is None:
+                break
+        if problems[0] is None:
+            right += 1
+        elif problems[-1] is None:
+            wrong += 1
+            print(f"WRONG  {name}: {problems[0]}", flush=True)
+        else:
+            without["extreme" if any(x in name for x in EXTREME) else "ordinary"] += 1
+            print(f"NPU    {name}: {problems[-1]}", flush=True)
+    print(f"CHECKED {right + wrong + sum(without.values())} on the NPU, {wrong} wrong")
+    print(f"{right} right. Also wrong without passes: {without['ordinary']} with ordinary numbers,")
+    print(f"{without['extreme']} with extreme ones. Not translated: {skipped}")
 
 
 def main():
-    import checks
-    import programs
-
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("programs", nargs="*")
     parser.add_argument("--device", default="NPU", help="NPU, GPU or CPU")
     parser.add_argument("--passes", type=Path, default=HERE / "passes")
-    parser.add_argument("--check", action="store_true")
-    parser.add_argument("--part", default="1/1", help="with --check: 2/4 does the second quarter")
     parser.add_argument("--calls", type=int, default=50)
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--random", type=int, default=40)
+    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--part", default="1/1", help="with --check: 2/4 does the second quarter")
+    parser.add_argument("--test", type=Path, help="for the loop: time against these passes")
+    parser.add_argument("--profile", type=Path, help="for the loop: a file for the times")
     a = parser.parse_args()
-    suite = programs.PRACTICE | programs.SMALL
     runner, passes = Runner(a.device), compiler.saved(a.passes)
     if a.check:
-        return check(runner, passes, *map(int, a.part.split("/")))
-    for name in a.programs or programs.SMALL:
-        fn, shapes = suite[name]
-        args, row = programs.inputs(shapes), f"{name:24}"
-        exact = np.concatenate(
-            [x.ravel() for x in map(np.asarray, tuple_of(fn(*(t.float() for t in args))))]
-        )
-        for way, used in (("plain", []), ("ours", passes)):
-            try:
-                found, ms = answers(fn, args, used, runner, a.calls)
-            except (NotImplementedError, RuntimeError) as problem:
-                row += f"  {way}: {str(problem).splitlines()[0][:90]}"
-                continue
-            off = checks.typical(found - exact) / checks.typical(exact)
-            right = f"off by {off:.1e}" if off < 0.01 else f"WRONG ({off:.1e})"
-            row += f"  {way}: {right}" + (f", {ms:.3f} ms" if a.calls else "")
-        print(row, flush=True)
+        check(runner, passes, a.random, a.seed, *map(int, a.part.split("/")))
+    elif a.test:
+        test(runner, passes, compiler.saved(a.test))
+    elif a.profile:
+        a.profile.write_text(json.dumps(profile(runner, passes, *a.programs)), encoding="utf-8")
+    else:
+        show(runner, passes, a.programs, a.calls)
     runner.close()
 
 
-def tuple_of(out):
-    return [t.numpy() for t in (out if isinstance(out, tuple) else (out,))]
+def show(runner, passes, names, calls):
+    suite = programs.SMALL | programs.PRACTICE | {f"npu-{k}": v for k, v in PRACTICE.items()}
+    for name in names or programs.SMALL:
+        fn, shapes = suite[name]
+        args, row = programs.inputs(shapes), f"{name:24}"
+        exact = as_row(tuple_of(fn(*(t.float() for t in args))))
+        for way, used in (("plain", []), ("ours", passes)):
+            try:
+                found, ms = answers(fn, args, used, runner, calls)
+            except (NotImplementedError, RuntimeError) as problem:
+                row += f"  {way}: {str(problem).splitlines()[0][:90]}"
+                continue
+            off = typical(found - exact) / typical(exact)
+            right = f"off by {off:.1e}" if off < 0.01 else f"WRONG ({off:.1e})"
+            row += f"  {way}: {right}" + (f", {ms:.3f} ms" if calls else "")
+        print(row, flush=True)
 
 
 if __name__ == "__main__":

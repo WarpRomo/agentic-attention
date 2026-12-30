@@ -13,7 +13,7 @@ import os
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-DEVICES = {"intel": "CL", "nvidia": "CUDA"}
+DEVICES = {"intel": "CL", "nvidia": "CUDA", "npu": "NPU"}
 
 
 def build(name, fn, shapes, passes_from, out=None):
@@ -75,6 +75,8 @@ def main():
     a = parser.parse_args()
     if a.improve:
         return improve(a)
+    if a.chip == "npu":
+        parser.error("without --improve, use npu.py for the NPU")
     if not a.attention:
         parser.error("which attention? Give a name from programs.py, or file.py:function")
     os.environ["DEV"] = DEVICES[a.chip]

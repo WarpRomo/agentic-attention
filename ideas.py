@@ -14,7 +14,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 RUNS = ["long-run.json", "repair.json", "qwen.json"]  # in the order they ran
-CHIPS = {"CL": "Intel", "CUDA": "NVIDIA"}
+CHIPS = {"CL": "Intel", "CUDA": "NVIDIA", "NPU": "Intel NPU"}
 OPEN = re.compile(r"not tried|not done|still (open|slow)|also open|untested|nobody has tuned", re.I)
 GUESS = re.compile(
     r"\bguess|not measured|probably|from reading the code|seems?\b|not known|don't know|may be",

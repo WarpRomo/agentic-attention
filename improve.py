@@ -30,6 +30,9 @@ HERE = Path(__file__).resolve().parent
 CHIPS = {
     "CL": "an Intel laptop GPU (Core Ultra 7 255HX, 16 lanes, no matrix units), through OpenCL",
     "CUDA": "an NVIDIA RTX 5060 laptop GPU (Blackwell, 32 lanes, 8 GB), through CUDA",
+    "NPU": "an Intel NPU (in a Core Ultra 7 255HX), through OpenVINO. It has no kernels: `npu.py` \
+translates tinygrad's graph into OpenVINO operations, and Intel's compiler does the rest. So only \
+the `graph` function of a pass is used, and `npu.py`, not `measure.py`, checks and times programs",
 }
 FASTER = 1.03  # accept a change that makes the practice programs this much faster on average,
 FEWER = 10  # or saves this many lines without making them slower,
@@ -56,7 +59,15 @@ def lines(folder):
     return sum(len(p.read_text(encoding="utf-8").splitlines()) for p in Path(folder).glob("*.py"))
 
 
+def host(chip):
+    """The device that tinygrad itself uses. For the NPU, that's any other one: it makes the graph
+    and the exact answers."""
+    return chip if chip != "NPU" else next((c for c in ("CL", "CUDA") if can_open(c)), "CPU")
+
+
 def can_open(chip):
+    if chip == "NPU":
+        return bool(os.environ.get("NPU_PYTHON"))  # it's optional, so only if it was set up
     command = [
         sys.executable,
         "-c",
@@ -243,7 +254,7 @@ def hand_off(
     folder.mkdir()
     shutil.copytree(passes_from, folder / "passes")
     shutil.copytree(passes_from, folder / "before")
-    for file in ("compiler.py", "programs.py", "measure.py", "checks.py", "models.py"):
+    for file in ("compiler.py", "programs.py", "measure.py", "checks.py", "models.py", "npu.py"):
         shutil.copy(HERE / file, folder)
     memory = "- `lessons.md`: what earlier agents learned. Read it before you plan anything.\n"
     if gets_lessons:
@@ -308,9 +319,22 @@ def test(passes, before):
 
 def check_on(chip, passes, seed, enough=None):
     """Every check in checks.py. Returns how many there were, and what went wrong."""
+    if chip == "NPU":
+        extra = ["--check", "--random", str(RANDOM), "--seed", str(seed)]
+        done = on_npu(["--passes", str(passes), *extra])
+        output = done.stdout.splitlines()
+        count = [int(x.split()[1]) for x in output if x.startswith("CHECKED ")]
+        problems = [x.removeprefix("WRONG  ") for x in output if x.startswith("WRONG  ")]
+        return sum(count), problems if count else [*problems, f"It crashed:\n{done.stderr[-2000:]}"]
     import checks
 
     return checks.in_parallel(chip, passes, RANDOM, seed, enough=enough)
+
+
+def on_npu(arguments):
+    command = [sys.executable, str(HERE / "npu.py"), *arguments]
+    env = os.environ | {"DEV": host("NPU")}
+    return subprocess.run(command, cwd=HERE, env=env, capture_output=True, text=True, timeout=3600)
 
 
 def check_all(chips, passes, seed, enough=None):
@@ -326,7 +350,11 @@ def time_on(chip, after, before):
     env = os.environ | {"DEV": chip}
     settings = dict(cwd=HERE, env=env, capture_output=True, text=True, timeout=900)
     try:
-        done = undisturbed(lambda: subprocess.run(command, **settings))
+        if chip == "NPU":
+            command = ["--passes", str(after), "--test", str(before)]
+            done = undisturbed(lambda: on_npu(command))
+        else:
+            done = undisturbed(lambda: subprocess.run(command, **settings))
     except subprocess.TimeoutExpired:
         return None, "Stopped after 15 minutes."
     output = (done.stdout + done.stderr).splitlines()

@@ -228,6 +228,11 @@ def show_tries(folder, seen):
 
 def profile(chip, passes, output, only=None, shapes=None):
     """Time every step of the practice programs. Runs in its own process, to let go of the GPU."""
+    if chip == "NPU":
+        done = improve.on_npu([*([only] if only else []), "--passes", passes, "--profile", output])
+        if done.returncode:
+            raise SystemExit(f"Timing the steps failed on the NPU:\n{done.stderr[-2000:]}")
+        return json.loads(output.read_text(encoding="utf-8"))
     command = [sys.executable, __file__, "profile", str(passes), str(output)]
     command += [only, *(shapes or [])] if only else []
     done = subprocess.run(
@@ -737,7 +742,8 @@ def one_round(run, waiting, command, max_tokens, minutes, setup, only, shapes):
     print(f"  {result}\n  {done['used']['tokens']:,} tokens{about}", flush=True)
 
 
-NEEDED = "build charts checks compiler ideas improve loop measure models programs".split()
+NEEDED = "build charts checks compiler ideas improve loop measure models programs npu".split()
+NEEDED += ["npu_runner"]
 
 
 def workspace(folder):

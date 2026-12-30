@@ -62,18 +62,22 @@ change is judged on a long prompt, a short one and writing.
 ## Intel NPU (optional, early)
 
 [npu.py](../npu.py) runs the same attention programs on the NPU in recent Intel laptops. It hands tinygrad's graph to
-Intel's own compiler, OpenVINO, so the passes that write kernels don't apply there. None of our passes targets the NPU yet.
+Intel's own compiler, OpenVINO, so the passes that write kernels don't apply there. None of our
+passes targets the NPU yet, and no agent round has run there.
 
 ```
 pip install openvino numpy          # in Python on Windows if you use WSL, which can't see the NPU
 export NPU_PYTHON=/mnt/c/<that environment>/Scripts/python.exe     # only in WSL
 DEV=CL python npu.py                # check and time the programs, next to each other
 DEV=CL python npu.py --check        # the checks that can be translated
+python build.py --improve --chip npu --rounds 4        # let agents improve the graph
 ```
 
 - **Right answers.** All 15 small programs give right answers, tested with OpenVINO 2026.5.1 on a Core Ultra 7 255HX. The
   NPU works in 16 bits throughout, so very large numbers overflow, and it doesn't keep every infinity and NaN.
 - **Wrong answers from Intel's compiler.** It got some steps wrong when a table had two leading dimensions, such as batch
   and heads. The translation merges dimensions to avoid that. So trust a new program only after checking it.
+- **What counts against a pass.** An answer that is wrong with a pass and right without it. What the NPU gets wrong
+  either way is listed apart.
 - **Not translated yet.** Sizes that change while a program runs, and memory that is written in place. That includes the
   language models.

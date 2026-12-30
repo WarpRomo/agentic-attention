@@ -9,6 +9,7 @@ A pass is a Python file in passes/. It can define up to five functions:
     render(chip)       how to print operations tinygrad doesn't know: (rules, header). OpenCL only.
 
 It also says which chips it is for: CHIPS = ["CL"] is Intel through OpenCL, "CUDA" is NVIDIA.
+"NPU" is Intel's NPU, where only `graph` is used (see npu.py).
 NEEDS lists the passes it builds on, if any.
 A function returns None to leave things as they are. If several passes have a plan, the last one
 that accepts wins. `with use(passes):` switches them on for everything compiled inside, and `fired`

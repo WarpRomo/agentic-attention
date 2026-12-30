@@ -34,23 +34,29 @@ def build(steps, outs):
     return ov.Model([opset13.result(made[i]) for i in outs], parameters)
 
 
-def compiled(core, device, model):
+KEPT = 4  # programs that stay ready, so that versions can take turns
+
+
+def compiled(core, device, model, profile):
     """The NPU has two compilers: OpenVINO's own, which is newer, and the driver's. Some programs
     only compile with the second."""
+    extra = {"PERF_COUNT": True} if profile else {}
     if device != "NPU":
-        return core.compile_model(model, device)
+        return core.compile_model(model, device, extra)
     try:
-        return core.compile_model(model, device, {"NPU_COMPILER_TYPE": "PLUGIN"})
+        return core.compile_model(model, device, extra | {"NPU_COMPILER_TYPE": "PLUGIN"})
     except RuntimeError:
-        return core.compile_model(model, device, {"NPU_COMPILER_TYPE": "DRIVER"})
+        return core.compile_model(model, device, extra | {"NPU_COMPILER_TYPE": "DRIVER"})
 
 
 def run(core, device, job, ready):
-    key = json.dumps([job["steps"], job["outs"]])
-    if key not in ready:  # keep only the last program: they can be big
-        ready.clear()
+    profile = job.get("profile", False)
+    key = json.dumps([job["steps"], job["outs"], profile])
+    if key not in ready:
+        if len(ready) >= KEPT:
+            del ready[next(iter(ready))]
         model = build(job["steps"], job["outs"])
-        ready[key] = compiled(core, device, model).create_infer_request()
+        ready[key] = compiled(core, device, model, profile).create_infer_request()
     request = ready[key]
     with np.load(os.path.join(job["folder"], "in.npz")) as file:
         given = [ov.Tensor(file[k].copy()) for k in file.files]
@@ -64,7 +70,14 @@ def run(core, device, job, ready):
         begin = time.perf_counter()
         request.infer()
         times.append((time.perf_counter() - begin) * 1000)
-    return dict(ms=statistics.median(times) if times else None)
+    found = dict(ms=statistics.median(times) if times else None)
+    if profile:
+        found["operations"] = [
+            dict(name=x.node_name, kind=x.node_type, ms=x.real_time.total_seconds() * 1000)
+            for x in request.profiling_info
+            if x.real_time.total_seconds() > 0
+        ]
+    return found
 
 
 def main():
