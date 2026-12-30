@@ -295,6 +295,13 @@ def test_it_waits_while_a_game_uses_the_gpu(monkeypatch, capsys):
     assert "don't count" in capsys.readouterr().out
 
 
+def test_long_lessons_keep_their_start_and_end():
+    lesson = "It works. " + "This is why. " * 80 + "Not tried: longer rows."
+    short = loop.shorten(lesson)
+    assert short.startswith("It works.") and short.endswith("Not tried: longer rows.")
+    assert len(short) < 720 and "why. [...] This" in short
+
+
 def test_the_idea_log_keeps_guesses_apart():
     lesson = "- Reads are shared. My guess is that memory was slow. That is why it helps.\n"
     lesson += "- It is faster on both chips. Not tried: longer rows."

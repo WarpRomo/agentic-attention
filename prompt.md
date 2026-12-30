@@ -25,4 +25,4 @@ Rules:
 - The hand-in command is the only thing you can run. Don't look at other folders on this computer.
 - Write only in your folder. Don't change tinygrad, install anything or publish anything.
 
-When it's finished, write `lesson.md`: at most 4 short bullets on what worked, what didn't and why.
+When it's finished, write `lesson.md`: at most 4 short bullets for the next agent, each under 100 words: what worked or didn't, why, and how to do it (which hook and which functions). Say what you only guess and what you didn't try.

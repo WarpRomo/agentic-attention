@@ -22,6 +22,7 @@ import sys
 import time
 from pathlib import Path
 
+import ideas
 import improve
 
 HERE = Path(__file__).resolve().parent
@@ -538,9 +539,11 @@ class Run:
         text = self.lessons.read_text(encoding="utf-8").split(head)[0].rstrip() + "\n" + head
         for r in self.rounds()[-6:]:
             result = "accepted" if r["accepted"] else r["kind"] or "sent back"
-            text += f"- Round {r['round']}, {r['target']}: {r['idea'] or 'no idea'} ({result}).\n"
-            bullets = [x.strip(" -*") for x in r["lesson"].splitlines() if x.strip(" -*#")]
-            text += "".join(f"  - {x[:300]}\n" for x in bullets[:4])
+            last = r["tries"][-1] if r["tries"] else {}
+            text += f"- Round {r['round']}, {r['target']}: {r['idea'] or 'no idea'} ({result}). "
+            text += f"The loop measured: {ideas.measured(last)}.\n"
+            bullets = [x.strip().removeprefix("- ") for x in r["lesson"].splitlines()]
+            text += "".join(f"  - {shorten(x)}\n" for x in [x for x in bullets if x][:4])
         self.lessons.write_text(text, encoding="utf-8", newline="\n")
 
     def used(self):
@@ -608,6 +611,14 @@ class Run:
 
         charts.loop(found, self.folder / "chart.svg")
         return found
+
+
+def shorten(text, most=700):
+    """Whole sentences only, or the next agent loses the point. The last one is often the best."""
+    if len(text) <= most:
+        return text
+    start, last = text[: most // 2], text[-most // 2 :]
+    return f"{start[: start.rfind('. ') + 1]} [...] {last[last.find('. ') + 2 :]}"
 
 
 def now():
@@ -707,7 +718,7 @@ def one_round(run, waiting, command, max_tokens, minutes, setup, only, shapes):
     print(f"  {result}\n  {done['used']['tokens']:,} tokens{about}", flush=True)
 
 
-NEEDED = "build charts checks compiler improve loop measure models programs".split()
+NEEDED = "build charts checks compiler ideas improve loop measure models programs".split()
 
 
 def workspace(folder):
