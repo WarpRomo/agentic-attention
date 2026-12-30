@@ -2,6 +2,8 @@
 
     DEV=CUDA python models.py qwen3.5-0.8b                 our passes, every chunk size
     DEV=CUDA python models.py qwen3.5-0.8b --plain         tinygrad on its own
+    DEV=CUDA python models.py qwen3.5-0.8b --weights x.gguf --chunk 16
+                                    the real weights: do we write the same text as plain tinygrad?
 
 The sizes are the real ones and the weights are random, so nothing has to be downloaded. The model
 itself is tinygrad's, unchanged. Prompts are read in chunks of a fixed size. tinygrad's own default
@@ -84,6 +86,13 @@ def build(name, dtype=dtypes.half, **more):
             w = Tensor(block).repeat(-(-n // len(block)))[:n].reshape(*p.shape)
             w = (w * p.shape[-1] ** -0.5).cast(dtype)
         p.replace(w.realize())
+    return ready(model)
+
+
+def ready(model):
+    """Reads one token, which makes the model's memories. tinygrad 0.15.0 hangs on NVIDIA if the
+    first thing Qwen3.5-0.8B reads is a chunk."""
+    model.forward(Tensor([[0]], dtype=dtypes.int32), Tensor([0.0]), position(model, 0)).realize()
     return model
 
 
@@ -164,7 +173,13 @@ def one_size(name, chunk, passes, repeats=5):
 
 
 def try_size(device, name, chunk, passes):
-    """one_size in a new process. Returns its result, or a line on what went wrong."""
+    """one_size in a new process, on a quiet GPU. Returns its result, or what went wrong."""
+    import improve
+
+    return improve.undisturbed(lambda: run_size(device, name, chunk, passes))
+
+
+def run_size(device, name, chunk, passes):
     command = [sys.executable, __file__, name, "--chunk", str(chunk)]
     command += ["--passes", str(passes)] if passes else ["--plain"]
     env = os.environ | {"DEV": device, "TUPLE_ORDER": "0"}  # else Python gives up on big kernels
@@ -259,25 +274,22 @@ def show_sizes(sizes):
 def steps(name, chunk, passes):
     """Every kernel of one step in the middle of a text: reading a chunk, or writing if it's 1.
 
-    Kernels with the same code are added up, because every layer has the same ones.
+    Kernels with the same code are added up, because every layer has the same ones. Launching a
+    kernel alone costs time that a whole step doesn't pay, since tinygrad sends them all at once.
+    The fastest kernel does almost nothing else, so its time is taken off every launch.
     """
     import measure
 
     model = build(name)
     tokens = Tensor([prompt(chunk, model.config.vocab_size)], dtype=dtypes.int32).realize()
     cold = Tensor([0.0]).realize()
-    for at in (0, chunk):  # makes the memories, so they aren't part of the step
-        model.forward(tokens, cold, position(model, at)).realize()
 
     def one_step():
         return model.forward(tokens, cold, position(model, PROMPT))
 
-    grouped = {}
-    for s in measure.steps(one_step, [], passes, launches=5):
-        same = grouped.setdefault((s["name"], s["code"]), s | dict(ms=0.0, count=0))
-        same["ms"] += s["ms"]
-        same["count"] += 1
-    return list(grouped.values())
+    found = measure.steps(one_step, [], passes, together=True)
+    launch = min(s["ms"] / s["count"] for s in found)
+    return [s | dict(ms=s["ms"] - launch * s["count"]) for s in found]
 
 
 # ---- answers
@@ -312,6 +324,58 @@ def tiny_answers(chunk, seed=0):
     return fn, list(weights)
 
 
+TEXTS = [  # all longer than 32 tokens
+    "The old lighthouse had been dark for twenty years when Mara found the key. It "
+    "was under a stone by the door, wrapped in a page from a diary. She read the "
+    "first line twice, and then she",
+    "def merge(left, right):\n"
+    "    '''Merge two sorted lists into one sorted list.'''\n"
+    "    result = []\n"
+    "    i = j = 0\n"
+    "    while i < len(left) and j < len(right):\n",
+    "Question: A train leaves at 3 pm and drives 120 km at 60 km per hour. It then "
+    "waits for half an hour and drives back at the same speed. When is it home "
+    "again?\n"
+    "Answer: Let's think step by step.",
+    "To bake bread you need flour, water, salt and yeast. First, mix the flour and "
+    "the salt in a large bowl. Then stir the yeast into warm water and wait until it "
+    "foams. After that,",
+    "Attention lets every word in a text look at all the words before it. A "
+    "recurrent memory works in a different way: it reads the words one by one and",
+]
+
+
+def same_text(path, chunk, passes, count=64):
+    """Read a few texts with the real weights, and write on, in plain tinygrad and with passes."""
+    from tinygrad.llm.tokenizer import SimpleTokenizer
+
+    model, about = Transformer.from_gguf(path, max_context=2048, realize=True)
+    ready(model)
+    words = SimpleTokenizer.from_gguf_kv(about)
+    found, code = {}, {}
+    for version, used in (("plain", []), ("ours", passes)):
+        reader = Reader(model, chunk)
+        with compiler.use(used, strict=True):
+            for i, text in enumerate(TEXTS):
+                tokens = words.encode(text)
+                assert len(tokens) >= 2 * chunk, f"{text!r} is too short for chunks of {chunk}"
+                first = reader.read(tokens)
+                found[version, i] = [first, *reader.write(first, len(tokens), count - 1)]
+        code[version] = [fingerprint(j) for j in (reader.read_chunk, reader.write_one)]
+    same = 0
+    for i, text in enumerate(TEXTS):
+        plain, ours = found["plain", i], found["ours", i]
+        alike = next((n for n in range(count) if plain[n] != ours[n]), count)
+        same += alike == count
+        print(f"{text!r}\n  plain: {words.decode(plain)!r}")
+        print("  ours:  the same" if alike == count else f"  ours:  {words.decode(ours)!r}")
+        if alike < count:
+            print(f"  The first {alike} of {count} tokens are the same.")
+    print(f"{same} of {len(TEXTS)} texts are the same, {count} tokens each, read {chunk} at once.")
+    changed = [n for n, a, b in zip(("reading", "writing"), *code.values(), strict=True) if a != b]
+    print(f"Our passes changed the code for: {', '.join(changed) or 'nothing'}.")
+
+
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -320,8 +384,11 @@ def main():
     parser.add_argument("--passes", type=Path, default=compiler.HERE / "passes")
     parser.add_argument("--plain", action="store_true")
     parser.add_argument("--chunk", type=int, help="only this size, in this process")
+    parser.add_argument("--weights", type=Path, help="a .gguf file, to compare the text it writes")
     a = parser.parse_args()
     passes = None if a.plain else a.passes
+    if a.weights:
+        return same_text(a.weights, a.chunk or 16, compiler.saved(passes) if passes else [])
     if a.chunk:
         with contextlib.suppress(KeyboardInterrupt):
             one_size(a.model, a.chunk, compiler.saved(passes) if passes else [])

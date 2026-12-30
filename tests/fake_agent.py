@@ -59,7 +59,7 @@ def hand_in():
         command = [sys.executable, str(HERE / "improve.py"), "hand-in", str(folder)]
         return subprocess.run(command, check=True)
     improve.check_on, improve.time_on = fake_checks, fake_times
-    models.try_size, improve.wait_for_quiet = fake_model, lambda: None
+    models.try_size, improve.busy = fake_model, lambda: None
     improve.hand_in(folder)
 
 

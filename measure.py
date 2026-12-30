@@ -87,31 +87,28 @@ def is_gpu_code(text):
     return "__kernel void" in text or ".entry" in text
 
 
-def steps(fn, shapes, passes, launches=40):
+def steps(fn, shapes, passes, launches=40, together=False):
     """Each kernel of a program, in order: its name, time, code, and which passes changed it.
 
     tinygrad's own times for single kernels are off on both chips here, so each one is launched
-    many times in a row and timed from outside.
+    many times in a row and timed from outside. With together=True, kernels with the same code are
+    timed once and counted, because a big model repeats the same few in every layer.
     """
-    args, found = programs.inputs(shapes), []
+    args, found = programs.inputs(shapes), {}
     device = Device[Device.DEFAULT]
     with compiler.use(passes):
         out = fn(*args)
         parts = out if isinstance(out, tuple) else (out,)
         program, outside = parts[0].linear_with_externs(*parts[1:])
         calls = [compile_linear(UOp(Ops.LINEAR, src=(call,))) for call in program.src]
-    ready = [link_linear(call, list(outside)) for call in calls]
-    for step in ready:
-        run_linear(step, input_uops=outside)
-    for call, step in zip(calls, ready, strict=True):
-        times = []
-        for _ in range(5):
-            device.synchronize()
-            begin = time.perf_counter()
-            for _ in range(launches):
-                run_linear(step, input_uops=outside)
-            device.synchronize()
-            times.append((time.perf_counter() - begin) / launches * 1000)
+
+    # A linked kernel holds on to GPU memory, and a full GPU is many times slower. So one at a time.
+    def linked(call):
+        return link_linear(call, list(outside))
+
+    for call in calls:
+        run_linear(linked(call), input_uops=outside)
+    for i, call in enumerate(calls):
         # tinygrad wraps the kernel in small programs that launch it. Pick out the kernel itself.
         name, code, lanes = "copy", "", []
         for u in call.toposort(enter_calls=True):
@@ -119,9 +116,23 @@ def steps(fn, shapes, passes, launches=40):
                 name, code = u.src[0].arg.function_name, u.src[2].arg
                 special = [x for x in u.src[0].toposort() if x.op is Ops.SPECIAL]
                 lanes = sorted((str(x.arg), str(x.vmax + 1)) for x in special)
+        key = (name, code, str(lanes)) if together else i
+        if key in found:
+            found[key]["count"] += 1
+            continue
+        step, times = linked(call), []
+        for _ in range(5):
+            device.synchronize()
+            begin = time.perf_counter()
+            for _ in range(launches):
+                run_linear(step, input_uops=outside)
+            device.synchronize()
+            times.append((time.perf_counter() - begin) / launches * 1000)
         by = compiler.fired.get(name, [])
-        found.append(dict(name=name, ms=min(times), passes=by, code=code, lanes=lanes))
-    return found
+        found[key] = dict(name=name, ms=min(times), passes=by, code=code, lanes=lanes, count=1)
+    if not together:
+        return [{k: v for k, v in s.items() if k != "count"} for s in found.values()]
+    return [s | dict(ms=s["ms"] * s["count"]) for s in found.values()]
 
 
 def same_code(fn, shapes, first, second):

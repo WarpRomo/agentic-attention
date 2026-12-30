@@ -21,7 +21,7 @@ import sys
 sys.path[:0] = [{here!r}, {here!r} + "/tests"]
 from pathlib import Path
 import fake_agent, improve, loop, models
-models.try_size, improve.wait_for_quiet = fake_agent.fake_model, lambda: None
+models.try_size, improve.busy = fake_agent.fake_model, lambda: None
 loop.profile_model = lambda *_: [[s | dict(count=2) for s in steps] for _ in range(2)]
 loop.POLL = 0.05
 steps = [dict(name="softmax", ms=5.0, passes=[], code="")]
@@ -274,10 +274,16 @@ def test_a_model_is_judged_by_its_own_speed(start):
 
 
 def test_it_waits_while_a_game_uses_the_gpu(monkeypatch, capsys):
-    uses = [60, 40, 5]
+    """A short dip isn't enough, and times don't count if the game is back before they end."""
+    game, times = [60, 5, 40, 5, 5, 5], iter(["bad", "good"])
+    uses = game + [70] * 5 + [5] * 99
     monkeypatch.setattr(improve, "busy", lambda: uses.pop(0))
-    improve.wait_for_quiet(every=0)
-    assert not uses and "60% of the GPU" in capsys.readouterr().out
+    monkeypatch.setattr(improve.time, "sleep", lambda _: None)
+    improve.wait_for_quiet(looks=3)
+    assert len(uses) == 104 and "60% of the GPU" in capsys.readouterr().out
+    monkeypatch.setattr(improve, "wait_for_quiet", lambda: None)
+    assert improve.undisturbed(lambda: next(times)) == "good"
+    assert "don't count" in capsys.readouterr().out
 
 
 def test_a_workspace_has_no_held_out_programs(tmp_path):

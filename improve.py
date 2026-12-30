@@ -64,33 +64,49 @@ def gpu(run):
     """One at a time, or they'd slow each other down."""
     with open(run.parent / "gpu.lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        wait_for_quiet()
         yield
 
 
+MOST = 25  # percent of the GPU that may be in use before we time. An idle desktop shows about 10
+
+
 def busy():
-    """How busy other programs keep an NVIDIA GPU, in percent. None if we can't tell."""
+    """How much of an NVIDIA GPU is in use right now, in percent. None if we can't tell."""
     command = ["nvidia-smi", "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"]
-    seen = []
-    for _ in range(5):
-        try:
-            done = subprocess.run(command, capture_output=True, text=True, timeout=20)
-            seen.append(int(done.stdout.split()[0]))
-        except (OSError, subprocess.SubprocessError, ValueError, IndexError):
-            return None
-        time.sleep(1)
-    return sum(seen) / len(seen)
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, timeout=20)
+        return int(done.stdout.split()[0])
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+        return None
 
 
-def wait_for_quiet(most=15, every=60):
-    """A game or another program on the same GPU makes every time wrong, so wait until it stops."""
-    told = False
-    while (use := busy()) is not None and use > most:
-        if not told:
-            text = f"Something else uses {use:.0f}% of the GPU. Waiting until it's done, because "
+def wait_for_quiet(looks=15, pause=2):
+    """A game or another program on the same GPU makes every time wrong, so wait until it stops.
+
+    A game uses little for a few seconds now and then, so it has to stay quiet for a while.
+    """
+    seen, told = [], False
+    while len(seen) < looks:
+        if (use := busy()) is None:
+            return
+        seen = [*seen, use] if use <= MOST else []
+        if not seen and not told:
+            text = f"Something else uses {use}% of the GPU. Waiting until it's done, because "
             print(text + "times would be wrong.", flush=True)
             told = True
-        time.sleep(every)
+        time.sleep(pause)
+
+
+def undisturbed(timing, looks=5, pause=2):  # our own work needs a moment to fade
+    """Run timing() on a quiet GPU, and again if another program turns up before it ends."""
+    while True:
+        wait_for_quiet()
+        result = timing()
+        for _ in range(looks):
+            if (use := busy()) is None or use <= MOST:
+                return result
+            time.sleep(pause)
+        print("Something else started using the GPU, so these times don't count.", flush=True)
 
 
 def average(speedups):
@@ -149,13 +165,14 @@ def report_model(name, chip, passes, plain, now, sizes, reading, writing, chunk)
     text += f"| Writing an answer | {plain['write']} | {now['write']} |\n\n"
     text += "A prompt is read a number of tokens at once, and the fastest number counts. Now:\n\n"
     text += sizes + "\n"
-    for title, found in (
-        (f"Reading {chunk} tokens at once", reading),
-        ("Writing a token", writing),
+    for title, found, whole in (
+        (f"Reading {chunk} tokens at once", reading, chunk * 1000 / now["read"]),
+        ("Writing a token", writing, 1000 / now["write"]),
     ):
         total = sum(s["ms"] for s in found)
         found = sorted(found, key=lambda s: -s["ms"])
-        text += f"## {title}: {total:.1f} ms\n\nEvery kernel timed alone, slowest first.\n\n"
+        text += f"## {title}\n\nEvery kernel timed alone, slowest first. Together they take "
+        text += f"{total:.1f} ms, and the whole step takes {whole:.1f} ms.\n\n"
         text += (
             "| Kernel, x how often | Time | Share | Passes that changed it |\n|---|---|---|---|\n"
         )
@@ -249,10 +266,9 @@ def time_on(chip, after, before):
     """Run test() on a chip, in a new process. Returns the times, or what went wrong."""
     command = [sys.executable, __file__, "test", str(after), str(before)]
     env = os.environ | {"DEV": chip}
+    settings = dict(cwd=HERE, env=env, capture_output=True, text=True, timeout=900)
     try:
-        done = subprocess.run(
-            command, cwd=HERE, env=env, capture_output=True, text=True, timeout=900
-        )
+        done = undisturbed(lambda: subprocess.run(command, **settings))
     except subprocess.TimeoutExpired:
         return None, "Stopped after 15 minutes."
     output = (done.stdout + done.stderr).splitlines()

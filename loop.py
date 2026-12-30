@@ -425,7 +425,8 @@ class Run:
         chunk = models.best(sizes)["chunk"]
         with improve.gpu(self.folder):
             output = self.folder / "profile.json"
-            reading, writing = profile_model(self.chip, self.passes, output, self.model, chunk)
+            about = (self.chip, self.passes, output, self.model, chunk)
+            reading, writing = improve.undisturbed(lambda: profile_model(*about))
         shown = models.show_sizes(sizes)
         plain, used = start["plain_speed"], self.pass_names()
         about = (plain, speed, shown, reading, writing, chunk)
@@ -449,7 +450,8 @@ class Run:
         else:
             with improve.gpu(self.folder):
                 output = self.folder / "profile.json"
-                found = profile(self.chip, self.passes, output, only, shapes)
+                about = (self.chip, self.passes, output, only, shapes)
+                found = improve.undisturbed(lambda: profile(*about))
             failed = collections.Counter(r["target"] for r in rounds if not r["accepted"])
             name = choose(found, failed)
             plain, steps = found[name]["plain"], found[name]["steps"]
