@@ -170,7 +170,7 @@ def models_too(chip, name, passes, before, held_out):
     result = {"models": {}}
     for one in [name] + ["qwen3.5-4b-4-layers"] * held_out:
         default = models.try_size(DEVICES[chip], one, 1, None)  # tinygrad's own choice: 1 at a time
-        ms, problem, sizes = models.compare(DEVICES[chip], one, ways)
+        ms, problem, sizes, _ = models.compare(DEVICES[chip], one, ways)
         found = dict(problem=problem, sizes=sizes, default_ms=default)
         if ms:
             found |= dict(ms=ms, tokens_per_second=models.per_second(ms))

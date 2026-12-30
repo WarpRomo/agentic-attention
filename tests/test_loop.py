@@ -333,15 +333,55 @@ def test_times_that_a_game_disturbed_do_not_count(monkeypatch):
 
     def size(device, name, chunk, passes):
         ms = 100.0 * next(slow) / (2 if passes == "new" else 1)
-        code = dict(read=passes, write=passes)
-        return dict(chunk=16, read=ms, write=ms, code=code, compile_seconds=1.0)
+        code = dict(read=passes, short=passes, write=passes)
+        return dict(chunk=16, read=ms, short=ms, write=ms, code=code, compile_seconds=1.0)
 
     monkeypatch.setattr(models, "try_size", size)
-    last = {16: dict(chunk=16, read=100.0, write=100.0, code=dict(read="old", write="old"))}
+    code = dict(read="old", short="old", write="old")
+    last = {16: dict(chunk=16, read=100.0, short=100.0, write=100.0, code=code)}
     monkeypatch.setattr(models, "CHUNKS", [16])
     both = {"before": "old", "after": "new"}
     times = models.compare("CUDA", "tiny", both, {"before": last})[0]
     assert times["read"] == {"before": 100.0, "after": 50.0}
+
+
+def test_close_calls_get_more_starts_and_all_of_them_count(monkeypatch):
+    """The first start looks too slow, but it was the odd one out."""
+    after = iter([10.4, 9.6, 9.6, 9.7, 9.5])
+    seen = lambda *_: ({"causal": dict(plain=20.0, before=10.0, after=next(after))}, None)  # noqa: E731
+    monkeypatch.setattr(improve, "time_on", seen)
+    times, problem, starts = improve.time_well("CUDA", "new", "old")
+    assert problem is None and len(starts) == 5 and times["causal"]["after"] == 9.6
+    clear = ({"causal": dict(plain=20.0, before=10.0, after=5.0)}, None)
+    monkeypatch.setattr(improve, "time_on", lambda *_: clear)
+    assert len(improve.time_well("CUDA", "new", "old")[2]) == 1
+
+
+def test_the_rest_of_a_prompt_goes_in_smaller_chunks():
+    class Model:
+        forward = None
+
+    reader, taken = models.Reader(Model, 128), []
+
+    class Out:
+        def item(self):
+            return 7
+
+    reader.step = lambda jitted, tokens, at: taken.append((at, len(tokens))) or Out()
+    assert reader.read(list(range(300))) == 7
+    assert taken == [(0, 128), (128, 128), (256, 32), *((at, 1) for at in range(288, 300))]
+
+
+def test_the_next_agent_gets_the_best_change_that_was_sent_back(start):
+    """1.02x is right but too little. It isn't passed on any more once something is accepted."""
+    start(["1.01 1.02 broken", "1.5", "1.5"], rounds=3)
+    folders = [start.folder / "work" / "run" / f"handoff-0{i}" for i in (1, 2, 3)]
+    assert not (folders[0] / "almost").exists() and not (folders[2] / "almost").exists()
+    assert "# speed 1.02" in (folders[1] / "almost" / "a.py").read_text()
+    said = (folders[1] / "almost.md").read_text()
+    assert "Not enough gain" in said and "softmax took longer" in said
+    assert "`almost/`" in (folders[1] / "prompt.md").read_text()
+    assert "`almost/`" not in (folders[2] / "prompt.md").read_text()
 
 
 def test_a_workspace_has_no_held_out_programs(tmp_path):

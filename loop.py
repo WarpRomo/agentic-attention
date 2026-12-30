@@ -395,7 +395,7 @@ class Run:
         with improve.gpu():
             default = models.try_size(self.chip, self.model, 1, None)  # what tinygrad does itself
             both = {"plain": None, "ours": passes}
-            times, problem, sizes = models.compare(self.chip, self.model, both)
+            times, problem, sizes, _ = models.compare(self.chip, self.model, both)
         if times is None or isinstance(default, str):
             raise SystemExit(f"Timing {self.model} failed: {problem or default}")
         speed = models.per_second(times)
@@ -405,6 +405,7 @@ class Run:
             plain_speed={w: t["plain"] for w, t in speed.items()},
             default_speed={
                 "read": round(models.PROMPT * 1000 / default["read"], 1),
+                "short": round(models.SHORT * 1000 / default["short"], 1),
                 "write": round(models.ANSWER * 1000 / default["write"], 1),
             },
             speed={w: t["ours"] for w, t in speed.items()},
@@ -439,6 +440,18 @@ class Run:
 
     def pass_names(self):
         return sorted(p.stem for p in self.passes.glob("*.py") if f'"{self.chip}"' in p.read_text())
+
+    def almost(self):
+        """The best change to the newest passes that was sent back with right answers, if any."""
+        found = []
+        for folder in reversed(self.handoffs()):
+            if not (folder / "round.json").exists():
+                continue
+            if json.loads((folder / "round.json").read_text(encoding="utf-8"))["accepted"]:
+                break
+            found += [(folder / f"try-{t['number']}", t) for t in tries(folder)]
+        found = [x for x in found if x[1]["kind"] in ("slower", "too little gain")]
+        return max(found, key=lambda x: improve.best_gain(x[1]), default=None)
 
     def next_round(self, setup, only, shapes):
         """Pick a target and make the agent's folder."""
@@ -476,6 +489,7 @@ class Run:
             dict(chips=start["chips"], broken=sorted(broken), why=why, began=now())
             | dict(model=self.model, model_plain=start.get("model_plain"))
             | dict(model_sizes=self.model_now()[1] if self.model else None),
+            None if broken else self.almost(),
         )
 
     def close(self, folder, ended):
@@ -537,7 +551,7 @@ class Run:
         """The last rounds' own words, below what was there before. The next agent reads them."""
         head = "\n**From the last automatic run**\n"
         text = self.lessons.read_text(encoding="utf-8").split(head)[0].rstrip() + "\n" + head
-        for r in self.rounds()[-6:]:
+        for r in self.rounds()[-10:]:
             result = "accepted" if r["accepted"] else r["kind"] or "sent back"
             last = r["tries"][-1] if r["tries"] else {}
             text += f"- Round {r['round']}, {r['target']}: {r['idea'] or 'no idea'} ({result}). "

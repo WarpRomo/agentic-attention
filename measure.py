@@ -62,7 +62,8 @@ def measure(fn, shapes, versions, warm_up=1.5, rounds=12, copies=3):
     clocks, so versions take turns, run by run, and we compare runs right next to each other. And
     now and then a big buffer lands somewhere in memory that is twice as fast, for as long as it
     lives. So every version is compiled 3 times, with its own memory, and the middle one counts.
-    Last, what ran just before matters, so each version runs once untimed before it is timed.
+    Last, what ran just before matters, so each version runs once untimed before it is timed, and
+    the order is new in every round.
     """
     gc.collect()  # let go of the last program's memory: a full GPU gets 10 times slower
     Device[Device.DEFAULT].allocator.free_cache()
@@ -76,7 +77,10 @@ def measure(fn, shapes, versions, warm_up=1.5, rounds=12, copies=3):
     warm = time.time() + warm_up
     while time.time() < warm:
         run(jitted[name, copy], args)
-    times = np.array([[timed_twice(j, args)[1] for j in jitted.values()] for _ in range(rounds)])
+    times, every = np.zeros((rounds, len(jitted))), list(jitted.values())
+    for turn in times:
+        for i in np.random.permutation(len(every)):
+            turn[i] = timed_twice(every[i], args)[1]
     times = times.reshape(rounds, copies, len(versions))
     ms = np.median(np.median(times, axis=0), axis=0)
     speedup = np.median(np.median(times[..., :1] / times, axis=0), axis=0)

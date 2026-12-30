@@ -50,8 +50,9 @@ def fake_model(device, name, chunk, passes):
     if chunk == 32:
         return "not compiled after 120 seconds"
     ms, fast = 1024 / chunk**0.5, speed(passes) if passes else 0.5
-    code = dict(read=str(fast), write="same")
-    return dict(chunk=chunk, read=ms / fast, write=32.0, code=code, compile_seconds=1.0)
+    code = dict(read=str(fast), short="same", write="same")
+    times = dict(read=ms / fast, short=50.0, write=32.0)
+    return dict(chunk=chunk, **times, code=code, compile_seconds=1.0)
 
 
 def hand_in():
@@ -60,6 +61,7 @@ def hand_in():
         return subprocess.run(command, check=True)
     improve.check_on, improve.time_on = fake_checks, fake_times
     models.try_size, improve.busy = fake_model, lambda: None
+    improve.explain = lambda *_: "softmax took longer"
     improve.hand_in(folder)
 
 

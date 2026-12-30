@@ -19,6 +19,7 @@ import math
 import os
 import random
 import shutil
+import statistics
 import subprocess
 import sys
 import time
@@ -34,7 +35,11 @@ FASTER = 1.03  # accept a change that makes the practice programs this much fast
 FEWER = 10  # or saves this many lines without making them slower,
 SLOWEST = 0.97  # as long as no single program gets slower than this.
 RANDOM = 40  # random programs to check, new ones for every hand-in
-NOISE = 0.02  # a result this close to a limit, on either side, is timed again
+NOISE = 0.02  # a result this close to a limit, on either side, is timed in more fresh starts
+ALMOST = """- `almost/`: these same passes with the best change that was sent back, and `almost.md` \
+says why. Use what you like from it, or nothing.
+"""
+MORE = 4  # this many more. All of them count.
 SETUPS = {  # how many times an agent can hand in, whether it hears back, whether it gets lessons
     "one-shot": (1, False, False),
     "handoffs": (3, True, False),
@@ -42,8 +47,9 @@ SETUPS = {  # how many times an agent can hand in, whether it hears back, whethe
 }
 
 
-OR_MODEL = """ It is also accepted if `{name}` reads or writes at least 1.03x more tokens per \
-second. That model is what we want faster now."""
+OR_MODEL = """ It is also accepted if `{name}` gets at least 1.03x faster at reading a long prompt \
+({long} tokens), at reading a short one ({short} tokens, so in smaller chunks) or at writing, and none \
+of the three gets slower than 0.97x. That model is what we want faster now."""
 
 
 def lines(folder):
@@ -209,8 +215,26 @@ def report_broken(broken):
     return text
 
 
-def hand_off(run, chip, name, text, setup, passes_from, lessons=HERE / "lessons.md", more=None):
-    """Make the agent's folder. It gets copies, so nothing it does there can break the compiler."""
+def or_model(name):
+    import models
+
+    return OR_MODEL.format(name=name, long=f"{models.PROMPT:,}", short=models.SHORT)
+
+
+def best_gain(record):
+    """How much faster a hand-in made something, at best."""
+    model = record.get("model_result")
+    found = [*record.get("speedup", {}).values(), *(gains(model["ms"]).values() if model else [])]
+    return max(found, default=0)
+
+
+def hand_off(
+    run, chip, name, text, setup, passes_from, lessons=HERE / "lessons.md", more=None, almost=None
+):
+    """Make the agent's folder. It gets copies, so nothing it does there can break the compiler.
+
+    almost: (folder, record) of the best change to these same passes that was sent back.
+    """
     run.mkdir(parents=True, exist_ok=True)
     folder = run / f"handoff-{len(list(run.glob('handoff-*'))) + 1:02}"
     tries, hears_back, gets_lessons = SETUPS[setup]
@@ -219,14 +243,19 @@ def hand_off(run, chip, name, text, setup, passes_from, lessons=HERE / "lessons.
     shutil.copytree(passes_from, folder / "before")
     for file in ("compiler.py", "programs.py", "measure.py", "checks.py", "models.py"):
         shutil.copy(HERE / file, folder)
+    memory = "- `lessons.md`: what earlier agents learned. Read it before you plan anything.\n"
     if gets_lessons:
         shutil.copy(lessons, folder / "lessons.md")
+    if almost and gets_lessons:
+        shutil.copytree(almost[0], folder / "almost", ignore=shutil.ignore_patterns("__pycache__"))
+        said = f"{almost[1]['idea']}\n\n{almost[1]['reason']}\n{almost[1].get('kernels', '')}\n"
+        (folder / "almost.md").write_text(said, encoding="utf-8")
+        memory += ALMOST
     (folder / "report.md").write_text(text, encoding="utf-8")
     job = dict(chip=chip, program=name, setup=setup, tries=tries, hears_back=hears_back)
     job |= more or {}
     (folder / "job.json").write_text(json.dumps(job))
     prompt = (HERE / "prompt.md").read_text(encoding="utf-8")
-    memory = "- `lessons.md`: what earlier agents learned. Read it before you plan anything.\n"
     back = f"You can hand in {tries} times. If it isn't accepted, you hear exactly why."
     source = HERE / "tinygrad-source"  # a workspace has its own copy, see loop.py
     tinygrad = (
@@ -240,7 +269,7 @@ def hand_off(run, chip, name, text, setup, passes_from, lessons=HERE / "lessons.
     repair = "**First job: repair.** The passes you're getting fail some checks, and `report.md` "
     repair += "lists them. Fix the cause in the passes. This time a hand-in is accepted when every "
     repair += "check passes and no program gets slower, even if nothing gets faster.\n\n"
-    fill |= dict(or_model=OR_MODEL.format(name=job["model"]) if job.get("model") else "")
+    fill |= dict(or_model=or_model(job["model"]) if job.get("model") else "")
     fill |= dict(minutes=30 if job.get("model") else 10)
     fill |= dict(repair=repair if job.get("broken") else "")
     (folder / "prompt.md").write_text(prompt.format(**fill), encoding="utf-8")
@@ -264,10 +293,14 @@ def test(passes, before):
     new, old = compiler.saved(passes), compiler.saved(before)
     result = {}
     for name, (fn, shapes) in programs.PRACTICE.items():
-        ms, _ = measure.measure(fn, shapes, {"plain": [], "before": old, "after": new})
+        ways = {"before": old, "after": new, "plain": []}
+        ms, faster = measure.measure(fn, shapes, ways)
         if measure.same_code(fn, shapes, old, new):  # then any difference is noise
-            ms["after"] = ms["before"]
-        result[name] = {k: round(v, 4) for k, v in ms.items()}
+            ms["after"], faster["after"] = ms["before"], 1
+        # Runs next to each other had the same clocks, so their ratio says more than two medians.
+        result[name] = {k: round(v, 4) for k, v in ms.items()} | dict(
+            gain=round(faster["after"], 4)
+        )
     print("RESULT " + json.dumps(result))
 
 
@@ -302,7 +335,28 @@ def time_on(chip, after, before):
 
 
 def gains(times):
-    return {program: t["before"] / t["after"] for program, t in times.items()}
+    return {name: t.get("gain") or t["before"] / t["after"] for name, t in times.items()}
+
+
+def time_well(chip, after, before):
+    """time_on, and MORE fresh starts if it's a close call. Returns (times, problem, every start).
+
+    A whole start can be off by a few percent, so one start can't settle a close call. Here the median
+    of all of them counts. Timing it once more and forgetting the first would leave it to luck.
+    """
+    starts = []
+    for i in range(1 + MORE):
+        times, problem = time_on(chip, after, before)
+        if times is None:
+            return None, problem, starts
+        starts.append(times)
+        if i == 0 and not too_close(times):
+            break
+    middle = {
+        name: {k: round(statistics.median(s[name][k] for s in starts), 4) for k in t}
+        for name, t in starts[0].items()
+    }
+    return middle, None, starts
 
 
 def too_close(times):
@@ -350,10 +404,9 @@ def judge(work, after=None):
             reason = f"Wrong on {chip} in {many} (see checks.py):\n{shown}"
             return record | dict(accepted=False, kind="wrong answers", reason=reason)
     for chip in chips:
-        times, problem = time_on(chip, after, before)
-        if times and too_close(times):  # the same rule for everyone: time it again, and that counts
-            record.setdefault("first_timing", {})[chip] = times
-            times, problem = time_on(chip, after, before)
+        times, problem, starts = time_well(chip, after, before)
+        if len(starts) > 1:
+            record.setdefault("starts", {})[chip] = starts
         if times is None:
             reason = f"It failed on {chip}:\n{problem}"
             return record | dict(accepted=False, kind="crashed", reason=reason)
@@ -362,15 +415,10 @@ def judge(work, after=None):
     if job.get("model") and job["chip"] in chips:
         import models
 
-        def try_model():
-            both = {"before": before, "after": after}
-            known = {"before": job["model_sizes"]}
-            return models.compare(job["chip"], job["model"], both, known)
-
-        times, problem, sizes = try_model()
-        if times and too_close(times):
-            record["first_model_timing"] = times
-            times, problem, sizes = try_model()
+        both, known = {"before": before, "after": after}, {"before": job["model_sizes"]}
+        about = (job["chip"], job["model"], both, known)
+        times, problem, sizes, runs = models.compare(*about, close=too_close)
+        record["model_runs"] = runs
         if times is None:
             reason = f"{job['model']} failed on {job['chip']}: {problem}"
             return record | dict(accepted=False, kind="crashed", reason=reason)
@@ -383,11 +431,15 @@ def judge(work, after=None):
         c: round(average({p: t["plain"] / t["after"] for p, t in times.items()}), 4)
         for c, times in results.items()
     }
-    rows = [(c, p, t, t["before"] / t["after"]) for c, r in results.items() for p, t in r.items()]
-    rows += [(job["chip"], w, t, t["before"] / t["after"]) for w, t in model.items()]
-    slower = [f"{p} on {c}: {gain:.2f}x" for c, p, _, gain in rows if gain < SLOWEST]
+    rows = [(c, p, t, gains(r)[p]) for c, r in results.items() for p, t in r.items()]
+    rows += [(job["chip"], models.NAMES[w], t, gains(model)[w]) for w, t in model.items()]
+    slower = [
+        f"{p} on {c}: {gain:.3f}x, and the limit is {SLOWEST}x"
+        for c, p, _, gain in rows
+        if gain < SLOWEST
+    ]
     table = "\n".join(
-        f"{c:5}{p:24}{t['before']:8.2f} ms -> {t['after']:.2f} ms  {gain:.2f}x"
+        f"{c:5}{p:24}{t['before']:8.2f} ms -> {t['after']:.2f} ms  {gain:.3f}x"
         for c, p, t, gain in rows
     )
     best, worst = max(record["speedup"].values()), min(record["speedup"].values())
@@ -496,9 +548,8 @@ def reply(folder, record):
         return "Received. That was your one hand-in, so you're done."
     if record["accepted"]:
         return record["reason"]
-    return f"{record['reason']}\n{record.get('kernels', '')}\n" + (
-        f"You can hand in {left} more times." if left else "No more tries."
-    )
+    then = f"You can hand in {left} more times." if left else "No more tries."
+    return "\n".join(x for x in (record["reason"], record.get("kernels"), then) if x)
 
 
 def finish(folder, record):

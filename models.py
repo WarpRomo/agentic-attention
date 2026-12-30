@@ -16,6 +16,7 @@ import contextlib
 import hashlib
 import json
 import os
+import random
 import subprocess
 import sys
 import tempfile
@@ -31,8 +32,13 @@ import compiler
 
 CHUNKS = [16, 32, 64, 128]
 COMPILE = 120  # seconds one chunk size may take to compile. Longer isn't practical.
+TIMED = ("read", "short", "write")
 SLOWER = 1.15  # if known code is this much slower than last time, the times don't count
 PROMPT, ANSWER = 1024, 32  # tokens to read, and then to write
+SHORT = 120  # a prompt that doesn't fill a large chunk: 64 + 32 + 16 + 8 single tokens
+NAMES = dict(
+    read=f"reading {PROMPT} tokens", short=f"reading {SHORT} tokens", write=f"writing {ANSWER}"
+)
 MODELS = {  # from each model's config.json. Every fourth layer is normal attention.
     "qwen3.5-0.8b": dict(num_blocks=24, dim=1024, hidden_dim=3584, n_heads=8, n_kv_heads=2),
     "qwen3.5-4b-4-layers": None,  # held out
@@ -109,23 +115,30 @@ def prompt(count, vocabulary):
 
 
 class Reader:
-    """Reads a prompt in chunks and writes an answer, always with the likeliest next token."""
+    """Reads a prompt in chunks and writes an answer, always with the likeliest next token.
+
+    What is left after the last whole chunk goes in smaller chunks, and the very last tokens one by
+    one. With 128 at once, 1,000 tokens would otherwise end with 104 single ones, which took longer
+    than all the rest. Filling up the chunk isn't safe: a recurrent memory would remember the filling.
+    """
 
     def __init__(self, model, chunk):
         self.model, self.chunk, self.cold = model, chunk, Tensor([0.0])
-        self.read_chunk, self.write_one = TinyJit(model.forward), TinyJit(model.forward)
+        sizes = [chunk, *(c for c in reversed(CHUNKS) if c < chunk)] if chunk > 1 else []
+        self.readers = {size: TinyJit(model.forward) for size in sizes}
+        self.write_one = TinyJit(model.forward)
 
     def step(self, jitted, tokens, at):
         x = Tensor([tokens], dtype=dtypes.int32).realize()
         return jitted(x, self.cold, position(self.model, at))
 
     def read(self, tokens):
-        """Returns the next token. What is left after the last whole chunk goes one by one."""
-        whole = len(tokens) // self.chunk * self.chunk if self.chunk > 1 else 0
-        for at in range(0, whole, self.chunk):
-            out = self.step(self.read_chunk, tokens[at : at + self.chunk], at)
-        for at in range(whole, len(tokens)):
-            out = self.step(self.write_one, [tokens[at]], at)
+        """Returns the next token."""
+        at = 0
+        for size, jitted in [*self.readers.items(), (1, self.write_one)]:
+            while len(tokens) - at >= size:
+                out = self.step(jitted, tokens[at : at + size], at)
+                at += size
         return int(out.item())
 
     def write(self, token, at, count):
@@ -164,9 +177,10 @@ def clock(reader, tokens, repeats=5):
 
 
 def one_size(name, chunk, passes, lengths=()):
-    """Compile and time one chunk size. Runs in its own process.
+    """Compile and time one chunk size, and the smaller ones it needs. Runs in its own process.
 
-    lengths: other prompt lengths to read too. What doesn't fill a chunk is read one by one.
+    read: a prompt that fills whole chunks. short: one that doesn't, and needs every smaller size.
+    lengths: other prompt lengths to read too.
     """
     model = build(name)
     print("BUILT", flush=True)
@@ -176,13 +190,15 @@ def one_size(name, chunk, passes, lengths=()):
         begin = time.time()
         for at in range(3):  # tinygrad compiles for good on the second run
             reader.step(reader.write_one, tokens[:1], at).item()
-            if chunk > 1:
-                reader.step(reader.read_chunk, tokens[:chunk], at * chunk).item()
+            for size, jitted in reader.readers.items():
+                reader.step(jitted, tokens[:size], at * size).item()
         print(f"COMPILED {time.time() - begin:.1f}", flush=True)
     read, write = clock(reader, tokens)
     code = dict(write=fingerprint(reader.write_one))
-    code["read"] = fingerprint(reader.read_chunk) if chunk > 1 else code["write"]
-    result = dict(chunk=chunk, read=read, write=write, code=code)
+    codes = [fingerprint(j) for j in reader.readers.values()] or [code["write"]]
+    code |= dict(read=codes[0], short=[*codes, code["write"]])
+    short = clock(reader, tokens[:SHORT])[0]
+    result = dict(chunk=chunk, read=read, short=short, write=write, code=code)
     result["memory_gb"] = round(GlobalCounters.mem_used / 1e9, 3)  # weights, state and kernels' own
     if lengths:
         result["lengths"] = {n: clock(reader, tokens[:n], 3)[0] for n in lengths}
@@ -245,49 +261,64 @@ def best(sizes):
     )
 
 
-def compare(device, name, versions, known=None, repeats=3):
+def compare(device, name, versions, known=None, repeats=3, close=None):
     """Times in ms for reading and writing, for {version: folder of passes or None}.
 
     Every version gets its best chunk size. Then they take turns, each time in a new process.
     known has the result per chunk size for versions where we already looked for the best one.
+    close(times) says if a result is too near a limit. Then everyone gets twice as many runs more,
+    and all of them count. Returns the times, what went wrong, the results per size, and every run.
     """
     known = known or {}
     sizes = {v: known.get(v) or every_size(device, name, p) for v, p in versions.items()}
     fastest = {v: best(s) for v, s in sizes.items()}
     if missing := [v for v, r in fastest.items() if r is None]:
-        return None, f"No chunk size worked for {missing[0]}: {sizes[missing[0]]}", sizes
-    for _ in range(5):
-        runs = {v: [] for v in versions}
-        for _ in range(repeats):
-            for v, passes in versions.items():
-                again = try_size(device, name, fastest[v]["chunk"], passes)
+        return None, f"No chunk size worked for {missing[0]}: {sizes[missing[0]]}", sizes, {}
+    runs, order = {w: {v: [] for v in versions} for w in TIMED}, list(versions)
+
+    def run(times):
+        """Every version so many times, in a new order each time. Returns a problem or None."""
+        for _ in range(times):
+            random.shuffle(order)
+            for v in order:
+                again = try_size(device, name, fastest[v]["chunk"], versions[v])
                 if isinstance(again, str):
-                    return None, f"{v}, chunks of {fastest[v]['chunk']}: {again}", sizes
-                runs[v].append(again)
-        times = {
-            what: {v: round(float(np.median([r[what] for r in runs[v]])), 4) for v in versions}
-            for what in ("read", "write")
-        }
+                    return f"{v}, chunks of {fastest[v]['chunk']}: {again}"
+                for what in TIMED:
+                    runs[what][v].append(round(again[what], 3))
+        return None
+
+    def middle():
+        times = {w: {v: round(float(np.median(r)), 4) for v, r in runs[w].items()} for w in TIMED}
+        if {"before", "after"} <= set(versions):  # the same code can't be faster or slower
+            old, new = (fastest[v]["code"] for v in ("before", "after"))
+            for what in [w for w in TIMED if old[w] == new[w]]:
+                times[what]["after"] = times[what]["before"]
+        return times
+
+    for _ in range(5):
+        for what in TIMED:
+            runs[what] = {v: [] for v in versions}
+        if problem := run(repeats):
+            return None, problem, sizes, runs
+        times = middle()
         # The same code as last time should take as long as last time.
         slow = max((times[w][v] / fastest[v][w] for v in known for w in times), default=1)
         if slow < SLOWER:
             break
         print(f"{slow:.2f}x as slow as last time, so something disturbed it. Again.", flush=True)
     else:
-        return None, "The times kept changing. Is something else using the GPU?", sizes
-    if {"before", "after"} <= set(versions):  # the same code can't be faster or slower
-        old, new = fastest["before"], fastest["after"]
-        for what in times:
-            if old["code"][what] == new["code"][what] and (
-                what == "write" or old["chunk"] == new["chunk"]
-            ):
-                times[what]["after"] = times[what]["before"]
-    return times, None, sizes
+        return None, "The times kept changing. Is something else using the GPU?", sizes, runs
+    if close and close(times):
+        if problem := run(2 * repeats):
+            return None, problem, sizes, runs
+        times = middle()
+    return times, None, sizes, runs
 
 
 def per_second(times):
     """Tokens per second from the times of compare()."""
-    count = dict(read=PROMPT, write=ANSWER)
+    count = dict(read=PROMPT, short=SHORT, write=ANSWER)
     return {w: {v: round(count[w] * 1000 / ms, 1) for v, ms in t.items()} for w, t in times.items()}
 
 
@@ -410,7 +441,7 @@ def same_text(path, chunk, passes, count=64):
         with compiler.use(used, strict=True):
             for i, text in enumerate(texts):
                 tokens = words.encode(text)
-                left = len(tokens) % chunk  # there should be some, because they go one by one
+                left = len(tokens) % chunk  # there should be some, for the smaller chunks
                 assert len(tokens) > 2 * chunk and left, f"{len(tokens)} tokens don't fit {chunk}"
                 first = reader.read(tokens)
                 found[version, i] = [first, *reader.write(first, len(tokens), count - 1)]
@@ -419,7 +450,7 @@ def same_text(path, chunk, passes, count=64):
             read, write = clock(reader, long)
             speed = f"reads {PROMPT / read * 1000:.0f} and writes {ANSWER / write * 1000:.1f}"
             print(f"{version}, {reader.chunk} at once: {speed} tokens per second", flush=True)
-        code[version] = [fingerprint(j) for j in (reader.read_chunk, reader.write_one)]
+        code[version] = [fingerprint(reader.readers[reader.chunk]), fingerprint(reader.write_one)]
     same = 0
     for i, text in enumerate(TEXTS):
         plain, ours = found["plain", i], found["ours", i]
