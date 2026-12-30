@@ -159,6 +159,7 @@ flowchart TB
 | [passes/](passes), [history/](history) | The passes, now and after each accepted round |
 | [compiler.py](compiler.py) | Hooks the passes into tinygrad |
 | [checks.py](checks.py), [measure.py](measure.py) | Correctness and timing |
+| [npu.py](npu.py) | Optional and early: the same programs on an Intel NPU |
 | [programs.py](programs.py), [models.py](models.py) | Practice programs and whole models |
 | [held_out.py](held_out.py), [evaluate.py](evaluate.py) | Programs agents never get, and the final tests |
 

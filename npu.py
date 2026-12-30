@@ -1,0 +1,495 @@
+"""Run attention on an Intel NPU, by handing tinygrad's graph to Intel's own compiler (OpenVINO).
+
+    python npu.py                      check and time the practice programs that fit
+    python npu.py gated-deltanet-16    only these
+    python npu.py --device CPU         the same through OpenVINO, on another device
+    python npu.py --check              everything in checks.py that can be translated
+
+An NPU runs whole matrix multiplies, not kernels with loops and lanes. So here tinygrad only makes
+the graph, and of our passes only the `graph` function is used. translate() turns the graph into a
+list of OpenVINO operations. npu_runner.py builds and runs it, and needs only OpenVINO and
+NumPy, because it may have to run elsewhere: WSL can't see the NPU, so there it runs in Python on
+Windows. Set NPU_PYTHON to that Python, for example /mnt/c/openvino/Scripts/python.exe.
+"""
+
+import argparse
+import itertools
+import json
+import math
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
+from tinygrad import dtypes
+from tinygrad.uop.ops import GroupOp, Ops, UOp
+
+import compiler
+
+HERE = Path(__file__).resolve().parent
+TYPES = {dtypes.half: "f16", dtypes.float: "f32", dtypes.bool: "boolean", dtypes.int: "i32"}
+FLOATS = (dtypes.half, dtypes.float)
+SAME = {Ops.STAGE, Ops.DETACH, Ops.CONTIGUOUS_BACKWARD}  # these change nothing about the numbers
+ONE_TO_ONE = {
+    Ops.ADD: "add",
+    Ops.SUB: "subtract",
+    Ops.MUL: "multiply",
+    Ops.MAX: "maximum",
+    Ops.CMPLT: "less",
+    Ops.CMPEQ: "equal",
+    Ops.CMPNE: "not_equal",
+    Ops.AND: "logical_and",
+    Ops.OR: "logical_or",
+    Ops.XOR: "logical_xor",
+    Ops.WHERE: "select",
+    Ops.SQRT: "sqrt",
+    Ops.SIN: "sin",
+    Ops.NEG: "negative",
+}
+FOR_BOOLS = {Ops.AND, Ops.OR, Ops.XOR}
+
+
+# ---- from tinygrad's graph to a list of operations
+
+
+class Translation:
+    """steps is the list. Every step is [operation, numbers of the steps it reads, more arguments].
+
+    A value that repeats along a dimension is kept once, with size 1 there, because OpenVINO repeats
+    it by itself. That also shows which sums of products are matrix multiplies. `held` is the size
+    a value really has, next to the shape that tinygrad thinks it has.
+    """
+
+    def __init__(self, inputs):
+        self.steps, self.known = [], {}
+        for u in inputs:
+            self.known[u] = self.add("parameter", [], [list(u.shape), TYPES[u.dtype]]), u.shape
+
+    def add(self, name, reads, more=()):
+        self.steps.append([name, reads, list(more)])
+        return len(self.steps) - 1
+
+    def constant(self, value, dtype):
+        """Numbers in the code can have a weak type, which adapts to others. Use 32 bits then."""
+        return self.add("constant", [], [value, TYPES.get(dtype, "f32")])
+
+    def reshape(self, at, old, new):
+        return at if tuple(old) == tuple(new) else self.add("reshape", [at], [list(new), False])
+
+    def permute(self, at, order):
+        same = list(order) == list(range(len(order)))
+        return at if same else self.add("transpose", [at], [list(order)])
+
+    def full(self, u):
+        """The value with nothing left out."""
+        at, held = self.value(u)
+        return at if held == u.shape else self.add("broadcast", [at], [list(u.shape)])
+
+    def value(self, u):
+        """(number of the step, held) for a node of tinygrad's graph."""
+        for x in u.toposort(gate=lambda x: x not in self.known):  # no deep recursion
+            if x not in self.known and x._shape is not None and not is_only_a_shape(x):
+                self.known[x] = self.work_out(x)
+        return self.known[u]
+
+    def work_out(self, u):
+        if u.op in SAME:
+            return self.known[u.src[0]]
+        if u.op is Ops.CONST:
+            return None, ()  # its type depends on who uses it
+        if u.op is Ops.CAST:
+            return self.typed(u.src[0], u.dtype), self.known[u.src[0]][1]
+        if u.op in GroupOp.Movement:
+            return self.move(u)
+        if u.op is Ops.REDUCE:
+            return self.reduce(u)
+        if u.op is Ops.STACK:
+            return self.stack(u)
+        if u.op in (Ops.RECIP, Ops.EXP2, Ops.LOG2):
+            at, held = self.typed(u.src[0], u.dtype), self.known[u.src[0]][1]
+            if u.op is Ops.RECIP:
+                return self.together("divide", [self.constant(1, u.dtype), at], [(), held])
+            by = self.constant(math.log(2), u.dtype)
+            if u.op is Ops.EXP2:
+                at, held = self.together("multiply", [at, by], [held, ()])
+                return self.together("exp", [at], [held])
+            at, held = self.together("log", [at], [held])
+            return self.together("divide", [at, by], [held, ()])
+        if u.op in ONE_TO_ONE and (u.op not in FOR_BOOLS or u.dtype is dtypes.bool):
+            return self.elementwise(u)
+        raise NotImplementedError(f"{u.op} with {u.dtype} isn't translated for the NPU yet")
+
+    def typed(self, u, dtype):
+        """The value as this type."""
+        dtype = dtype if dtype in TYPES else dtypes.float
+        if u.op is Ops.CONST:
+            return self.constant(u.arg, dtype)
+        at = self.known[u][0]
+        return at if u.dtype is dtype else self.add("convert", [at], [TYPES[dtype]])
+
+    def elementwise(self, u):
+        types = [s.dtype for s in u.src if s.op is not Ops.CONST and s.dtype is not dtypes.bool]
+        dtype = next((d for d in [*types, u.dtype] if d in TYPES), dtypes.float)
+        want = [dtype] * len(u.src)
+        if u.op is Ops.WHERE:
+            want = [dtypes.bool, u.dtype, u.dtype]
+        elif u.op in FOR_BOOLS:
+            want = [dtypes.bool] * 2
+        reads = [self.typed(*x) for x in zip(u.src, want, strict=True)]
+        return self.together(ONE_TO_ONE[u.op], reads, [self.known[s][1] for s in u.src])
+
+    def together(self, name, reads, shapes):
+        """An operation on every number, with as few dimensions as possible.
+
+        Neighbouring dimensions are merged if they repeat in the same values. Intel's compiler
+        (2026.5.1) can mix up the first two otherwise: it gives wrong answers for exp(x * 0.7) + 1
+        of size (2, 2, 16), but not of size (4, 16).
+        """
+        held = np.broadcast_shapes(*shapes)
+        shapes = [(1,) * (len(held) - len(s)) + tuple(s) for s in shapes]
+        groups = []
+        for i in (i for i, size in enumerate(held) if size > 1):
+            repeats = [s[i] == 1 for s in shapes]
+            if groups and groups[-1][0] == repeats:
+                groups[-1][1].append(i)
+            else:
+                groups.append((repeats, [i]))
+        if len(groups) == 1 and len(axes := groups[0][1]) > 1:  # keep rows, for cutting it up
+            groups = [(None, axes[:-1]), (None, axes[-1:])]
+        small = lambda s: [math.prod(s[i] for i in axes) for _, axes in groups]  # noqa: E731
+        reads = [self.reshape(at, s, small(s)) for at, s in zip(reads, shapes, strict=True)]
+        return self.reshape(self.add(name, reads), small(held), held), held
+
+    def stack(self, u):
+        """Values next to each other, along a new first dimension."""
+        held = np.broadcast_shapes(*(self.known[s][1] for s in u.src))
+        parts = []
+        for s in u.src:
+            at = self.typed(s, u.dtype)
+            if self.known[s][1] != held:
+                at = self.add("broadcast", [at], [list(held)])
+            parts.append(self.reshape(at, held, (1, *held)))
+        return self.add("concat", parts), (len(parts), *held)
+
+    def move(self, u):
+        source = u.src[0]
+        at, held = self.known[source]
+        if at is None:
+            at = self.constant(source.arg, u.dtype)
+        if u.op is Ops.EXPAND:  # new dimensions in front
+            new = (1,) * len(u.marg) + held
+            return self.reshape(at, held, new), new
+        if u.op is Ops.PERMUTE:
+            return self.permute(at, u.marg), tuple(held[i] for i in u.marg)
+        if u.op is Ops.RESHAPE:
+            new = reshaped(source.shape, held, u.shape)
+            if new is None:
+                at, held, new = self.full(source), source.shape, u.shape
+            return self.reshape(at, held, new), new
+        if u.op is Ops.SHRINK:
+            cut = [i for i, (_, size) in enumerate(u.marg) if held[i] != size and held[i] > 1]
+            new = tuple(1 if h == 1 else size for h, (_, size) in zip(held, u.marg, strict=True))
+            if not cut:
+                return at, new
+            begin = [u.marg[i][0] for i in cut]
+            end = [u.marg[i][0] + u.marg[i][1] for i in cut]
+            return self.add("slice", [at], [begin, end, [1] * len(cut), cut]), new
+        at = self.full(source)
+        before = [begin for begin, _ in u.marg]
+        after = [size - b - s for (b, size), s in zip(u.marg, source.shape, strict=True)]
+        if u.dtype is dtypes.bool:  # OpenVINO doesn't pad these
+            at = self.add("pad", [self.add("convert", [at], ["i32"])], [before, after, "constant"])
+            return self.add("convert", [at], ["boolean"]), u.shape
+        return self.add("pad", [at], [before, after, "constant"]), u.shape
+
+    # ---- sums
+
+    def reduce(self, u):
+        """A sum or maximum over the first dimensions, which disappear."""
+        kind, count = u.arg
+        source = u.src[0]
+        axes = list(range(len(source.shape)))
+        while source.op is Ops.PERMUTE or is_only_rounding(source):  # look at the numbers before
+            if source.op is Ops.PERMUTE:
+                axes = [source.marg[i] for i in axes]
+            source = source.src[0]
+        summed, kept = axes[:count], axes[count:]
+        if kind is Ops.ADD and source.op is Ops.MUL and u.dtype in FLOATS:
+            if (found := self.multiply_tables(source, summed, kept, u.dtype)) is not None:
+                return found
+        name = {Ops.ADD: "reduce_sum", Ops.MAX: "reduce_max"}.get(kind)
+        if name is None:
+            raise NotImplementedError(f"reducing with {kind} isn't translated for the NPU yet")
+        at, held = self.typed(source, u.dtype), self.known[source][1]
+        # As few dimensions as possible, for the same reason as in `together`. The sum stays where
+        # it is, because a transpose just before it also gave wrong answers.
+        groups = [(k, list(g)) for k, g in itertools.groupby(range(len(held)), summed.__contains__)]
+        at = self.reshape(at, held, [math.prod(held[i] for i in g) for _, g in groups])
+        at = self.add(name, [at], [[i for i, (k, _) in enumerate(groups) if k], False])
+        left, order = (
+            [i for i in range(len(held)) if i in kept],
+            [sorted(kept).index(i) for i in kept],
+        )
+        now = [math.prod(held[i] for i in g) for k, g in groups if not k]
+        at = self.permute(self.reshape(at, now, [held[i] for i in left]), order)
+        held, times = (
+            tuple(held[i] for i in kept),
+            math.prod(source.shape[i] for i in summed if held[i] == 1),
+        )
+        if kind is Ops.ADD and times > 1:  # a repeated value was only added once
+            return self.together("multiply", [at, self.constant(times, u.dtype)], [held, ()])
+        return at, held
+
+    def multiply_tables(self, product, summed, kept, dtype):
+        """sum(a * b) over some dimensions as a matrix multiply. None if it isn't one.
+
+        The answer has the dimensions in `kept`, in that order.
+        """
+        shape = product.shape
+        factors = [
+            (f, (1,) * (len(shape) - len(self.known[f][1])) + self.known[f][1])
+            for f in split(product)
+        ]
+        inside = [f for f in factors if any(f[1][i] > 1 for i in summed)]
+        # What doesn't change along the sum goes outside: (a @ b) * scale. It's less work, and
+        # Intel's compiler (2026.5.1) gives wrong answers for some tables that are scaled first.
+        outside = [f for f in factors if f not in inside]
+        if len(inside) != 2:
+            return None
+        (a, in_a), (b, in_b) = inside
+        both = [i for i in range(len(shape)) if in_a[i] > 1 and in_b[i] > 1]
+        joined = [i for i in both if i in summed]
+        if not joined or any(shape[i] > 1 and i not in both for i in summed):
+            return None
+        batch = [i for i in kept if i in both or in_a[i] == in_b[i] == 1]
+        rows = [i for i in kept if in_a[i] > 1 and i not in both]
+        columns = [i for i in kept if in_b[i] > 1 and i not in both]
+        flat = {i: (in_a[i] if in_a[i] > 1 else in_b[i]) for i in range(len(shape))}
+        size = lambda axes: math.prod(flat[i] for i in axes)  # noqa: E731
+        lead = [size(batch)]  # one batch dimension
+
+        def side(f, held, first, second):
+            order = batch + first + second
+            order += [i for i in range(len(shape)) if i not in order]  # all of size 1
+            at = self.reshape(self.typed(f, dtype), self.known[f][1], held)
+            at, now = self.permute(at, order), [held[i] for i in order]
+            return self.reshape(at, now, [*lead, size(first), size(second)])
+
+        at = self.add(
+            "matmul", [side(a, in_a, rows, joined), side(b, in_b, joined, columns)], [False, False]
+        )
+        order = batch + rows + columns
+        at = self.reshape(at, [*lead, size(rows), size(columns)], [flat[i] for i in order])
+        at = self.permute(at, [order.index(i) for i in kept])
+        held = tuple(flat[i] for i in kept)
+        for f, h in outside:
+            scale = self.reshape(self.typed(f, dtype), self.known[f][1], h)
+            scale, h = self.permute(scale, [*summed, *kept]), [h[i] for i in kept]
+            scale = self.reshape(scale, [1] * len(summed) + h, h)
+            at, held = self.together("multiply", [at, scale], [held, tuple(h)])
+        return at, held
+
+
+def is_only_a_shape(u):
+    return u.op is Ops.STACK and u.dtype in (dtypes.weakint, dtypes.void)
+
+
+def is_only_rounding(u):
+    return u.op is Ops.CAST and {u.dtype, u.src[0].dtype} <= set(FLOATS)
+
+
+def without_stores(graph):
+    """tinygrad fills new memory with a constant before it reads it. Read the constant instead."""
+    stored = {}
+    for u in graph.toposort():
+        if u.op is Ops.AFTER and len(u.src) == 2 and u.src[1].op is Ops.STORE:
+            if u.src[1].src[0] is u.src[0]:
+                stored[u] = u.src[1].src[1]
+    return graph.substitute(stored) if stored else graph
+
+
+def split(product):
+    """The factors of a product."""
+    return [f for s in product.src for f in (split(s) if s.op is Ops.MUL else [s])]
+
+
+def reshaped(old, held, new):
+    """A reshape of a value that is kept once where it repeats. None if it can't stay so."""
+    if tuple(held) == tuple(old):
+        return tuple(new)
+    result, i, j = [], 0, 0
+    while i < len(old) or j < len(new):  # the smallest groups of dimensions that match
+        first_i, first_j, a, b = i, j, 1, 1
+        while True:
+            if a <= b and i < len(old) and (a < b or i == first_i):
+                a, i = a * old[i], i + 1
+            elif j < len(new) and (b < a or j == first_j):
+                b, j = b * new[j], j + 1
+            else:
+                break
+        group = held[first_i:i]
+        if math.prod(group) == math.prod(old[first_i:i]):
+            result += new[first_j:j]
+        elif math.prod(group) == 1:
+            result += [1] * (j - first_j)
+        else:
+            return None
+    return tuple(result)
+
+
+def translate(fn, args, passes=()):
+    """The steps for fn(*args), the numbers of the steps with its answers."""
+    out = fn(*args)
+    outs = out if isinstance(out, tuple) else (out,)
+    graph = UOp.sink(*(t.uop for t in outs))
+    for p in passes:
+        if "NPU" in p.CHIPS and (new := compiler.attempt(p, "graph", (graph,), True)) is not None:
+            graph = new
+    graph = without_stores(graph)
+    t = Translation([a.uop for a in args])
+    return t.steps, [t.full(u) for u in graph.src]
+
+
+# ---- running it
+
+
+class Runner:
+    """npu_runner.py in its own process. It keeps running, because starting it takes seconds."""
+
+    def __init__(self, device="NPU", python=None):
+        python = python or os.environ.get("NPU_PYTHON", sys.executable)
+        self.folder = tempfile.TemporaryDirectory(dir=shared_folder(python), prefix="npu-")
+        self.path, self.on_windows = Path(self.folder.name), str(python).endswith(".exe")
+        command = [python, self.seen(HERE / "npu_runner.py"), device]
+        pipes = dict(stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        self.process = subprocess.Popen(command, **pipes)
+
+    def seen(self, path):
+        """A path the way the runner's Python writes it."""
+        if not self.on_windows:
+            return str(path)
+        command = ["wslpath", "-w", str(path)]
+        return subprocess.run(command, capture_output=True, text=True, check=True).stdout.strip()
+
+    def __call__(self, steps, outs, args, calls=0):
+        """Returns (answers, ms per call). It only times with calls > 0."""
+        np.savez(self.path / "in.npz", *args)
+        job = dict(steps=steps, outs=outs, calls=calls, folder=self.seen(self.path))
+        self.process.stdin.write(json.dumps(job) + "\n")
+        self.process.stdin.flush()
+        line = self.process.stdout.readline()
+        if not line:
+            raise RuntimeError(f"The NPU runner stopped, exit code {self.process.wait()}")
+        found = json.loads(line)
+        if "problem" in found:
+            raise RuntimeError(found["problem"])
+        with np.load(self.path / "out.npz") as file:
+            return [file[k] for k in file.files], found["ms"]
+
+    def close(self):
+        self.process.stdin.close()
+        self.process.wait(timeout=30)
+        self.folder.cleanup()
+
+
+def shared_folder(python):
+    """Where both sides can reach files quickly. Python on Windows can read this repo's folder."""
+    if not str(python).endswith(".exe"):
+        return None
+    (HERE / "work").mkdir(exist_ok=True)
+    return HERE / "work"
+
+
+def answers(fn, args, passes, runner, calls=0):
+    """What the NPU makes of fn(*args), as one row of numbers like measure.answer, and ms per call."""
+    found, ms = runner(*translate(fn, args, passes), [a.numpy() for a in args], calls)
+    return np.concatenate([x.astype("f4").ravel() for x in found]), ms
+
+
+EXTREME = ("large", "huge", "infinity", "nan", "zeros", "every size", "one large", "overflow")
+
+
+def check(runner, passes, part, parts):
+    """The checks of checks.py. The exact answer and plain tinygrad's come from the GPU, as always.
+
+    The NPU works in 16 bits throughout, also where a program asks for 32, and doesn't keep every
+    infinity and NaN. So its error may be as large as plain tinygrad's in 16 bits, and checks with
+    extreme numbers are counted on their own.
+    """
+    import checks
+    import programs
+    from measure import answer
+
+    ordinary, extreme, skipped = [0, 0], [0, 0], 0  # right, wrong
+    for i, (name, fn, make, _) in enumerate(checks.everything(programs.SMALL)):
+        if i % parts != part - 1:
+            continue
+        args, count = make(0), extreme if any(x in name for x in EXTREME) else ordinary
+        try:
+            found = answers(fn, args, passes, runner)[0]
+        except (NotImplementedError, KeyError) as problem:
+            skipped += 1
+            print(f"SKIP   {name}: {str(problem)[:100]}", flush=True)
+            continue
+        except RuntimeError as problem:
+            count[1] += 1
+            print(f"WRONG  {name}: it stopped with {str(problem)[:100]}", flush=True)
+            continue
+        plain, exact = (
+            answer(fn, [a.cast(d).realize() if a.dtype in FLOATS else a for a in args])
+            for d in FLOATS
+        )
+        problem = checks.wrong(found, plain, exact)
+        count[problem is not None] += 1
+        if problem:
+            print(f"WRONG  {name}: {problem}", flush=True)
+    print(f"ordinary numbers: {ordinary[0]} right, {ordinary[1]} wrong")
+    print(f"beyond 16 bits, infinity, NaN or only zeros: {extreme[0]} right, {extreme[1]} wrong")
+    print(f"not translated: {skipped}")
+
+
+def main():
+    import checks
+    import programs
+
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("programs", nargs="*")
+    parser.add_argument("--device", default="NPU", help="NPU, GPU or CPU")
+    parser.add_argument("--passes", type=Path, default=HERE / "passes")
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--part", default="1/1", help="with --check: 2/4 does the second quarter")
+    parser.add_argument("--calls", type=int, default=50)
+    a = parser.parse_args()
+    suite = programs.PRACTICE | programs.SMALL
+    runner, passes = Runner(a.device), compiler.saved(a.passes)
+    if a.check:
+        return check(runner, passes, *map(int, a.part.split("/")))
+    for name in a.programs or programs.SMALL:
+        fn, shapes = suite[name]
+        args, row = programs.inputs(shapes), f"{name:24}"
+        exact = np.concatenate(
+            [x.ravel() for x in map(np.asarray, tuple_of(fn(*(t.float() for t in args))))]
+        )
+        for way, used in (("plain", []), ("ours", passes)):
+            try:
+                found, ms = answers(fn, args, used, runner, a.calls)
+            except (NotImplementedError, RuntimeError) as problem:
+                row += f"  {way}: {str(problem).splitlines()[0][:90]}"
+                continue
+            off = checks.typical(found - exact) / checks.typical(exact)
+            right = f"off by {off:.1e}" if off < 0.01 else f"WRONG ({off:.1e})"
+            row += f"  {way}: {right}" + (f", {ms:.3f} ms" if a.calls else "")
+        print(row, flush=True)
+    runner.close()
+
+
+def tuple_of(out):
+    return [t.numpy() for t in (out if isinstance(out, tuple) else (out,))]
+
+
+if __name__ == "__main__":
+    main()

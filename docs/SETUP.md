@@ -58,3 +58,22 @@ round, and don't show agents the result: `python evaluate.py --chip nvidia --onl
 **A whole language model.** With `--model qwen3.5-0.8b`, the loop tries to make that model read and write faster. It
 builds the model with random weights, so there is nothing to download. See [models.py](../models.py). A
 change is judged on a long prompt, a short one and writing.
+
+## Intel NPU (optional, early)
+
+[npu.py](../npu.py) runs the same attention programs on the NPU in recent Intel laptops. It hands tinygrad's graph to
+Intel's own compiler, OpenVINO, so the passes that write kernels don't apply there. None of our passes targets the NPU yet.
+
+```
+pip install openvino numpy          # in Python on Windows if you use WSL, which can't see the NPU
+export NPU_PYTHON=/mnt/c/<that environment>/Scripts/python.exe     # only in WSL
+DEV=CL python npu.py                # check and time the programs, next to each other
+DEV=CL python npu.py --check        # the checks that can be translated
+```
+
+- **Right answers.** All 15 small programs give right answers, tested with OpenVINO 2026.5.1 on a Core Ultra 7 255HX. The
+  NPU works in 16 bits throughout, so very large numbers overflow, and it doesn't keep every infinity and NaN.
+- **Wrong answers from Intel's compiler.** It got some steps wrong when a table had two leading dimensions, such as batch
+  and heads. The translation merges dimensions to avoid that. So trust a new program only after checking it.
+- **Not translated yet.** Sizes that change while a program runs, and memory that is written in place. That includes the
+  language models.
