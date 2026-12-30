@@ -88,17 +88,19 @@ def test_only_a_real_gain_is_accepted(tmp_path, monkeypatch, after, accepted):
 
 
 @pytest.mark.parametrize("second, accepted", [(9.0, True), (11.0, False)], ids=["fine", "slower"])
-def test_a_close_call_is_timed_again_and_that_counts(tmp_path, monkeypatch, second, accepted):
+def test_a_close_call_gets_more_starts_and_the_middle_counts(
+    tmp_path, monkeypatch, second, accepted
+):
     folder = handoff(tmp_path)
     (folder / "passes" / "a.py").write_text('CHIPS = ("CL",)  # changed\n')
-    timings = iter([10.4, second])  # the first one is 0.96x, just under the limit
+    timings = iter([10.4] + [second] * improve.MORE)  # first 0.96x, just under the limit
 
     def time_on(*_):
         return {"x": dict(plain=20.0, before=10.0, after=next(timings))}, None
 
     monkeypatch.setattr(improve, "time_on", time_on)
     record = improve.judge(folder)
-    assert record["accepted"] is accepted and record["first_timing"]
+    assert record["accepted"] is accepted and len(record["starts"]["CL"]) == 1 + improve.MORE
 
 
 def test_a_change_is_checked_on_every_chip_that_uses_its_code(tmp_path, monkeypatch):
