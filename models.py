@@ -150,7 +150,19 @@ def fingerprint(jitted):
     return seen.hexdigest()
 
 
-def one_size(name, chunk, passes, repeats=5):
+def clock(reader, tokens, repeats=5):
+    """Median ms to read these tokens, and to write an answer after them."""
+    times = []
+    for _ in range(repeats + 1):
+        begin = time.perf_counter()
+        token = reader.read(tokens)
+        middle = time.perf_counter()
+        reader.write(token, len(tokens), ANSWER)
+        times.append((middle - begin, time.perf_counter() - middle))
+    return np.median(np.array(times[1:]) * 1000, axis=0).tolist()
+
+
+def one_size(name, chunk, passes):
     """Compile and time one chunk size. Runs in its own process."""
     model = build(name)
     print("BUILT", flush=True)
@@ -163,14 +175,7 @@ def one_size(name, chunk, passes, repeats=5):
             if chunk > 1:
                 reader.step(reader.read_chunk, tokens[:chunk], at * chunk).item()
         print(f"COMPILED {time.time() - begin:.1f}", flush=True)
-    times = []
-    for _ in range(repeats + 1):
-        begin = time.perf_counter()
-        token = reader.read(tokens)
-        middle = time.perf_counter()
-        reader.write(token, PROMPT, ANSWER)
-        times.append((middle - begin, time.perf_counter() - middle))
-    read, write = np.median(np.array(times[1:]) * 1000, axis=0).tolist()
+    read, write = clock(reader, tokens)
     code = dict(write=fingerprint(reader.write_one))
     code["read"] = fingerprint(reader.read_chunk) if chunk > 1 else code["write"]
     print("RESULT " + json.dumps(dict(chunk=chunk, read=read, write=write, code=code)))
@@ -363,33 +368,61 @@ TEXTS = [  # all longer than 32 tokens
 ]
 
 
+FIRST = (  # comes before a text that has to be longer
+    "The town had a market every Tuesday. Farmers came before sunrise with carts of apples, onions "
+    "and cheese, and by noon most of it was gone. The baker kept a list of who owed what, written "
+    "in pencil on the back of an old map. Nobody had ever seen him rub out a name. In the winter "
+    "the square was empty except for the fountain, which froze from the edges inward, so that "
+    "children could guess the date from the size of the hole in the ice. An engineer from the "
+    "railway once measured it for a month. She drew a curve, compared it with the thermometer at "
+    "the station, and found that the fountain was right more often than the forecast. The mayor "
+    "had her drawing framed. It hung in the hall between a stuffed owl and a clock that ran four "
+    "minutes fast, and visitors were always told about all three."
+)
+
+
 def same_text(path, chunk, passes, count=64):
-    """Read a few texts with the real weights, and write on, in plain tinygrad and with passes."""
+    """Read a few texts with the real weights, and write on, in plain tinygrad and with passes.
+
+    Plain tinygrad reads at most 16 tokens at once, because larger chunks take too long to compile.
+    For large chunks other texts come before each one, so that it's long enough.
+    """
     from tinygrad.llm.tokenizer import SimpleTokenizer
 
     model, about = Transformer.from_gguf(path, max_context=2048, realize=True)
     ready(model)
     words = SimpleTokenizer.from_gguf_kv(about)
-    found, code = {}, {}
+    found, code, texts = {}, {}, TEXTS
+    if chunk > CHUNKS[0]:
+        around = [TEXTS[i + 1 :] + TEXTS[: i + 1] for i in range(len(TEXTS))]
+        texts = ["\n\n".join([FIRST, *x]) for x in around]
     for version, used in (("plain", []), ("ours", passes)):
-        reader = Reader(model, chunk)
+        reader = Reader(model, chunk if used else min(chunk, CHUNKS[0]))
         with compiler.use(used, strict=True):
-            for i, text in enumerate(TEXTS):
+            for i, text in enumerate(texts):
                 tokens = words.encode(text)
-                assert len(tokens) >= 2 * chunk, f"{text!r} is too short for chunks of {chunk}"
+                left = len(tokens) % chunk  # there should be some, because they go one by one
+                assert len(tokens) > 2 * chunk and left, f"{len(tokens)} tokens don't fit {chunk}"
                 first = reader.read(tokens)
                 found[version, i] = [first, *reader.write(first, len(tokens), count - 1)]
+            long = words.encode("\n\n".join(TEXTS * 9))[:PROMPT]
+            assert len(long) == PROMPT
+            read, write = clock(reader, long)
+            speed = f"reads {PROMPT / read * 1000:.0f} and writes {ANSWER / write * 1000:.1f}"
+            print(f"{version}, {reader.chunk} at once: {speed} tokens per second", flush=True)
         code[version] = [fingerprint(j) for j in (reader.read_chunk, reader.write_one)]
     same = 0
     for i, text in enumerate(TEXTS):
         plain, ours = found["plain", i], found["ours", i]
         alike = next((n for n in range(count) if plain[n] != ours[n]), count)
         same += alike == count
-        print(f"{text!r}\n  plain: {words.decode(plain)!r}")
+        print(f"...{text[-160:]!r}\n  plain: {words.decode(plain)!r}")
         print("  ours:  the same" if alike == count else f"  ours:  {words.decode(ours)!r}")
         if alike < count:
             print(f"  The first {alike} of {count} tokens are the same.")
     print(f"{same} of {len(TEXTS)} texts are the same, {count} tokens each, read {chunk} at once.")
+    if chunk > CHUNKS[0]:
+        print(f"Plain tinygrad read them {CHUNKS[0]} at once.")
     changed = [n for n, a, b in zip(("reading", "writing"), *code.values(), strict=True) if a != b]
     print(f"Our passes changed the code for: {', '.join(changed) or 'nothing'}.")
 
