@@ -542,7 +542,7 @@ class Run:
             last = r["tries"][-1] if r["tries"] else {}
             text += f"- Round {r['round']}, {r['target']}: {r['idea'] or 'no idea'} ({result}). "
             text += f"The loop measured: {ideas.measured(last)}.\n"
-            bullets = [x.strip().removeprefix("- ") for x in r["lesson"].splitlines()]
+            bullets = [x.strip().removeprefix("- ").strip() for x in r["lesson"].splitlines()]
             text += "".join(f"  - {shorten(x)}\n" for x in [x for x in bullets if x][:4])
         self.lessons.write_text(text, encoding="utf-8", newline="\n")
 

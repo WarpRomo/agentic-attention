@@ -6,6 +6,8 @@
     python evaluate.py --chip intel --held-out           the programs agents never saw. Run it last.
     python evaluate.py --chip nvidia --model qwen3.5-0.8b --before history/8-repair --held-out
                                                          a whole language model, before and after
+    python evaluate.py --chip nvidia --model qwen3.5-0.8b --only history
+                                                         the same model after every round
 
 correct   everything in checks.py: all types, odd sizes, masks, bad inputs and 200 random programs
 fast      wall-clock time next to plain tinygrad, its BEAM search and PyTorch
@@ -183,6 +185,41 @@ def models_too(chip, name, passes, before, held_out):
     return result
 
 
+LENGTHS = [100, 1000]  # prompts that don't fill their last chunk
+
+
+def model_history(chip, name, starts=5):
+    """The model after every accepted round, at every chunk size, in several fresh starts.
+
+    One start can be off by a few percent as a whole. So the versions run in a new random order each
+    time, and we keep every result. Sizes that don't compile are only tried once.
+    """
+    import random
+
+    import improve
+    import models
+
+    ways = {"plain": None} | {v.name: v for v in sorted((HERE / "history").glob("*qwen*"))}
+    ways["before"] = HERE / "history" / "8-repair"
+    todo = [(way, chunk) for way in ways for chunk in models.CHUNKS]
+    found, failed = {way: {} for way in ways}, set()
+    for start in range(starts):
+        random.Random(start).shuffle(todo)
+        for way, chunk in todo:
+            if (way, chunk) in failed:
+                continue
+            with improve.gpu():
+                one = models.try_size(DEVICES[chip], name, chunk, ways[way], LENGTHS)
+            if isinstance(one, str):
+                failed.add((way, chunk))
+                found[way][chunk] = one
+                continue
+            del one["code"], one["chunk"]
+            found[way].setdefault(chunk, []).append(one)
+            print(start, way, chunk, round(one["read"], 1), round(one["write"], 1), flush=True)
+    return found
+
+
 def versions(chip):
     import importlib.metadata
 
@@ -222,6 +259,8 @@ def main():
 
     compiler.open_chip(a.chip)
 
+    if a.model and a.only == ["history"]:
+        return save(a, {"history": model_history(a.chip, a.model)}, ["history"])
     if a.model:
         about = (a.chip, a.model, a.passes, a.before or a.passes, a.held_out)
         return save(a, models_too(*about), ["models"])

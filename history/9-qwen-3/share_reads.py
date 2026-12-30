@@ -1,0 +1,115 @@
+"""Multiply with a matrix in full precision, and read every number of it only once.
+
+Matrix units only take 16-bit numbers. When one side has 32 bits, like in the layers of a language
+model, tinygrad uses plain loops: every lane reads its own few rows, and reads them again for every
+token. So most of the time goes into waiting for memory. Here:
+
+- Lanes stand side by side along a row, so together they read whole lines of memory.
+- A lane keeps what it read, and uses it for a few rows and a few tokens at once.
+- With many rows, 8 lanes share a row and join their sums. With few rows there would be too few
+  teams to keep the memory busy, so then all 32 lanes share one.
+- The number of rows can be a variable, like the keys a language model remembers so far. Then it is
+  rounded up to a multiple of 16. The extra rows repeat the last one and are never written.
+"""
+
+from tinygrad.codegen.opt import Opt, OptOps
+from tinygrad.dtype import dtypes
+from tinygrad.helpers import prod, round_up
+from tinygrad.uop.ops import AxisType, Ops
+
+CHIPS = ["CUDA"]
+STEP = 4  # neighbouring numbers one lane takes at a time
+BUSY = 256  # teams of 32 lanes that are enough to keep the memory busy
+ROUND = 16  # rows of a team: 4 per lane, and 4 groups of 8 lanes
+
+
+def plan(k):
+    if len(k.reduceops) != 1 or len(k.reduce_ranges) != 1:
+        return False
+    along = next(iter(k.reduce_ranges))
+    outputs = [r for r in k.rngs if r is not along]
+    product = k.reduceops[0].src[0]
+    product = product.src[0] if product.op is Ops.CAST else product
+    if product.dtype is not dtypes.float or along.src[0].op is not Ops.CONST:
+        return False
+    growing = any(varies(r) for r in outputs)
+    if growing and (product.op is not Ops.MUL or not can_round_up(k, outputs)):
+        return False
+    reads = [b.src[1].get_idx().simplify() for b in k.bufs if along in b.ranges]
+    if not reads or any(along not in i.split_uop(Ops.ADD) for i in reads):
+        return False  # neighbours along the sum have to be neighbours in memory
+    if any(r.axis_type is not AxisType.GLOBAL for r in outputs):
+        return False
+
+    # The largest input is the matrix. Its rows share the other inputs, and `tokens` share it.
+    matrix = max(reads, key=lambda i: prod(r.vmax + 1 for r in i.ranges))
+    rows = [r for r in outputs if r in matrix.ranges and any(r not in i.ranges for i in reads)]
+    tokens = [r for r in outputs if r not in matrix.ranges]
+    if not rows:
+        return False
+
+    def several(axis, sizes):
+        """Let a lane do a few steps of this loop at once. Returns what is left, and how many."""
+        if varies(axis):
+            return k.shift_to(rounded_up(k, axis), sizes[0], AxisType.UPCAST)[0], sizes[0]
+        size = axis.vmax + 1
+        few = next((n for n in sizes if round_up(size, n) <= 1.1 * size), 1)
+        if few == 1:
+            return axis, 1
+        if size % few:  # the extra steps do nothing
+            axis = k.apply_opt(Opt(OptOps.PADTO, k.rngs.index(axis), few))
+        return k.shift_to(axis, few, AxisType.UPCAST)[0], few
+
+    def longest(axes):
+        return max(axes, key=lambda r: r.vmax)
+
+    row, at_once = several(longest(rows), (4, 2))
+    if tokens:
+        at_once *= several(longest(tokens), (8, 4, 2))[1]
+    teams = prod(r.vmax + 1 for r in outputs) // (4 * at_once)
+    lanes = 8 if (teams >= BUSY or growing) and row.src[0].divides(4) is not None else 32
+    least = lanes * STEP * (1 if growing else 2)
+    if along.src[0].divides(lanes * STEP) is None or along.vmax + 1 < least:
+        return False
+    rest, _ = k.shift_to(along, STEP, AxisType.UPCAST)
+    k.shift_to(rest, lanes, AxisType.LOCAL)
+    if lanes == 8:
+        k.shift_to(row, 4, AxisType.LOCAL)
+    # A GPU counts teams in 3 directions, so tinygrad multiplies the last loops if there are more. It
+    # can't launch a kernel when one of those varies, so a loop that varies goes first.
+    teams = [r for r in k.rngs if r.axis_type is AxisType.GLOBAL]
+    last = next((r for r in reversed(teams) if varies(r)), None)
+    if last is not None and last is not teams[0]:
+        k.apply_opt(Opt(OptOps.SWAP, k.rngs.index(last), k.rngs.index(teams[0])))
+    return True
+
+
+def varies(axis):
+    return axis.src[0].op is not Ops.CONST
+
+
+def can_round_up(k, outputs):
+    """Is everything a plain store into a table, and is there always at least one row?"""
+    stores = [end.src[0] for end in k.ast.src if end.op is Ops.END]
+    plain = all(s.op is Ops.STORE and s.src[0].op is Ops.INDEX for s in stores)
+    sizes = [r.src[0] for r in outputs if varies(r)]
+    return plain and len(stores) == len(k.ast.src) and all(s.vmin > 0 for s in sizes)
+
+
+def rounded_up(k, axis):
+    """Make a loop of variable length a multiple of ROUND long, and return it."""
+    size = axis.src[0]
+    longer = axis.replace(src=((size + (ROUND - 1)) // ROUND * ROUND,))
+    real = longer < size
+    ends = []
+    for end in k.ast.src:
+        place, value, *others = end.src[0].src
+        table, index = place.src
+        spot = index.get_idx().substitute({axis: longer})
+        allowed = index.get_valid().substitute({axis: longer}) & real
+        # Past the end we work out the last row again, so we never read outside a table.
+        value = value.substitute({axis: real.where(longer, size - 1)})
+        store = end.src[0].replace(src=(table.index(spot.valid(allowed)), value, *others))
+        ends.append(end.replace(src=(store, *(longer if r is axis else r for r in end.src[1:]))))
+    k.ast = k.ast.replace(src=tuple(ends))
+    return longer

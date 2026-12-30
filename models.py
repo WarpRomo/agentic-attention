@@ -24,6 +24,7 @@ from pathlib import Path
 
 import numpy as np
 from tinygrad import Tensor, TinyJit, UOp, dtypes, nn
+from tinygrad.helpers import GlobalCounters
 from tinygrad.llm.model import SSMConfig, Transformer, TransformerConfig
 
 import compiler
@@ -162,8 +163,11 @@ def clock(reader, tokens, repeats=5):
     return np.median(np.array(times[1:]) * 1000, axis=0).tolist()
 
 
-def one_size(name, chunk, passes):
-    """Compile and time one chunk size. Runs in its own process."""
+def one_size(name, chunk, passes, lengths=()):
+    """Compile and time one chunk size. Runs in its own process.
+
+    lengths: other prompt lengths to read too. What doesn't fill a chunk is read one by one.
+    """
     model = build(name)
     print("BUILT", flush=True)
     tokens = prompt(PROMPT, model.config.vocab_size)
@@ -178,14 +182,18 @@ def one_size(name, chunk, passes):
     read, write = clock(reader, tokens)
     code = dict(write=fingerprint(reader.write_one))
     code["read"] = fingerprint(reader.read_chunk) if chunk > 1 else code["write"]
-    print("RESULT " + json.dumps(dict(chunk=chunk, read=read, write=write, code=code)))
+    result = dict(chunk=chunk, read=read, write=write, code=code)
+    result["memory_gb"] = round(GlobalCounters.mem_used / 1e9, 3)  # weights, state and kernels' own
+    if lengths:
+        result["lengths"] = {n: clock(reader, tokens[:n], 3)[0] for n in lengths}
+    print("RESULT " + json.dumps(result))
 
 
-def try_size(device, name, chunk, passes):
+def try_size(device, name, chunk, passes, lengths=()):
     """one_size in a new process, on a quiet GPU. Returns its result, or what went wrong."""
     import improve
 
-    return improve.undisturbed(lambda: run_size(device, name, chunk, passes))
+    return improve.undisturbed(lambda: run_size(device, name, chunk, passes, lengths))
 
 
 def so_far(output):
@@ -193,8 +201,9 @@ def so_far(output):
     return os.pread(output.fileno(), os.fstat(output.fileno()).st_size, 0).decode(errors="replace")
 
 
-def run_size(device, name, chunk, passes):
+def run_size(device, name, chunk, passes, lengths=()):
     command = [sys.executable, __file__, name, "--chunk", str(chunk)]
+    command += ["--lengths", *map(str, lengths)] if lengths else []
     command += ["--passes", str(passes)] if passes else ["--plain"]
     env = os.environ | {"DEV": device, "TUPLE_ORDER": "0"}  # else Python gives up on big kernels
     with tempfile.TemporaryFile("w+", encoding="utf-8") as output:
@@ -435,6 +444,9 @@ def main():
     parser.add_argument("--passes", type=Path, default=compiler.HERE / "passes")
     parser.add_argument("--plain", action="store_true")
     parser.add_argument("--chunk", type=int, help="only this size, in this process")
+    parser.add_argument(
+        "--lengths", type=int, nargs="+", default=[], help="with --chunk: also these"
+    )
     parser.add_argument("--weights", type=Path, help="a .gguf file, to compare the text it writes")
     a = parser.parse_args()
     passes = None if a.plain else a.passes
@@ -442,7 +454,7 @@ def main():
         return same_text(a.weights, a.chunk or 16, compiler.saved(passes) if passes else [])
     if a.chunk:
         with contextlib.suppress(KeyboardInterrupt):
-            one_size(a.model, a.chunk, compiler.saved(passes) if passes else [])
+            one_size(a.model, a.chunk, compiler.saved(passes) if passes else [], a.lengths)
         return
     sizes = every_size(os.environ["DEV"], a.model, passes, [1, *CHUNKS])
     print(show_sizes(sizes))

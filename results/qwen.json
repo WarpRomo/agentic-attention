@@ -1,0 +1,1049 @@
+{
+ "chip": "CUDA",
+ "agent": "harness",
+ "limits": {
+  "rounds": 8,
+  "max_tokens": 2000000,
+  "minutes": 90,
+  "patience": 2
+ },
+ "stopped": "another round like the biggest one would pass the token limit",
+ "finished": "2026-12-30 07:57:29 -0800",
+ "total": {
+  "rounds": 7,
+  "rounds_accepted": 6,
+  "tries": 12,
+  "tries_accepted": 6,
+  "sent_back": {
+   "slower": 1,
+   "crashed": 1,
+   "too little gain": 3,
+   "wrong answers": 1
+  },
+  "tokens": 1710697,
+  "cache_reads": 0,
+  "dollars_estimate": 0.0,
+  "tokens_exact": null
+ },
+ "what_tokens_include": "What the user's own coding agent reported for each subagent. How it counts isn't known. A round's transcript has a second count from the subagent's log, if there is one. Tokens spent outside the loop, for example on building it, are not included.",
+ "human_steps": [
+  {
+   "time": "2026-12-30 02:14:49 -0800",
+   "what": "started the run"
+  },
+  {
+   "time": "2026-12-30 03:05:24 -0800",
+   "what": "Between rounds 1 and 2: updated the loop so both chips are checked at once, checking stops after 8 mistakes, and it waits less between timings. The rules for accepting didn't change."
+  },
+  {
+   "time": "2026-12-30 05:06:53 -0800",
+   "what": "judged handoff-02 again: a game was using the GPU while it was timed, and the loop's check for that let it through"
+  },
+  {
+   "time": "2026-12-30 05:08:44 -0800",
+   "what": "In round 2: sent the agent the new verdict, because it had stopped after the first one. Also updated the loop, so that a hand-in judged again leaves the other tries."
+  },
+  {
+   "time": "2026-12-30 05:49:05 -0800",
+   "what": "Between rounds 3 and 4: added a tiny Qwen with shared key heads to the checks, because round 3's agent pointed out that nothing checked that case. The accepted passes give right answers there. The rules for accepting didn't change."
+  },
+  {
+   "time": "2026-12-30 07:33:25 -0800",
+   "what": "Between rounds 6 and 7: added 28 checks of a 32-bit times 16-bit layer (huge, tiny, infinite and NaN numbers), because round 6's agent pointed out that nothing tested its fallback. The accepted passes give right answers there on both chips. The rules for accepting didn't change."
+  },
+  {
+   "time": "2026-12-30 07:57:28 -0800",
+   "what": "Between rounds 7 and 8: added 16 checks of a norm followed by a layer at full size, because round 7's agent pointed out that its plan for several sums was only checked at small sizes. The accepted passes give right answers there on both chips. The rules for accepting didn't change."
+  }
+ ],
+ "broken_at_start": {},
+ "speed_at_start": 4.126,
+ "model": {
+  "model": "qwen3.5-0.8b",
+  "default_speed": {
+   "read": 51.5,
+   "write": 44.7
+  },
+  "plain_speed": {
+   "read": 237.2,
+   "write": 45.1
+  },
+  "speed": {
+   "read": 237.8,
+   "write": 44.7
+  }
+ },
+ "rounds": [
+  {
+   "round": 1,
+   "target": "qwen3.5-0.8b",
+   "why": "reads 237.8 and writes 44.7 tokens per second",
+   "accepted": true,
+   "kind": "accepted",
+   "reason": "Accepted.\nCUDA normal                      0.83 ms -> 0.83 ms  1.00x\nCUDA normal-small-heads          0.87 ms -> 0.87 ms  1.00x\nCUDA causal                      0.94 ms -> 0.94 ms  1.00x\nCUDA sliding-window              0.93 ms -> 0.93 ms  1.00x\nCUDA grouped-query               0.84 ms -> 0.84 ms  1.00x\nCUDA linear                      0.50 ms -> 0.50 ms  1.00x\nCUDA gated-deltanet-token        0.24 ms -> 0.24 ms  1.00x\nCUDA causal-1000-tokens          1.16 ms -> 1.16 ms  1.00x\nCUDA read                     4362.15 ms -> 1914.62 ms  2.28x\nCUDA write                     719.51 ms -> 409.32 ms  1.76x",
+   "idea": "Full-precision matrix multiplies: lanes share rows and reuse every read",
+   "kept": "handoff-01/try-1",
+   "over_plain": 4.1406,
+   "gain": 1.0,
+   "model_result": {
+    "ms": {
+     "read": {
+      "before": 4362.1498,
+      "after": 1914.6187,
+      "plain": 4316.42
+     },
+     "write": {
+      "before": 719.5071,
+      "after": 409.3213,
+      "plain": 708.8261
+     }
+    },
+    "sizes": {
+     "16": {
+      "chunk": 16,
+      "read": 1911.8868200002908,
+      "write": 410.6301949996123,
+      "code": {
+       "write": "99e0bcf913a9593ecf6ac2bf74b7b733507665e529925a1bb717517c64e2539b",
+       "read": "ce10108cbfe0aecf5041ab7d95ce3506838a52449ac9fee97aa312ec3f10c007"
+      },
+      "compile_seconds": 14.2
+     },
+     "32": "not compiled after 120 seconds"
+    }
+   },
+   "tries": [
+    {
+     "number": 1,
+     "idea": "Full-precision matrix multiplies: lanes share rows and reuse every read",
+     "accepted": true,
+     "kind": "accepted",
+     "reason": "Accepted.\nCUDA normal                      0.83 ms -> 0.83 ms  1.00x\nCUDA normal-small-heads          0.87 ms -> 0.87 ms  1.00x\nCUDA causal                      0.94 ms -> 0.94 ms  1.00x\nCUDA sliding-window              0.93 ms -> 0.93 ms  1.00x\nCUDA grouped-query               0.84 ms -> 0.84 ms  1.00x\nCUDA linear                      0.50 ms -> 0.50 ms  1.00x\nCUDA gated-deltanet-token        0.24 ms -> 0.24 ms  1.00x\nCUDA causal-1000-tokens          1.16 ms -> 1.16 ms  1.00x\nCUDA read                     4362.15 ms -> 1914.62 ms  2.28x\nCUDA write                     719.51 ms -> 409.32 ms  1.76x",
+     "speedup": {
+      "CUDA": 1.0
+     },
+     "over_plain": {
+      "CUDA": 4.1406
+     },
+     "tokens_per_second": {
+      "read": {
+       "before": 234.7,
+       "after": 534.8,
+       "plain": 237.2
+      },
+      "write": {
+       "before": 44.5,
+       "after": 78.2,
+       "plain": 45.1
+      }
+     },
+     "time": "2026-12-30 03:04:35 -0800"
+    }
+   ],
+   "sessions": 0,
+   "used": {
+    "tokens": 226276,
+    "cache_reads": 0,
+    "dollars_estimate": 0.0,
+    "known": true,
+    "exact": true,
+    "transcript": {
+     "tokens": 699983,
+     "cache_reads": 1808051,
+     "dollars_estimate": 0.0,
+     "known": true,
+     "exact": false
+    },
+    "looked": []
+   },
+   "began": "2026-12-30 02:41:59 -0800",
+   "ended": "2026-12-30 03:05:26 -0800",
+   "lesson": "- *Share reads in full precision* (`share_reads`, NVIDIA). The layers of a language model multiply 32-bit numbers with 16-bit weights, so matrix units don't fit and plain loops took most of the time. Lanes now stand side by side along a row, and each reuses what it read for up to 4 rows and 8 tokens. Qwen3.5-0.8B reads 2.28x and writes 1.76x faster. The practice programs didn't change: they use 16 bits.\n- My guess at why, from reading the code and not measured separately: too few reads were under way at once, and weights were read again for every token. That is why it picks 8 or 32 lanes per row by the number of teams. The limits (256 teams, 4 rows, 8 tokens) are estimates that nobody has tuned.\n- An odd number of tokens (19 in the convolution step: 3 old and 16 new) is padded to 20 with `PADTO`, so lanes can still share. It is only done if it adds at most 10% work.\n- Not tried: rounding the 32-bit side to 16 bits for the matrix units. It could overflow and loses precision. Still open: the Gated DeltaNet steps (many sums in one kernel, so this pass skips them), chunks of 32 tokens that take over 120 s to compile, and Intel.",
+   "speed_after": 4.126,
+   "model_after": {
+    "read": 541.8,
+    "write": 78.6
+   }
+  },
+  {
+   "round": 2,
+   "target": "qwen3.5-0.8b",
+   "why": "reads 541.8 and writes 78.6 tokens per second",
+   "accepted": true,
+   "kind": "accepted",
+   "reason": "Accepted.\nCUDA normal                      0.85 ms -> 0.85 ms  1.00x\nCUDA normal-small-heads          0.88 ms -> 0.88 ms  1.00x\nCUDA causal                      0.93 ms -> 0.93 ms  1.00x\nCUDA sliding-window              0.94 ms -> 0.94 ms  1.00x\nCUDA grouped-query               0.86 ms -> 0.86 ms  1.00x\nCUDA linear                      0.49 ms -> 0.49 ms  1.00x\nCUDA gated-deltanet-token        0.23 ms -> 0.23 ms  1.00x\nCUDA causal-1000-tokens          1.18 ms -> 1.18 ms  1.00x\nCUDA read                     1820.03 ms -> 456.26 ms  3.99x\nCUDA write                     396.22 ms -> 396.22 ms  1.00x",
+   "idea": "Recurrent attention in one kernel, with its memory kept in registers",
+   "kept": "handoff-02/try-2",
+   "over_plain": 4.2093,
+   "gain": 1.0,
+   "model_result": {
+    "ms": {
+     "read": {
+      "before": 1820.0295,
+      "after": 456.2615,
+      "plain": 4316.42
+     },
+     "write": {
+      "before": 396.2219,
+      "after": 396.2219,
+      "plain": 708.8261
+     }
+    },
+    "sizes": {
+     "16": {
+      "chunk": 16,
+      "read": 1032.8034629992544,
+      "write": 425.3996349998488,
+      "code": {
+       "write": "99e0bcf913a9593ecf6ac2bf74b7b733507665e529925a1bb717517c64e2539b",
+       "read": "ecccaef86d36b45efe58664f380aaac5cb659da87506b05def2e514c9e71d55f"
+      },
+      "compile_seconds": 10.2
+     },
+     "32": {
+      "chunk": 32,
+      "read": 682.9289329998574,
+      "write": 405.4366039999877,
+      "code": {
+       "write": "99e0bcf913a9593ecf6ac2bf74b7b733507665e529925a1bb717517c64e2539b",
+       "read": "c2b324ba2ed8d6b2747da54bdfdc8745ee4d7456c9616c6f19f31330134e2344"
+      },
+      "compile_seconds": 11.6
+     },
+     "64": {
+      "chunk": 64,
+      "read": 520.3635840007337,
+      "write": 412.28586499983066,
+      "code": {
+       "write": "99e0bcf913a9593ecf6ac2bf74b7b733507665e529925a1bb717517c64e2539b",
+       "read": "0ed229a0ededd75a43b3d6f470186db819908ee3c46d7ff746e66dd9b30348fb"
+      },
+      "compile_seconds": 14.2
+     },
+     "128": {
+      "chunk": 128,
+      "read": 467.1758269996644,
+      "write": 412.6263799998924,
+      "code": {
+       "write": "99e0bcf913a9593ecf6ac2bf74b7b733507665e529925a1bb717517c64e2539b",
+       "read": "2a4ce74478b084ac432ac6dbd2baf42d20ef9e3c2eafa4d72946042055826d4a"
+      },
+      "compile_seconds": 19.3
+     }
+    }
+   },
+   "tries": [
+    {
+     "number": 1,
+     "idea": "Recurrent attention in one kernel, with its memory kept in registers",
+     "accepted": false,
+     "kind": "slower",
+     "reason": "Something got slower: write on CUDA: 0.97x.\nCUDA normal                      1.97 ms -> 1.97 ms  1.00x\nCUDA normal-small-heads          1.98 ms -> 1.98 ms  1.00x\nCUDA causal                      1.98 ms -> 1.98 ms  1.00x\nCUDA sliding-window              2.38 ms -> 2.38 ms  1.00x\nCUDA grouped-query               2.11 ms -> 2.11 ms  1.00x\nCUDA linear                      0.91 ms -> 0.91 ms  1.00x\nCUDA gated-deltanet-token        0.45 ms -> 0.45 ms  1.00x\nCUDA causal-1000-tokens          2.85 ms -> 2.85 ms  1.00x\nCUDA read                     1892.39 ms -> 462.18 ms  4.09x\nCUDA write                     407.53 ms -> 421.94 ms  0.97x",
+     "speedup": {
+      "CUDA": 1.0
+     },
+     "over_plain": {
+      "CUDA": 4.3749
+     },
+     "tokens_per_second": {
+      "read": {
+       "before": 541.1,
+       "after": 2215.6,
+       "plain": 237.2
+      },
+      "write": {
+       "before": 78.5,
+       "after": 75.8,
+       "plain": 45.1
+      }
+     },
+     "checks": {
+      "first_random_program": 775559,
+      "count": {
+       "CUDA": 255
+      }
+     },
+     "time": "2026-12-30 03:43:26 -0800"
+    },
+    {
+     "number": 2,
+     "idea": "Recurrent attention in one kernel, with its memory kept in registers",
+     "accepted": true,
+     "kind": "accepted",
+     "reason": "Accepted.\nCUDA normal                      0.85 ms -> 0.85 ms  1.00x\nCUDA normal-small-heads          0.88 ms -> 0.88 ms  1.00x\nCUDA causal                      0.93 ms -> 0.93 ms  1.00x\nCUDA sliding-window              0.94 ms -> 0.94 ms  1.00x\nCUDA grouped-query               0.86 ms -> 0.86 ms  1.00x\nCUDA linear                      0.49 ms -> 0.49 ms  1.00x\nCUDA gated-deltanet-token        0.23 ms -> 0.23 ms  1.00x\nCUDA causal-1000-tokens          1.18 ms -> 1.18 ms  1.00x\nCUDA read                     1820.03 ms -> 456.26 ms  3.99x\nCUDA write                     396.22 ms -> 396.22 ms  1.00x",
+     "speedup": {
+      "CUDA": 1.0
+     },
+     "over_plain": {
+      "CUDA": 4.2093
+     },
+     "tokens_per_second": {
+      "read": {
+       "before": 562.6,
+       "after": 2244.3,
+       "plain": 237.2
+      },
+      "write": {
+       "before": 80.8,
+       "after": 80.8,
+       "plain": 45.1
+      }
+     },
+     "checks": {
+      "first_random_program": 675660,
+      "count": {
+       "CUDA": 255
+      }
+     },
+     "time": "2026-12-30 05:18:13 -0800"
+    }
+   ],
+   "sessions": 0,
+   "used": {
+    "tokens": 337899,
+    "cache_reads": 0,
+    "dollars_estimate": 0.0,
+    "known": true,
+    "exact": true,
+    "transcript": {
+     "tokens": 1351544,
+     "cache_reads": 4351771,
+     "dollars_estimate": 0.0,
+     "known": true,
+     "exact": false
+    },
+    "looked": []
+   },
+   "began": "2026-12-30 03:06:25 -0800",
+   "ended": "2026-12-30 05:18:40 -0800",
+   "lesson": "- *Recurrent attention in one kernel* (`recurrent`, NVIDIA). tinygrad worked out the memory table again from the start for every few tokens. Now 8 lanes share a row, keep it in registers through all tokens and join sums in local memory. Reading went from 1820 to 456 ms for 1,024 tokens (3.99x): about 1.8x at 16 tokens at once, the rest because chunks of 32, 64 and 128 now compile, in 12 to 19 s.\n- With one token at a time it made writing slower (0.97x), so it needs two tokens or more. My guess at why: nothing is worked out twice then, and the old table is first copied by a kernel of its own, because it depends on whether the text just started. Reading that table directly would save the copy, also when reading a prompt. Not tried.\n- Reads have to wait for the step before them (`.after(...)`). The reason is from reading the code, not measured: tinygrad puts loads as early as it can, so all tokens' keys would fill the registers.\n- Sums down columns, as in `gated-deltanet-token`, never matched in the first version. Why is not known, and that part was removed. Check \"before\" against the report: a game made the first run look like 7x.",
+   "speed_after": 4.126,
+   "model_after": {
+    "read": 2161.2,
+    "write": 78.6
+   }
+  },
+  {
+   "round": 3,
+   "target": "qwen3.5-0.8b",
+   "why": "reads 2161.2 and writes 78.6 tokens per second",
+   "accepted": true,
+   "kind": "accepted",
+   "reason": "Accepted.\nCUDA normal                      0.85 ms -> 0.85 ms  1.00x\nCUDA normal-small-heads          0.88 ms -> 0.88 ms  1.00x\nCUDA causal                      0.94 ms -> 0.94 ms  1.00x\nCUDA sliding-window              0.96 ms -> 0.96 ms  1.00x\nCUDA grouped-query               0.86 ms -> 0.86 ms  1.00x\nCUDA linear                      0.51 ms -> 0.51 ms  1.00x\nCUDA gated-deltanet-token        0.23 ms -> 0.23 ms  1.00x\nCUDA causal-1000-tokens          1.19 ms -> 1.19 ms  1.00x\nCUDA read                      466.73 ms -> 385.75 ms  1.21x\nCUDA write                     422.15 ms -> 414.55 ms  1.02x",
+   "idea": "Untangle heads from growing lengths, so full-precision attention scores share reads",
+   "kept": "handoff-03/try-2",
+   "over_plain": 4.1885,
+   "gain": 1.0,
+   "model_result": {
+    "ms": {
+     "read": {
+      "before": 466.7318,
+      "after": 385.7455,
+      "plain": 4316.42
+     },
+     "write": {
+      "before": 422.1529,
+      "after": 414.5509,
+      "plain": 708.8261
+     }
+    },
+    "sizes": {
+     "16": {
+      "chunk": 16,
+      "read": 916.1481540013483,
+      "write": 391.66261900027166,
+      "code": {
+       "write": "b87d09aef7556a8ec56d1370e7e53997a863f04d57b118ffd58008cce1875320",
+       "read": "67a78724a80c78baf591a8ba31bc63414b9518ea80378873d4a0ed632bf0e38f"
+      },
+      "compile_seconds": 10.3
+     },
+     "32": {
+      "chunk": 32,
+      "read": 633.8303280008404,
+      "write": 424.6682809989579,
+      "code": {
+       "write": "b87d09aef7556a8ec56d1370e7e53997a863f04d57b118ffd58008cce1875320",
+       "read": "851544e354f6ac0b8d98ae5979a0cb8beb90a17ddef3f26bb0cba5a0f54106a2"
+      },
+      "compile_seconds": 11.4
+     },
+     "64": {
+      "chunk": 64,
+      "read": 454.3318689993612,
+      "write": 437.7336320012546,
+      "code": {
+       "write": "b87d09aef7556a8ec56d1370e7e53997a863f04d57b118ffd58008cce1875320",
+       "read": "34eb032a0710416cfccca0f3da5077ce70cabc3036ed238a6e7e2b22cc1ffaba"
+      },
+      "compile_seconds": 14.8
+     },
+     "128": {
+      "chunk": 128,
+      "read": 397.24720400045044,
+      "write": 461.51016099975095,
+      "code": {
+       "write": "b87d09aef7556a8ec56d1370e7e53997a863f04d57b118ffd58008cce1875320",
+       "read": "8fede65f324c62d1e247675731d7804b942c70ae847d6fc1a9b5d3926a7b30bd"
+      },
+      "compile_seconds": 19.6
+     }
+    }
+   },
+   "tries": [
+    {
+     "number": 1,
+     "idea": "Untangle heads from growing lengths, so full-precision attention scores share reads",
+     "accepted": false,
+     "kind": "crashed",
+     "reason": "qwen3.5-0.8b failed on CUDA: No chunk size worked for after: {16: 'crashed: <python>/lib/python3.12/site-packages/tinygrad/renderer/llvmir.py\", line 219, in _render_kernel     raise RuntimeError(f\"failed to render {u.op} with {u.dtype} srcs {[x.dtype for x in u.src]}\") RuntimeError: failed to render Ops.MULACC with dtypes.i32 srcs [dtypes.i32, dtypes.i32, dtypes.i32]'}",
+     "checks": {
+      "first_random_program": 956294,
+      "count": {
+       "CUDA": 255
+      }
+     },
+     "time": "2026-12-30 05:30:43 -0800"
+    },
+    {
+     "number": 2,
+     "idea": "Untangle heads from growing lengths, so full-precision attention scores share reads",
+     "accepted": true,
+     "kind": "accepted",
+     "reason": "Accepted.\nCUDA normal                      0.85 ms -> 0.85 ms  1.00x\nCUDA normal-small-heads          0.88 ms -> 0.88 ms  1.00x\nCUDA causal                      0.94 ms -> 0.94 ms  1.00x\nCUDA sliding-window              0.96 ms -> 0.96 ms  1.00x\nCUDA grouped-query               0.86 ms -> 0.86 ms  1.00x\nCUDA linear                      0.51 ms -> 0.51 ms  1.00x\nCUDA gated-deltanet-token        0.23 ms -> 0.23 ms  1.00x\nCUDA causal-1000-tokens          1.19 ms -> 1.19 ms  1.00x\nCUDA read                      466.73 ms -> 385.75 ms  1.21x\nCUDA write                     422.15 ms -> 414.55 ms  1.02x",
+     "speedup": {
+      "CUDA": 1.0
+     },
+     "over_plain": {
+      "CUDA": 4.1885
+     },
+     "tokens_per_second": {
+      "read": {
+       "before": 2194.0,
+       "after": 2654.6,
+       "plain": 237.2
+      },
+      "write": {
+       "before": 75.8,
+       "after": 77.2,
+       "plain": 45.1
+      }
+     },
+     "checks": {
+      "first_random_program": 983703,
+      "count": {
+       "CUDA": 255
+      }
+     },
+     "time": "2026-12-30 05:46:10 -0800"
+    }
+   ],
+   "sessions": 0,
+   "used": {
+    "tokens": 249817,
+    "cache_reads": 0,
+    "dollars_estimate": 0.0,
+    "known": true,
+    "exact": true,
+    "transcript": {
+     "tokens": 496661,
+     "cache_reads": 3373637,
+     "dollars_estimate": 0.0,
+     "known": true,
+     "exact": false
+    },
+    "looked": []
+   },
+   "began": "2026-12-30 05:19:56 -0800",
+   "ended": "2026-12-30 05:49:07 -0800",
+   "lesson": "- *Attention scores over a growing memory* (`growing_length` + `share_reads`, NVIDIA). When heads share keys and the length is a variable, tinygrad leaves `position // length` in every read, which hides the loops from all passes. Cancelling it lets `share_reads` plan the 32-bit `q @ k`. Qwen3.5-0.8B reads 1.21x faster (2194 to 2655 tokens per second); writing 1.02x may be noise. Practice programs don't change.\n- A variable number of rows is rounded up to 16: extra rows repeat the last one, and their stores are switched off. No time was measured per kernel, so how much each part helps is not known.\n- The first try crashed only in the real model (`failed to render MULACC`), after all checks passed. With more than 3 loops over teams tinygrad multiplies sizes, and code that launches kernels can't do `variable * 4 + 32`. Putting the variable loop first avoids it. The tiny model has one key head, so the checks don't cover shared keys with a growing length. That combination is only timed, its answers are not compared: run `models.py --weights` to check.\n- Still open: `weights @ v` over a growing length (about 5% of reading before this change). There the sum itself has the variable length, and `share_reads` leaves it alone.",
+   "speed_after": 4.126,
+   "model_after": {
+    "read": 2614.9,
+    "write": 80.0
+   }
+  },
+  {
+   "round": 4,
+   "target": "qwen3.5-0.8b",
+   "why": "reads 2614.9 and writes 80.0 tokens per second",
+   "accepted": false,
+   "kind": "too little gain",
+   "reason": "Not enough gain: 1.000x at best, and it needs 1.03x on average for the practice programs, or for the model's reading or writing.\nCUDA normal                      0.84 ms -> 0.84 ms  1.00x\nCUDA normal-small-heads          0.87 ms -> 0.87 ms  1.00x\nCUDA causal                      0.93 ms -> 0.93 ms  1.00x\nCUDA sliding-window              0.92 ms -> 0.92 ms  1.00x\nCUDA grouped-query               0.90 ms -> 0.90 ms  1.00x\nCUDA linear                      0.49 ms -> 0.49 ms  1.00x\nCUDA gated-deltanet-token        0.23 ms -> 0.23 ms  1.00x\nCUDA causal-1000-tokens          1.15 ms -> 1.15 ms  1.00x\nCUDA read                      374.72 ms -> 384.48 ms  0.97x\nCUDA write                     400.17 ms -> 400.17 ms  1.00x",
+   "idea": "Large full-precision multiplies reuse inputs for more rows and join fewer sums",
+   "kept": null,
+   "over_plain": 4.1006,
+   "gain": 1.0,
+   "model_result": {
+    "ms": {
+     "read": {
+      "before": 374.7157,
+      "after": 384.4751,
+      "plain": 4316.42
+     },
+     "write": {
+      "before": 400.1704,
+      "after": 400.1704,
+      "plain": 708.8261
+     }
+    },
+    "sizes": {
+     "16": {
+      "chunk": 16,
+      "read": 956.5324569994118,
+      "write": 408.01437799927953,
+      "code": {
+       "write": "b87d09aef7556a8ec56d1370e7e53997a863f04d57b118ffd58008cce1875320",
+       "read": "67a78724a80c78baf591a8ba31bc63414b9518ea80378873d4a0ed632bf0e38f"
+      },
+      "compile_seconds": 10.1
+     },
+     "32": {
+      "chunk": 32,
+      "read": 608.4528740011592,
+      "write": 399.03113699983805,
+      "code": {
+       "write": "b87d09aef7556a8ec56d1370e7e53997a863f04d57b118ffd58008cce1875320",
+       "read": "cfb8cf67845ffb13db9f2d7aaff42d73f94fc6a27f9a0d2a6bb93e22cc18d250"
+      },
+      "compile_seconds": 11.7
+     },
+     "64": {
+      "chunk": 64,
+      "read": 439.8399040001095,
+      "write": 408.1836879995535,
+      "code": {
+       "write": "b87d09aef7556a8ec56d1370e7e53997a863f04d57b118ffd58008cce1875320",
+       "read": "7e6595a831bc22b2b36131c96d03649baf85b2430f9b0106535efe35bb9ac215"
+      },
+      "compile_seconds": 15.1
+     },
+     "128": {
+      "chunk": 128,
+      "read": 381.16894500126364,
+      "write": 393.6323679990892,
+      "code": {
+       "write": "b87d09aef7556a8ec56d1370e7e53997a863f04d57b118ffd58008cce1875320",
+       "read": "b03699c78102afe0a84455c35c56480eef7cf5b9b2fbc281e34546541448892e"
+      },
+      "compile_seconds": 20.5
+     }
+    }
+   },
+   "tries": [
+    {
+     "number": 1,
+     "idea": "Multiplies share matrix rows between tokens through the caches",
+     "accepted": false,
+     "kind": "too little gain",
+     "reason": "Not enough gain: 1.000x at best, and it needs 1.03x on average for the practice programs, or for the model's reading or writing.\nCUDA normal                      0.84 ms -> 0.84 ms  1.00x\nCUDA normal-small-heads          0.88 ms -> 0.88 ms  1.00x\nCUDA causal                      0.94 ms -> 0.94 ms  1.00x\nCUDA sliding-window              0.94 ms -> 0.94 ms  1.00x\nCUDA grouped-query               0.85 ms -> 0.85 ms  1.00x\nCUDA linear                      0.52 ms -> 0.52 ms  1.00x\nCUDA gated-deltanet-token        0.23 ms -> 0.23 ms  1.00x\nCUDA causal-1000-tokens          1.20 ms -> 1.20 ms  1.00x\nCUDA read                      377.81 ms -> 387.73 ms  0.97x\nCUDA write                     413.70 ms -> 413.70 ms  1.00x",
+     "speedup": {
+      "CUDA": 1.0
+     },
+     "over_plain": {
+      "CUDA": 4.1239
+     },
+     "tokens_per_second": {
+      "read": {
+       "before": 2710.4,
+       "after": 2641.0,
+       "plain": 237.2
+      },
+      "write": {
+       "before": 77.4,
+       "after": 77.4,
+       "plain": 45.1
+      }
+     },
+     "checks": {
+      "first_random_program": 520534,
+      "count": {
+       "CUDA": 257
+      }
+     },
+     "time": "2026-12-30 06:08:16 -0800"
+    },
+    {
+     "number": 2,
+     "idea": "Large full-precision multiplies use every input for 8 rows, not 4",
+     "accepted": false,
+     "kind": "too little gain",
+     "reason": "Not enough gain: 1.016x at best, and it needs 1.03x on average for the practice programs, or for the model's reading or writing.\nCUDA normal                      0.81 ms -> 0.81 ms  1.00x\nCUDA normal-small-heads          0.87 ms -> 0.87 ms  1.00x\nCUDA causal                      0.93 ms -> 0.93 ms  1.00x\nCUDA sliding-window              0.91 ms -> 0.91 ms  1.00x\nCUDA grouped-query               0.84 ms -> 0.84 ms  1.00x\nCUDA linear                      0.50 ms -> 0.50 ms  1.00x\nCUDA gated-deltanet-token        0.23 ms -> 0.23 ms  1.00x\nCUDA causal-1000-tokens          1.14 ms -> 1.14 ms  1.00x\nCUDA read                      374.80 ms -> 369.03 ms  1.02x\nCUDA write                     398.57 ms -> 398.57 ms  1.00x",
+     "speedup": {
+      "CUDA": 1.0
+     },
+     "over_plain": {
+      "CUDA": 4.1918
+     },
+     "tokens_per_second": {
+      "read": {
+       "before": 2732.1,
+       "after": 2774.9,
+       "plain": 237.2
+      },
+      "write": {
+       "before": 80.3,
+       "after": 80.3,
+       "plain": 45.1
+      }
+     },
+     "checks": {
+      "first_random_program": 638054,
+      "count": {
+       "CUDA": 257
+      }
+     },
+     "time": "2026-12-30 06:24:03 -0800"
+    },
+    {
+     "number": 3,
+     "idea": "Large full-precision multiplies reuse inputs for more rows and join fewer sums",
+     "accepted": false,
+     "kind": "too little gain",
+     "reason": "Not enough gain: 1.000x at best, and it needs 1.03x on average for the practice programs, or for the model's reading or writing.\nCUDA normal                      0.84 ms -> 0.84 ms  1.00x\nCUDA normal-small-heads          0.87 ms -> 0.87 ms  1.00x\nCUDA causal                      0.93 ms -> 0.93 ms  1.00x\nCUDA sliding-window              0.92 ms -> 0.92 ms  1.00x\nCUDA grouped-query               0.90 ms -> 0.90 ms  1.00x\nCUDA linear                      0.49 ms -> 0.49 ms  1.00x\nCUDA gated-deltanet-token        0.23 ms -> 0.23 ms  1.00x\nCUDA causal-1000-tokens          1.15 ms -> 1.15 ms  1.00x\nCUDA read                      374.72 ms -> 384.48 ms  0.97x\nCUDA write                     400.17 ms -> 400.17 ms  1.00x",
+     "speedup": {
+      "CUDA": 1.0
+     },
+     "over_plain": {
+      "CUDA": 4.1006
+     },
+     "tokens_per_second": {
+      "read": {
+       "before": 2732.7,
+       "after": 2663.4,
+       "plain": 237.2
+      },
+      "write": {
+       "before": 80.0,
+       "after": 80.0,
+       "plain": 45.1
+      }
+     },
+     "checks": {
+      "first_random_program": 128748,
+      "count": {
+       "CUDA": 257
+      }
+     },
+     "time": "2026-12-30 06:41:26 -0800"
+    }
+   ],
+   "sessions": 0,
+   "used": {
+    "tokens": 150232,
+    "cache_reads": 0,
+    "dollars_estimate": 0.0,
+    "known": true,
+    "exact": true,
+    "transcript": {
+     "tokens": 702125,
+     "cache_reads": 1554530,
+     "dollars_estimate": 0.0,
+     "known": true,
+     "exact": false
+    },
+    "looked": []
+   },
+   "began": "2026-12-30 05:50:26 -0800",
+   "ended": "2026-12-30 06:41:57 -0800",
+   "lesson": "- Nothing accepted. Three changes to `share_reads` (NVIDIA) for large multiplies, judged on reading Qwen3.5-0.8B. No time per kernel was measured, so every reason below is a guess.\n- *A lane takes 8 rows instead of 4* (with 8 tokens): 1.016x, the only gain, measured once and so close to noise. It halves the reads of 32-bit inputs, so those reads are probably not the main limit.\n- *Teams of 128 lanes that share rows or tokens in a core's cache, plus tokens as the fastest loop over teams*: 0.97x. Both were handed in together, so it's unknown which one hurt.\n- *4 lanes per row instead of 8, to join fewer sums, on top of the 8 rows*: 0.97x, so it lost about 4% against 8 rows alone. Not tried: 16 tokens by 4 rows (reads weights half as often), and `recurrent` (16% of reading).",
+   "speed_after": 4.126,
+   "model_after": {
+    "read": 2614.9,
+    "write": 80.0
+   }
+  },
+  {
+   "round": 5,
+   "target": "qwen3.5-0.8b",
+   "why": "reads 2614.9 and writes 80.0 tokens per second",
+   "accepted": true,
+   "kind": "accepted",
+   "reason": "Accepted.\nCUDA normal                      0.82 ms -> 0.82 ms  1.00x\nCUDA normal-small-heads          0.86 ms -> 0.86 ms  1.00x\nCUDA causal                      0.90 ms -> 0.90 ms  1.00x\nCUDA sliding-window              0.92 ms -> 0.92 ms  1.00x\nCUDA grouped-query               0.84 ms -> 0.84 ms  1.00x\nCUDA linear                      0.46 ms -> 0.46 ms  1.00x\nCUDA gated-deltanet-token        0.23 ms -> 0.23 ms  1.00x\nCUDA causal-1000-tokens          1.13 ms -> 1.13 ms  1.00x\nCUDA read                      382.86 ms -> 367.48 ms  1.04x\nCUDA write                     422.58 ms -> 420.02 ms  1.01x",
+   "idea": "Full-precision multiplies: 16 tokens share each weight read, products add fused.",
+   "kept": "handoff-05/try-1",
+   "over_plain": 4.1953,
+   "gain": 1.0,
+   "model_result": {
+    "ms": {
+     "read": {
+      "before": 382.8598,
+      "after": 367.484,
+      "plain": 4316.42
+     },
+     "write": {
+      "before": 422.5817,
+      "after": 420.0229,
+      "plain": 708.8261
+     }
+    },
+    "sizes": {
+     "16": {
+      "chunk": 16,
+      "read": 937.4986500006344,
+      "write": 464.882968000893,
+      "code": {
+       "write": "a6ec8cd125dc2ad670ab9d98df1f896ca1b8f70267763b1f722d75904c35f9f6",
+       "read": "db9f6bf74ff39a8d096a3a554cf4832e565a9ed648cfd375061b5a5ce352c46c"
+      },
+      "compile_seconds": 11.0
+     },
+     "32": {
+      "chunk": 32,
+      "read": 598.8590910001221,
+      "write": 402.86043000014615,
+      "code": {
+       "write": "a6ec8cd125dc2ad670ab9d98df1f896ca1b8f70267763b1f722d75904c35f9f6",
+       "read": "f100ae6ffbf095ec2e7ba18e0138dbbcc5370b620dc96ff6ec96887d967a3773"
+      },
+      "compile_seconds": 12.9
+     },
+     "64": {
+      "chunk": 64,
+      "read": 412.2071040001174,
+      "write": 384.44968499970855,
+      "code": {
+       "write": "a6ec8cd125dc2ad670ab9d98df1f896ca1b8f70267763b1f722d75904c35f9f6",
+       "read": "595f98413183bb00c67271d76823265bdc4265ef5cab25c855ee58a9acb407ee"
+      },
+      "compile_seconds": 15.8
+     },
+     "128": {
+      "chunk": 128,
+      "read": 359.1098850010894,
+      "write": 389.45269100076985,
+      "code": {
+       "write": "a6ec8cd125dc2ad670ab9d98df1f896ca1b8f70267763b1f722d75904c35f9f6",
+       "read": "b542bbca46beec4563ee237a7d229211896be455982634fe8bf14d9194d1a2ea"
+      },
+      "compile_seconds": 21.7
+     }
+    }
+   },
+   "tries": [
+    {
+     "number": 1,
+     "idea": "Full-precision multiplies: 16 tokens share each weight read, products add fused.",
+     "accepted": true,
+     "kind": "accepted",
+     "reason": "Accepted.\nCUDA normal                      0.82 ms -> 0.82 ms  1.00x\nCUDA normal-small-heads          0.86 ms -> 0.86 ms  1.00x\nCUDA causal                      0.90 ms -> 0.90 ms  1.00x\nCUDA sliding-window              0.92 ms -> 0.92 ms  1.00x\nCUDA grouped-query               0.84 ms -> 0.84 ms  1.00x\nCUDA linear                      0.46 ms -> 0.46 ms  1.00x\nCUDA gated-deltanet-token        0.23 ms -> 0.23 ms  1.00x\nCUDA causal-1000-tokens          1.13 ms -> 1.13 ms  1.00x\nCUDA read                      382.86 ms -> 367.48 ms  1.04x\nCUDA write                     422.58 ms -> 420.02 ms  1.01x",
+     "speedup": {
+      "CUDA": 1.0
+     },
+     "over_plain": {
+      "CUDA": 4.1953
+     },
+     "tokens_per_second": {
+      "read": {
+       "before": 2674.6,
+       "after": 2786.5,
+       "plain": 237.2
+      },
+      "write": {
+       "before": 75.7,
+       "after": 76.2,
+       "plain": 45.1
+      }
+     },
+     "checks": {
+      "first_random_program": 8628,
+      "count": {
+       "CUDA": 257
+      }
+     },
+     "time": "2026-12-30 07:04:23 -0800"
+    }
+   ],
+   "sessions": 0,
+   "used": {
+    "tokens": 164380,
+    "cache_reads": 0,
+    "dollars_estimate": 0.0,
+    "known": true,
+    "exact": true,
+    "transcript": {
+     "tokens": 279352,
+     "cache_reads": 1723032,
+     "dollars_estimate": 0.0,
+     "known": true,
+     "exact": false
+    },
+    "looked": []
+   },
+   "began": "2026-12-30 06:43:59 -0800",
+   "ended": "2026-12-30 07:05:39 -0800",
+   "lesson": "- *16 tokens share each weight read, and products are added with one fused instruction each* (`share_reads`, NVIDIA). Reading Qwen3.5-0.8B went from 383 to 367 ms for 1,024 tokens (1.04x). Writing is 1.01x, which could be noise. The practice programs didn't change speed.\n- Both changes were handed in together, once, and no kernel was timed alone. So it's unknown which one helped, and 1.04x is not far above the 1.03x limit.\n- I expected much more from halving the weight reads. Together with round 4 (halving the reads of the other input gave 1.016x), my guess is that memory reads are no longer the main limit of these multiplies. Converting 16-bit weights to 32 bits, addresses and too few teams at once (more registers per lane) are untested suspects.\n- Not tried: `recurrent` (13% of reading). It writes out all 128 tokens as one long line of code, which may not fit the chip's instruction cache. A real loop over tokens would test that guess.",
+   "speed_after": 4.126,
+   "model_after": {
+    "read": 2724.3,
+    "write": 80.5
+   }
+  },
+  {
+   "round": 6,
+   "target": "qwen3.5-0.8b",
+   "why": "reads 2724.3 and writes 80.5 tokens per second",
+   "accepted": true,
+   "kind": "accepted",
+   "reason": "Accepted.\nCUDA normal                      0.84 ms -> 0.84 ms  1.00x\nCUDA normal-small-heads          0.87 ms -> 0.87 ms  1.00x\nCUDA causal                      0.92 ms -> 0.92 ms  1.00x\nCUDA sliding-window              0.92 ms -> 0.92 ms  1.00x\nCUDA grouped-query               0.83 ms -> 0.83 ms  1.00x\nCUDA linear                      0.49 ms -> 0.49 ms  1.00x\nCUDA gated-deltanet-token        0.22 ms -> 0.22 ms  1.00x\nCUDA causal-1000-tokens          1.15 ms -> 1.15 ms  1.00x\nCUDA read                      363.40 ms -> 304.60 ms  1.19x\nCUDA write                     413.39 ms -> 413.39 ms  1.00x",
+   "idea": "Split 32-bit numbers into two 16-bit halves for NVIDIA's matrix units.",
+   "kept": "handoff-06/try-2",
+   "over_plain": 4.1941,
+   "gain": 1.0,
+   "model_result": {
+    "ms": {
+     "read": {
+      "before": 363.4025,
+      "after": 304.6023,
+      "plain": 4316.42
+     },
+     "write": {
+      "before": 413.3903,
+      "after": 413.3903,
+      "plain": 708.8261
+     }
+    },
+    "sizes": {
+     "16": {
+      "chunk": 16,
+      "read": 1306.4463079990674,
+      "write": 404.2009519998828,
+      "code": {
+       "write": "a6ec8cd125dc2ad670ab9d98df1f896ca1b8f70267763b1f722d75904c35f9f6",
+       "read": "e529855a5beb666603e5d3ed77e7b27e91698cbab4d57afdb34e3ced4a70725e"
+      },
+      "compile_seconds": 9.9
+     },
+     "32": {
+      "chunk": 32,
+      "read": 721.7120599998452,
+      "write": 409.27785399981076,
+      "code": {
+       "write": "a6ec8cd125dc2ad670ab9d98df1f896ca1b8f70267763b1f722d75904c35f9f6",
+       "read": "d5539bb1a56624df3c5fc5fb70ece0c719ccee395d661ae0f1c4574362b6676b"
+      },
+      "compile_seconds": 12.2
+     },
+     "64": {
+      "chunk": 64,
+      "read": 400.9658879986091,
+      "write": 408.48383599950466,
+      "code": {
+       "write": "a6ec8cd125dc2ad670ab9d98df1f896ca1b8f70267763b1f722d75904c35f9f6",
+       "read": "14eadb808eeb5f5f76e4018d5a8ba0a2139faf7b14085e43f26be5b11a0ffa91"
+      },
+      "compile_seconds": 16.1
+     },
+     "128": {
+      "chunk": 128,
+      "read": 288.03973799949745,
+      "write": 400.4827489989111,
+      "code": {
+       "write": "a6ec8cd125dc2ad670ab9d98df1f896ca1b8f70267763b1f722d75904c35f9f6",
+       "read": "d6869826c53f7287cb1082fba1c73975081d1264959c387e0a37922ac6f390e3"
+      },
+      "compile_seconds": 22.9
+     }
+    }
+   },
+   "tries": [
+    {
+     "number": 1,
+     "idea": "Split 32-bit numbers into two 16-bit halves for NVIDIA's matrix units.",
+     "accepted": false,
+     "kind": "wrong answers",
+     "reason": "Wrong on CUDA in 1 checks (see checks.py):\ngated-deltanet-16, 16 bits: it crashed with IndexError: list index out of range",
+     "checks": {
+      "first_random_program": 141447,
+      "count": {
+       "CUDA": 257
+      }
+     },
+     "time": "2026-12-30 07:17:51 -0800"
+    },
+    {
+     "number": 2,
+     "idea": "Split 32-bit numbers into two 16-bit halves for NVIDIA's matrix units.",
+     "accepted": true,
+     "kind": "accepted",
+     "reason": "Accepted.\nCUDA normal                      0.84 ms -> 0.84 ms  1.00x\nCUDA normal-small-heads          0.87 ms -> 0.87 ms  1.00x\nCUDA causal                      0.92 ms -> 0.92 ms  1.00x\nCUDA sliding-window              0.92 ms -> 0.92 ms  1.00x\nCUDA grouped-query               0.83 ms -> 0.83 ms  1.00x\nCUDA linear                      0.49 ms -> 0.49 ms  1.00x\nCUDA gated-deltanet-token        0.22 ms -> 0.22 ms  1.00x\nCUDA causal-1000-tokens          1.15 ms -> 1.15 ms  1.00x\nCUDA read                      363.40 ms -> 304.60 ms  1.19x\nCUDA write                     413.39 ms -> 413.39 ms  1.00x",
+     "speedup": {
+      "CUDA": 1.0
+     },
+     "over_plain": {
+      "CUDA": 4.1941
+     },
+     "tokens_per_second": {
+      "read": {
+       "before": 2817.8,
+       "after": 3361.8,
+       "plain": 237.2
+      },
+      "write": {
+       "before": 77.4,
+       "after": 77.4,
+       "plain": 45.1
+      }
+     },
+     "checks": {
+      "first_random_program": 387769,
+      "count": {
+       "CUDA": 257
+      }
+     },
+     "time": "2026-12-30 07:28:20 -0800"
+    }
+   ],
+   "sessions": 0,
+   "used": {
+    "tokens": 317153,
+    "cache_reads": 0,
+    "dollars_estimate": 0.0,
+    "known": true,
+    "exact": true,
+    "transcript": {
+     "tokens": 644017,
+     "cache_reads": 4376722,
+     "dollars_estimate": 0.0,
+     "known": true,
+     "exact": false
+    },
+    "looked": []
+   },
+   "began": "2026-12-30 07:08:20 -0800",
+   "ended": "2026-12-30 07:33:26 -0800",
+   "lesson": "- *32-bit times 16-bit on the matrix units* (`two_halves`, NVIDIA). Each 32-bit number is split into two 16-bit ones, scaled by its token's largest number, so nothing is simply rounded to 16 bits. Reading Qwen3.5-0.8B went from 363 to 305 ms for 1,024 tokens (1.19x), in chunks of 128. Writing and the practice programs are unchanged: they have no such multiply with 16 or more tokens.\n- Small chunks got slower (one run each, against earlier runs): 16 tokens took 937 -> 1306 ms and 32 took 599 -> 722. 64 was about equal. My guess: both halves cost the same work for few tokens, and there are fewer teams. `share_reads` should probably keep those: try a minimum of 64 tokens. The limits (4 tiles of tokens, 4 of rows, 128 teams) are untuned guesses.\n- Answers that aren't finite are worked out again in a 32-bit loop that normally runs zero times. The checks probably never run that loop: their infinities and NaNs are in programs this pass doesn't touch. A check with an infinity in a 32-bit input times a 16-bit matrix would test it.\n- The first try crashed on a number times itself: both factors are the same object, so filtering one out removed both. No kernel was timed alone, so what limits it now is unknown.",
+   "speed_after": 4.126,
+   "model_after": {
+    "read": 3250.2,
+    "write": 80.5
+   }
+  },
+  {
+   "round": 7,
+   "target": "qwen3.5-0.8b",
+   "why": "reads 3250.2 and writes 80.5 tokens per second",
+   "accepted": true,
+   "kind": "accepted",
+   "reason": "Accepted.\nCUDA normal                      0.84 ms -> 0.84 ms  1.00x\nCUDA normal-small-heads          0.88 ms -> 0.88 ms  1.00x\nCUDA causal                      0.93 ms -> 0.93 ms  1.00x\nCUDA sliding-window              0.94 ms -> 0.94 ms  1.00x\nCUDA grouped-query               0.84 ms -> 0.84 ms  1.00x\nCUDA linear                      0.49 ms -> 0.49 ms  1.00x\nCUDA gated-deltanet-token        0.22 ms -> 0.22 ms  1.00x\nCUDA causal-1000-tokens          1.18 ms -> 1.18 ms  1.00x\nCUDA read                      286.56 ms -> 286.56 ms  1.00x\nCUDA write                     396.32 ms -> 357.99 ms  1.11x",
+   "idea": "Writing one token: fold norm sums and gates into the multiplies.",
+   "kept": "handoff-07/try-1",
+   "over_plain": 4.1387,
+   "gain": 1.0,
+   "model_result": {
+    "ms": {
+     "read": {
+      "before": 286.5609,
+      "after": 286.5609,
+      "plain": 4316.42
+     },
+     "write": {
+      "before": 396.3176,
+      "after": 357.9944,
+      "plain": 708.8261
+     }
+    },
+    "sizes": {
+     "16": {
+      "chunk": 16,
+      "read": 1295.3015439998126,
+      "write": 367.8631340007996,
+      "code": {
+       "write": "bec57f68536bf0fddca2e259b975497b3f8fc0c3b90941c7061a735aaa76eb1d",
+       "read": "e529855a5beb666603e5d3ed77e7b27e91698cbab4d57afdb34e3ced4a70725e"
+      },
+      "compile_seconds": 9.5
+     },
+     "32": {
+      "chunk": 32,
+      "read": 721.3424949986802,
+      "write": 392.699331001495,
+      "code": {
+       "write": "bec57f68536bf0fddca2e259b975497b3f8fc0c3b90941c7061a735aaa76eb1d",
+       "read": "d5539bb1a56624df3c5fc5fb70ece0c719ccee395d661ae0f1c4574362b6676b"
+      },
+      "compile_seconds": 11.4
+     },
+     "64": {
+      "chunk": 64,
+      "read": 392.6924480001617,
+      "write": 358.7563090004551,
+      "code": {
+       "write": "bec57f68536bf0fddca2e259b975497b3f8fc0c3b90941c7061a735aaa76eb1d",
+       "read": "14eadb808eeb5f5f76e4018d5a8ba0a2139faf7b14085e43f26be5b11a0ffa91"
+      },
+      "compile_seconds": 14.7
+     },
+     "128": {
+      "chunk": 128,
+      "read": 291.02071600209456,
+      "write": 391.09145200200146,
+      "code": {
+       "write": "bec57f68536bf0fddca2e259b975497b3f8fc0c3b90941c7061a735aaa76eb1d",
+       "read": "d6869826c53f7287cb1082fba1c73975081d1264959c387e0a37922ac6f390e3"
+      },
+      "compile_seconds": 20.9
+     }
+    }
+   },
+   "tries": [
+    {
+     "number": 1,
+     "idea": "Writing one token: fold norm sums and gates into the multiplies.",
+     "accepted": true,
+     "kind": "accepted",
+     "reason": "Accepted.\nCUDA normal                      0.84 ms -> 0.84 ms  1.00x\nCUDA normal-small-heads          0.88 ms -> 0.88 ms  1.00x\nCUDA causal                      0.93 ms -> 0.93 ms  1.00x\nCUDA sliding-window              0.94 ms -> 0.94 ms  1.00x\nCUDA grouped-query               0.84 ms -> 0.84 ms  1.00x\nCUDA linear                      0.49 ms -> 0.49 ms  1.00x\nCUDA gated-deltanet-token        0.22 ms -> 0.22 ms  1.00x\nCUDA causal-1000-tokens          1.18 ms -> 1.18 ms  1.00x\nCUDA read                      286.56 ms -> 286.56 ms  1.00x\nCUDA write                     396.32 ms -> 357.99 ms  1.11x",
+     "speedup": {
+      "CUDA": 1.0
+     },
+     "over_plain": {
+      "CUDA": 4.1387
+     },
+     "tokens_per_second": {
+      "read": {
+       "before": 3573.4,
+       "after": 3573.4,
+       "plain": 237.2
+      },
+      "write": {
+       "before": 80.7,
+       "after": 89.4,
+       "plain": 45.1
+      }
+     },
+     "checks": {
+      "first_random_program": 766792,
+      "count": {
+       "CUDA": 285
+      }
+     },
+     "time": "2026-12-30 07:56:37 -0800"
+    }
+   ],
+   "sessions": 0,
+   "used": {
+    "tokens": 264940,
+    "cache_reads": 0,
+    "dollars_estimate": 0.0,
+    "known": true,
+    "exact": true,
+    "transcript": {
+     "tokens": 538871,
+     "cache_reads": 2477097,
+     "dollars_estimate": 0.0,
+     "known": true,
+     "exact": false
+    },
+    "looked": []
+   },
+   "began": "2026-12-30 07:34:43 -0800",
+   "ended": "2026-12-30 07:57:29 -0800",
+   "lesson": "- *Fewer steps per written token* (`one_token`, NVIDIA). Writing Qwen3.5-0.8B went from 396 to 358 ms for 32 tokens (1.11x). Reading and the practice programs kept the same time. Each layer now finds the norm of its input along the way, because sum(w * x / size) = sum(w * x) / size, and gate, sigmoid and up are one kernel. `share_reads` gives sums of equal length one loop.\n- Why, partly a guess: a token took about 460 kernels, and most do almost nothing. By my count from the report about 96 are gone, so each cost about 12 us. The kernels were not listed again afterwards, so that count and the split between the two tricks are not measured. The report takes the cheapest launch off every kernel, which hides this cost.\n- tinygrad gives a sum its own kernel when its answer is spread over a larger shape, or used behind two different reshapes. Working the sum out in the full output shape, with a different number of empty dimensions for each user, keeps it inside. The checks only run the several-sums plan at small sizes (8 lanes per row); the 32-lane one ran only in the timed model, where answers aren't compared.\n- Still open for writing: the norms of q and k per head (sums of 128 numbers), and one-token Gated DeltaNet, which still takes many small kernels per layer. `recurrent` skips single tokens because of the extra copy of the old table; reading that table directly might fix it.",
+   "speed_after": 4.126,
+   "model_after": {
+    "read": 3250.2,
+    "write": 89.1
+   }
+  }
+ ]
+}
