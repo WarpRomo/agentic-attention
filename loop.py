@@ -501,6 +501,7 @@ class Run:
             "speedup",
             "over_plain",
             "tokens_per_second",
+            "checks",
             "time",
         )
         lesson = folder / "lesson.md"

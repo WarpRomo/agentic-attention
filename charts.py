@@ -3,6 +3,7 @@
 python charts.py
 """
 
+import html
 import json
 import math
 import statistics
@@ -235,11 +236,39 @@ def loop(found, path):
             parts.append(text(x, 392, "× " * len(back), INK, 15, "middle", "600"))
             for row, kind in enumerate(dict.fromkeys(back)):
                 parts.append(text(x, 408 + 14 * row, kind, SOFT, 11, "middle"))
+    y = 450
+    for i, r in enumerate(rounds, 1):  # what each round tried, in the agent's own words
+        said = f"“{html.escape(r['idea'])}”" if r["idea"] else "no idea worth trying"
+        parts.append(text(20, y, f"Round {i}", SOFT, 12))
+        parts.append(text(80, y, f"{said}, {'kept' if r['accepted'] else 'not kept'}", INK, 12))
+        y += 20
+    if not unit:
+        y += 16
+        for x, head in ((20, "Tokens per second"), (300, "plain tinygrad"), (450, "our passes")):
+            parts.append(text(x, y, head, SOFT, 12, weight="600"))
+        end = rounds[-1]["model_after"] if rounds else model["speed"]
+        for what, name in (("read", "Reading a prompt"), ("write", "Writing an answer")):
+            parts.append(line(20, y + 9, 740, y + 9, GRID))
+            y += 28
+            parts += [text(20, y, name, INK, 14), text(450, y, f"{end[what]:.0f}", INK, 14)]
+            parts.append(text(300, y, f"{model['plain_speed'][what]:.0f}", INK, 14))
     t = found["total"]
-    used = f"{t['tokens'] / 1000:,.0f}k tokens" + (" or more" if t["tokens_exact"] is False else "")
-    words = f"{t['rounds']} rounds, {t['tries_accepted']} of {t['tries']} hand-ins kept, {used}"
-    parts.append(text(20, 470, words, INK, 14, weight="600"))
-    save(path, 760, 490, parts)
+    used = f"{t['tokens'] / 10**6:.2f}M" + ("+" if t["tokens_exact"] is False else "")
+    done = [x for r in rounds for x in r["tries"]]
+    counts = [sum(x["checks"]["count"].values()) for x in done if x.get("checks")]
+    numbers = [
+        (t["rounds"], "rounds"),
+        (f"{t['tries_accepted']} of {t['tries']}", "hand-ins kept"),
+        (sum(x["kind"] == "wrong answers" for x in done), "wrong answers caught"),
+        (used, "tokens used"),
+    ]
+    if counts:
+        numbers.insert(2, (f"up to {max(counts)}", "checks per hand-in"))
+    y += 52
+    for i, (number, what) in enumerate(numbers):
+        parts.append(text(20 + 148 * i, y, str(number), INK, 22, weight="600"))
+        parts.append(text(20 + 148 * i, y + 20, what, SOFT, 12))
+    save(path, 760, y + 40, parts)
 
 
 def idea(name, chip, program, before, after, draw, notes):
