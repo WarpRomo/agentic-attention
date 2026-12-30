@@ -279,7 +279,9 @@ def main():
     parser.add_argument("--model", help="only this language model, see models.py")
     parser.add_argument("--weights", type=Path, help="with --only prompts: a .gguf file")
     parser.add_argument("--before", type=Path, help="with --model: the passes to compare with")
-    parser.add_argument("--only", nargs="+", choices=["correct", "fast", "lean", "history", "beam", "prompts"])
+    parser.add_argument(
+        "--only", nargs="+", choices=["correct", "fast", "lean", "history", "beam", "prompts"]
+    )
     a = parser.parse_args()
     os.environ["DEV"] = DEVICES[a.chip]
 
