@@ -15,7 +15,7 @@ Back to the [README](../README.md).
 | OpenCL or PTX | The text the GPU driver compiles | tinygrad |
 | Checked and timed | The answer is compared with a 32-bit one, then each version is timed in turn | [measure.py](../measure.py) |
 
-tinygrad itself isn't changed. [compiler.py](../compiler.py) plugs the passes in, in 136 lines.
+tinygrad itself isn't changed. [compiler.py](../compiler.py) plugs the passes in, in 156 lines.
 
 **An example.** A softmax needs the largest score in every row. tinygrad gives each lane its own row, so 32 lanes read
 from 32 far-apart places:
@@ -42,9 +42,9 @@ half4 a = as_half4(intel_sub_group_block_read_us4(scores + (group<<12) + (team<<
 | [intel_matmul](../passes/intel_matmul.py) | 81 | Intel | Matrix multiply for 16 lanes that share what they read | 2.56x * | |
 | [block_reads](../passes/block_reads.py) | 78 | Intel | One read serves 16 lanes | 1.17x | |
 | [shared_heads](../passes/shared_heads.py) | 34 | both | Don't compute repeated heads twice | 1.09x | 1.00x |
-| [one_kernel](../passes/one_kernel.py) | 268 | NVIDIA | Softmax attention in a single kernel | | 1.70x |
+| [one_kernel](../passes/one_kernel.py) | 277 | NVIDIA | Softmax attention in a single kernel | | 1.70x |
 | [skip_masked](../passes/skip_masked.py) | 201 | Intel | Skip blocks that the mask hides | 1.26x | |
-| [even_sizes](../passes/even_sizes.py) | 159 | both | Round awkward sizes up | 1.27x | 1.47x |
+| [even_sizes](../passes/even_sizes.py) | 161 | both | Round awkward sizes up | 1.27x | 1.47x |
 
 The speedup is what you lose, on average over the 8 practice programs, by switching that one pass off. \*
 `skip_masked` builds on these two, so it goes off with them.

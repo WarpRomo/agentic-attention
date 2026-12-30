@@ -29,11 +29,27 @@ that it's the step that still takes the most time.
 - **Results.** `work/loop-nvidia/` has every hand-in, `results.json` and `chart.svg`. `--run <name>` starts a new run.
 - **Tokens.** The count is what agents read for the first time plus what they wrote. Text read again from the cache is
   listed apart.
+- **Tested so far.** This way of running was tested with a [scripted agent](../tests/fake_agent.py), not with Claude
+  Code yet. The way below did a real round with Claude Code.
 - **Billing.** Install [Claude Code](https://code.claude.com/docs/en/setup) and sign in with your plan first. The loop
   won't start if an API key is set or Claude Code is signed in some other way, unless you add `--allow-api-billing`. If
   your plan has paid extra usage switched on, a long run could use that too.
+- **Quiet GPU.** On NVIDIA it waits while another program, like a game, uses the GPU.
 - **Other agents.** `--agent "<command>"` runs any command in the agent's folder, with the prompt as its last argument.
   `--agent wait` prints the prompt file and waits, so you can start an agent yourself.
 
-The loop was tested with a [scripted agent](../tests/fake_agent.py), not with Claude Code yet. The rounds behind the
-current passes were started by hand, with Claude Opus 5.6 running as subagents of a Claude Code session.
+**From inside your own coding agent.** You can also stay in the coding agent you already use, and let it start a new
+subagent for each round. Ask it to improve the passes: Claude Code finds the
+[instructions](../.claude/skills/improve-passes/SKILL.md) by itself, and you can point any other agent to that file. The
+loop still picks the target, writes the prompt, checks and times the result, and decides when to stop.
+
+```
+python loop.py workspace ../loop-copy        # a copy without the programs we keep for the final test
+cd ../loop-copy
+python build.py --improve --agent harness --chip nvidia --rounds 4
+```
+
+Each time you run the last command, it does the next piece of work and prints what to do next.
+
+**A whole language model.** With `--model qwen3.5-0.8b`, the loop tries to make that model read and write faster. It
+builds the model with random weights, so there is nothing to download. See [models.py](../models.py).

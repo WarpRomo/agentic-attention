@@ -179,9 +179,20 @@ python evaluate.py --chip nvidia --torch path/to/python --held-out
 python charts.py
 ```
 
-**Added after these results.** Ten checks with sizes that are only known while the program runs. `even_sizes` crashes on
-all ten, on both chips, and isn't fixed yet, so the check counts above don't include them. Also new: if a change leaves
-a program's compiled code exactly the same, its speed counts as unchanged. A test of the loop had rejected a good change
-because of 5% of timing noise on a program it didn't touch.
+**Added after these results.** Ten checks with sizes that are only known while the program runs, checks of Gated
+DeltaNet over many tokens, and a tiny language model. The check counts above don't include them. Also new: if a change
+leaves a program's compiled code exactly the same, its speed counts as unchanged. A test of the loop had rejected a good
+change because of 5% of timing noise on a program it didn't touch.
+
+**The first round where the loop did everything.** `even_sizes` crashed on the ten new checks, on both chips. The loop
+found that by itself, wrote the report and the prompt, and a new subagent of Claude Code got only that prompt. Its first
+hand-in was accepted. `even_sizes` and `one_kernel` now leave sizes alone that are only known while the program runs.
+The GPU code of all 8 practice programs stayed the same, so no speed on this page changes. A person's Claude Code
+session started the agent and noted its tokens: 137,586, as Claude Code reports it for a subagent. Its log adds up to
+about 284k new tokens, plus 1.1 million read again from the cache. We don't know exactly how the first number is
+counted. The agent worked in a copy without the held-out programs, and its log shows no attempt to read them.
+
+**Cheating.** The passes run in the same process as the checks. So the checks catch mistakes, but they couldn't stop a
+pass that was written to fool them. Every accepted change is also read for code that recognises a check or a program.
 
 **Limits.** Two laptop GPUs, attention only, 16-bit numbers for most of the gains, one model as the agent.
