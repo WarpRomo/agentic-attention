@@ -12,9 +12,17 @@ import pytest
 
 HERE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE))
+import ideas  # noqa: E402
 import improve  # noqa: E402
 import loop  # noqa: E402
 import models  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def own_lock(tmp_path, monkeypatch):
+    """So the tests don't wait for a real run that is using the GPU."""
+    monkeypatch.setenv("GPU_LOCK", str(tmp_path / "gpu.lock"))
+
 
 FAKE = f"{sys.executable} {HERE / 'tests' / 'fake_agent.py'}"
 START = """
@@ -285,6 +293,15 @@ def test_it_waits_while_a_game_uses_the_gpu(monkeypatch, capsys):
     monkeypatch.setattr(improve, "wait_for_quiet", lambda: None)
     assert improve.undisturbed(lambda: next(times)) == "good"
     assert "don't count" in capsys.readouterr().out
+
+
+def test_the_idea_log_keeps_guesses_apart():
+    lesson = "- Reads are shared. My guess is that memory was slow. That is why it helps.\n"
+    lesson += "- It is faster on both chips. Not tried: longer rows."
+    found = ideas.sort_lesson(lesson)
+    assert found["told"] == ["Reads are shared.", "It is faster on both chips."]
+    assert found["guess"] == ["My guess is that memory was slow.", "That is why it helps."]
+    assert found["open"] == ["Not tried: longer rows."]
 
 
 def test_times_that_a_game_disturbed_do_not_count(monkeypatch):

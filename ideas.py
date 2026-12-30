@@ -1,0 +1,102 @@
+"""Write docs/IDEAS.md: every idea agents had, what it did, why, and what they learned.
+
+    python ideas.py                          from the runs in results/
+    python ideas.py <run>/results.json ...   from other runs
+
+Results come from the loop's own records. The rest is what each agent wrote in its lesson. Its
+sentences are sorted by their wording: what it reports, what it only guesses, what it didn't try.
+"""
+
+import json
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+RUNS = ["long-run.json", "repair.json", "qwen.json"]  # in the order they ran
+CHIPS = {"CL": "Intel", "CUDA": "NVIDIA"}
+OPEN = re.compile(r"not tried|not done|still (open|slow)|also open|untested|nobody has tuned", re.I)
+GUESS = re.compile(
+    r"\bguess|not measured|probably|from reading the code|seems?\b|not known|don't know|may be",
+    re.I,
+)
+KINDS = {"told": "The agent reports", "guess": "Only its guess", "open": "Not tried, or still open"}
+
+
+def sort_lesson(lesson):
+    """{told, guess, open: sentences}. A sentence belongs with the one before it in its bullet,
+    unless its own words say otherwise."""
+    found = {kind: [] for kind in KINDS}
+    for bullet in lesson.splitlines():
+        kind = "told"
+        for part in re.split(r"(?<=[.!?]) +(?=[A-Z`*])", bullet.strip(" -")):
+            kind = "open" if OPEN.search(part) else "guess" if GUESS.search(part) else kind
+            if part:
+                found[kind].append(part)
+    return found
+
+
+def measured(one):
+    """What a try did to speed, from the loop's own timing."""
+    says = []
+    for what, speed in (one.get("tokens_per_second") or {}).items():
+        old, new = speed["before"], speed["after"]
+        says.append(f"{what}s {new / old:.2f}x ({old:.0f} to {new:.0f} tokens/s)")
+    gains = {c: x for c, x in (one.get("speedup") or {}).items() if x}
+    if gains and not says:
+        says = [f"{x:.2f}x on {CHIPS[c]}" for c, x in gains.items()]
+    return ", ".join(says) or "not timed"
+
+
+def table(rounds):
+    rows = ["| Round | Working on | Idea | Result | Measured |", "|---|---|---|---|---|"]
+    for r in rounds:
+        chip = r.get("reported_chip")
+        target = r.get("target") or f"{r['reported_program']}, {CHIPS[chip]}"
+        for t in r["tries"] or [r]:
+            why = t["reason"].splitlines()[0]
+            result = "kept" if t["accepted"] else f"sent back: {why}"
+            idea = t.get("idea") or "no idea worth trying"
+            row = [r["round"], target, idea, result, measured(t)]
+            rows.append("| " + " | ".join(str(x).replace("|", "/") for x in row) + " |")
+            if first := t.get("judged_before"):
+                says = f"judged again: {first['why']}. First: {measured(first)}"
+                rows.append(f"| {r['round']} | {target} | (same) | {says} | |")
+    return rows
+
+
+def run(path):
+    found = json.loads(path.read_text(encoding="utf-8"))
+    if "total" in found:
+        target, people = found["rounds"][0]["target"], len(found["human_steps"])
+        title = "Repairing broken checks" if target == "broken checks" else target
+        by = "the user's own coding agent" if found["agent"] == "harness" else found["agent"]
+        how = "The loop picked the work, wrote the prompts and judged every hand-in. "
+        how += f"The agents were {by}. Steps by a person: {people}."
+    else:
+        how, title = f"Each round was started by hand. {found['notes'][0]}", "The first four rounds"
+    lines = [f"## {title}", "", how, "", *table(found["rounds"]), ""]
+    for r in found["rounds"]:
+        sorted_ = sort_lesson(r.get("lesson", ""))
+        if not any(sorted_.values()):
+            continue
+        lines += [f"**Round {r['round']}**", ""]
+        lines += [f"- *{KINDS[k]}:* {' '.join(said)}" for k, said in sorted_.items() if said]
+        lines.append("")
+    return lines
+
+
+def main():
+    paths = [Path(x) for x in sys.argv[1:]] or [HERE / "results" / x for x in RUNS]
+    lines = ["# Every idea so far", "", "Written by `python ideas.py`, so don't edit it.", ""]
+    lines += ["The tables are what the loop measured. Below each one is what the agents wrote,"]
+    lines += ["sorted by its wording. Nobody has checked their guesses.", ""]
+    for path in paths:
+        if path.exists():
+            lines += run(path)
+    text = "\n".join(lines).rstrip() + "\n"
+    (HERE / "docs" / "IDEAS.md").write_text(text, encoding="utf-8", newline="\n")
+
+
+if __name__ == "__main__":
+    main()

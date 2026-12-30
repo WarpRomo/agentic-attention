@@ -1,0 +1,86 @@
+{
+ "chip": "CUDA",
+ "agent": "harness",
+ "limits": {
+  "rounds": 1,
+  "max_tokens": 300000,
+  "minutes": 90,
+  "patience": 2
+ },
+ "stopped": "1 rounds done",
+ "finished": "2026-12-29 23:48:25 -0800",
+ "total": {
+  "rounds": 1,
+  "rounds_accepted": 1,
+  "tries": 1,
+  "tries_accepted": 1,
+  "sent_back": {},
+  "tokens": 137586,
+  "cache_reads": 0,
+  "dollars_estimate": 0.0,
+  "tokens_exact": null
+ },
+ "what_tokens_include": "What the user's own coding agent reported for each subagent. How it counts isn't known. A round's transcript has a second count from the subagent's log, if there is one. Tokens spent outside the loop, for example on building it, are not included.",
+ "human_steps": [
+  {
+   "time": "2026-12-29 23:27:35 -0800",
+   "what": "started the run"
+  }
+ ],
+ "broken_at_start": {
+  "CL": 10,
+  "CUDA": 10
+ },
+ "speed_at_start": 4.1395,
+ "rounds": [
+  {
+   "round": 1,
+   "target": "broken checks",
+   "why": "20 checks fail",
+   "accepted": true,
+   "kind": "accepted",
+   "reason": "Accepted: every check passes now.\nCL   normal                     17.06 ms -> 17.06 ms  1.00x\nCL   normal-small-heads         21.62 ms -> 21.62 ms  1.00x\nCL   causal                     10.77 ms -> 10.77 ms  1.00x\nCL   sliding-window              8.49 ms -> 8.49 ms  1.00x\nCL   grouped-query              23.82 ms -> 23.82 ms  1.00x\nCL   linear                      4.86 ms -> 4.86 ms  1.00x\nCL   gated-deltanet-token        1.51 ms -> 1.51 ms  1.00x\nCL   causal-1000-tokens         13.00 ms -> 13.00 ms  1.00x\nCUDA normal                      1.96 ms -> 1.96 ms  1.00x\nCUDA normal-small-heads          1.95 ms -> 1.95 ms  1.00x\nCUDA causal                      2.50 ms -> 2.50 ms  1.00x\nCUDA sliding-window              2.61 ms -> 2.61 ms  1.00x\nCUDA grouped-query               2.25 ms -> 2.25 ms  1.00x\nCUDA linear                      0.95 ms -> 0.95 ms  1.00x\nCUDA gated-deltanet-token        0.95 ms -> 0.95 ms  1.00x\nCUDA causal-1000-tokens          2.46 ms -> 2.46 ms  1.00x",
+   "idea": "Leave sizes alone that are only known when the program runs.",
+   "kept": "handoff-01/try-1",
+   "over_plain": 3.9405,
+   "tries": [
+    {
+     "number": 1,
+     "idea": "Leave sizes alone that are only known when the program runs.",
+     "accepted": true,
+     "kind": "accepted",
+     "reason": "Accepted: every check passes now.\nCL   normal                     17.06 ms -> 17.06 ms  1.00x\nCL   normal-small-heads         21.62 ms -> 21.62 ms  1.00x\nCL   causal                     10.77 ms -> 10.77 ms  1.00x\nCL   sliding-window              8.49 ms -> 8.49 ms  1.00x\nCL   grouped-query              23.82 ms -> 23.82 ms  1.00x\nCL   linear                      4.86 ms -> 4.86 ms  1.00x\nCL   gated-deltanet-token        1.51 ms -> 1.51 ms  1.00x\nCL   causal-1000-tokens         13.00 ms -> 13.00 ms  1.00x\nCUDA normal                      1.96 ms -> 1.96 ms  1.00x\nCUDA normal-small-heads          1.95 ms -> 1.95 ms  1.00x\nCUDA causal                      2.50 ms -> 2.50 ms  1.00x\nCUDA sliding-window              2.61 ms -> 2.61 ms  1.00x\nCUDA grouped-query               2.25 ms -> 2.25 ms  1.00x\nCUDA linear                      0.95 ms -> 0.95 ms  1.00x\nCUDA gated-deltanet-token        0.95 ms -> 0.95 ms  1.00x\nCUDA causal-1000-tokens          2.46 ms -> 2.46 ms  1.00x",
+     "speedup": {
+      "CL": 1.0,
+      "CUDA": 1.0
+     },
+     "over_plain": {
+      "CL": 4.003,
+      "CUDA": 3.9405
+     },
+     "time": "2026-12-29 23:47:42 -0800"
+    }
+   ],
+   "sessions": 0,
+   "used": {
+    "tokens": 137586,
+    "cache_reads": 0,
+    "dollars_estimate": 0.0,
+    "known": true,
+    "exact": true,
+    "transcript": {
+     "tokens": 283517,
+     "cache_reads": 1132447,
+     "dollars_estimate": 0.0,
+     "known": true,
+     "exact": false
+    },
+    "looked": []
+   },
+   "began": "2026-12-29 23:31:50 -0800",
+   "ended": "2026-12-29 23:48:25 -0800",
+   "lesson": "- Language models use sizes that are only known when the program runs. tinygrad then puts a formula (`UOp`) in the shape, so `n % 16 == 0` is always False and `if n % 8` crashes. `even_sizes` now leaves such multiplies alone: check `all_int(shape)` first.\n- A loop's `vmax + 1` is only the largest length such a loop can have. `one_kernel` used it as the real length, so from reading the code it would have worked on too many keys or queries once the crash was gone. It now leaves these programs alone (`moving`).\n- `PADTO` only works on loops with a fixed length, so `even_sizes.plan` checks that too.\n- Not done: these programs now get tinygrad's plain softmax on NVIDIA. `one_kernel` also skips fixed sizes whose mask or position uses a run-time variable. Passing the variable to the kernel as an argument (`lift_args`) might allow it, but that is untested.",
+   "speed_after": 3.9405
+  }
+ ]
+}

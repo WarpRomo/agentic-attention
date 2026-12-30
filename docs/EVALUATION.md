@@ -81,6 +81,8 @@ The chart uses the first run, before the ten starts. It levels off. On new progr
 average. Round 4 fixed awkward sizes, which the averages don't include: causal attention with 1,000 tokens became 14x
 faster than plain tinygrad on Intel and 24x on NVIDIA.
 
+Every idea the agents had, kept or not, with what they learned from it, is in [IDEAS.md](IDEAS.md).
+
 ## Example: one round
 
 Round 1 of the long run, from [its log](../results/long-run.json):

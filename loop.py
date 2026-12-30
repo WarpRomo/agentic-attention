@@ -373,7 +373,7 @@ class Run:
                 raise SystemExit(f"tinygrad can't open {self.chip} here. See docs/SETUP.md.")
             print("Checking and timing the passes we start with.", flush=True)
             passes, broken = self.folder / "start", {}
-            with improve.gpu(self.folder):
+            with improve.gpu():
                 for chip, (_, problems) in improve.check_all(chips, passes, 0).items():
                     if problems:
                         broken[chip] = problems
@@ -391,7 +391,7 @@ class Run:
         """How fast the model is in plain tinygrad and with the passes we start with."""
         import models
 
-        with improve.gpu(self.folder):
+        with improve.gpu():
             default = models.try_size(self.chip, self.model, 1, None)  # what tinygrad does itself
             both = {"plain": None, "ours": passes}
             times, problem, sizes = models.compare(self.chip, self.model, both)
@@ -427,7 +427,7 @@ class Run:
 
         speed, sizes = self.model_now()
         chunk = models.best(sizes)["chunk"]
-        with improve.gpu(self.folder):
+        with improve.gpu():
             output = self.folder / "profile.json"
             about = (self.chip, self.passes, output, self.model, chunk)
             reading, writing = improve.undisturbed(lambda: profile_model(*about))
@@ -452,7 +452,7 @@ class Run:
             speed = self.model_now()[0]
             why = f"reads {speed['read']} and writes {speed['write']} tokens per second"
         else:
-            with improve.gpu(self.folder):
+            with improve.gpu():
                 output = self.folder / "profile.json"
                 about = (self.chip, self.passes, output, only, shapes)
                 found = improve.undisturbed(lambda: profile(*about))

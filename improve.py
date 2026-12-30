@@ -61,9 +61,11 @@ def can_open(chip):
 
 
 @contextlib.contextmanager
-def gpu(run):
-    """One at a time, or they'd slow each other down."""
-    with open(run.parent / "gpu.lock", "w") as lock:
+def gpu():
+    """One at a time on this computer, also across projects, or they'd slow each other down."""
+    path = Path(os.environ.get("GPU_LOCK") or Path.home() / ".cache" / "gpu.lock")
+    path.parent.mkdir(exist_ok=True)
+    with open(path, "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         yield
 
@@ -413,7 +415,7 @@ def hand_in(folder):
     if not (folder / "idea.txt").exists():
         return "First write your idea in idea.txt, as one plain line."
     history = folder / "tries.jsonl"
-    with gpu(folder.parent):
+    with gpu():
         number = len(history.read_text().splitlines()) + 1 if history.exists() else 1
         kept = folder / f"try-{number}"
         shutil.rmtree(kept, ignore_errors=True)  # from a hand-in that was interrupted
@@ -451,7 +453,7 @@ def again(folder, why):
         raise SystemExit("This round is closed. It's too late to judge it again.")
     path = folder / "tries.jsonl"
     *before, last = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
-    with gpu(folder.parent):
+    with gpu():
         record = judge(folder, folder / f"try-{last['number']}")
     record |= {k: last[k] for k in ("number", "idea", "time")}
     record["judged_before"] = dict(why=why, **{k: v for k, v in last.items() if k not in record})
