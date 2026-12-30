@@ -1,0 +1,324 @@
+"""Check that passes keep the answers right. A change must pass all of this before it's timed.
+
+    DEV=CL python checks.py                 every check, with 40 random programs
+    DEV=CL python checks.py --random 200    more random programs, --seed picks which
+
+Every answer is compared with the exact one, worked out in 32 bits, and with plain tinygrad's:
+
+- Each value has to be the same kind (a number, NaN, infinity or minus infinity) as the exact answer
+  or plain tinygrad's. They only disagree when 16 bits overflow, and then the exact one is fine too.
+- The numbers have to be about as close to the exact answer as plain tinygrad's are, both at worst
+  and typically.
+"""
+
+import argparse
+import importlib
+import os
+import random
+import subprocess
+import sys
+import tempfile
+import time
+
+import numpy as np
+from tinygrad import Device, Tensor, dtypes
+
+import compiler
+import programs
+from measure import answer
+from programs import inputs
+
+KINDS = ["normal", "large", "huge", "infinity", "nan", "zeros", "infinity in v", "nan in v"]
+
+
+def kinds(x):
+    """0 for a number, 1 for NaN, 2 for infinity, 3 for minus infinity."""
+    return np.select([np.isnan(x), np.isposinf(x), np.isneginf(x)], [1, 2, 3])
+
+
+def wrong(ours, plain, exact):
+    """What is wrong with our answers, or None."""
+    ours_kind, plain_kind, exact_kind = kinds(ours), kinds(plain), kinds(exact)
+    bad = (ours_kind != plain_kind) & (ours_kind != exact_kind)
+    if bad.any():
+        i = int(bad.argmax())
+        return f"{bad.sum()} of {bad.size} values: {ours[i]}, not {plain[i]} (exact: {exact[i]})"
+    both = (ours_kind == 0) & (exact_kind == 0)
+    fine = both & (plain_kind == 0)
+    if not both.any():
+        return None
+    # 16 bits always round a bit, so allow a little more than plain tinygrad's error.
+    for name, size in (("at worst", lambda x: np.abs(x).max(initial=0)), ("typically", typical)):
+        error, plain_error = size(ours[both] - exact[both]), size(plain[fine] - exact[fine])
+        if error > 1.5 * plain_error + 1e-3 * size(exact[both]) + 1e-3:
+            return f"{name} off by {error:.3g}, and plain tinygrad by {plain_error:.3g}"
+    return None
+
+
+def typical(x):
+    return float(np.sqrt(np.mean(x.astype("f8") ** 2))) if x.size else 0.0
+
+
+def compare(fn, make, passes, noisy=False):
+    """Check fn on inputs from make(0), make(1) and so on.
+
+    With large numbers, rounding can flip which key wins, so one draw says little. Then we judge 4
+    draws together, and if their error is too big, 64 new ones. Those count.
+    """
+    problem = judge(fn, make, passes, range(4 if noisy else 1))
+    if problem and noisy and "off by" in problem:
+        problem = judge(fn, make, passes, range(4, 68))
+    return problem
+
+
+def judge(fn, make, passes, draws):
+    ours, plain, exact = [], [], []
+    for draw in draws:
+        args = make(draw)
+        wide = [a.cast(dtypes.float).realize() if a.dtype == dtypes.half else a for a in args]
+        plain.append(answer(fn, args))
+        exact.append(answer(fn, wide))
+        with compiler.use(passes):
+            ours.append(answer(fn, args))
+    return wrong(*map(np.concatenate, (ours, plain, exact)))
+
+
+NOISY = ("large", "huge")
+
+
+def tensors(shapes, kind="normal", seed=0, dtype=dtypes.half):
+    """Inputs of one kind. Bad values in v sit near the end, where most masks hide them."""
+    seeds = seed if isinstance(seed, list) else [seed]
+    values = [np.random.default_rng([*seeds, i]).normal(size=s) for i, s in enumerate(shapes)]
+    if kind in NOISY:  # sums close to what fits in 16 bits, and sums far beyond it
+        values = [v * (20 if kind == "large" else 200) for v in values]
+    elif kind == "infinity":
+        values[0].flat[3], values[1].flat[5] = np.inf, -np.inf
+    elif kind == "nan":
+        values[1].flat[7] = np.nan
+    elif kind == "zeros":
+        values = [v * 0 for v in values]
+    elif kind.endswith("in v"):  # 0 * infinity is NaN, so skipping masked work could hide it
+        values[2][0, 0, -min(5, shapes[2][2]), 0] = np.inf if "infinity" in kind else np.nan
+    return [Tensor(v.astype("f4")).cast(dtype).realize() for v in values]
+
+
+# ---- masks that are read from memory
+
+
+def attend(q, k, v, mask):
+    scores = q @ k.transpose(-1, -2) * q.shape[-1] ** -0.5
+    hide = mask.dtype == dtypes.bool
+    return (mask.where(scores, -float("inf")) if hide else scores + mask).softmax(-1) @ v
+
+
+def partly_changed(q, k, v, in_memory=False):
+    """Passes know what Tensor.ones holds, but not after someone wrote into it."""
+    mask = Tensor.ones(q.shape[-2], k.shape[-2], dtype=dtypes.bool).contiguous()
+    if in_memory:  # otherwise tinygrad turns the change into a formula
+        mask.realize()
+    mask[:, 8:24] = False
+    return attend(q, k, v, mask.tril())
+
+
+def partly_changed_in_memory(q, k, v):
+    return partly_changed(q, k, v, in_memory=True)
+
+
+def mask_from_memory(kind, batch, heads, queries, keys, dtype, seed=0):
+    rng = np.random.default_rng([seed, 9])
+    if kind == "added":
+        return Tensor(rng.normal(size=(queries, keys)).astype("f4")).cast(dtype).realize()
+    shape = (batch, heads, queries, keys) if kind == "per batch and head" else (queries, keys)
+    allowed = rng.random(shape) > 0.5
+    allowed[..., 0] = True  # every query can look at something
+    return Tensor(allowed).realize()
+
+
+MASKS = ["yes or no", "added", "per batch and head"]
+
+
+# ---- masks with a formula. Causal masks also hide what is added to pad a size, and these don't.
+
+
+def rows_and_columns(q, k):
+    return Tensor.arange(q.shape[-2]).reshape(-1, 1), Tensor.arange(k.shape[-2])
+
+
+def looks_ahead(q, k, v):
+    rows, columns = rows_and_columns(q, k)
+    return attend(q, k, v, columns >= rows)
+
+
+def prefix(q, k, v):
+    rows, columns = rows_and_columns(q, k)
+    return attend(q, k, v, (columns < 24) | (columns <= rows))
+
+
+def window_per_head(q, k, v):
+    rows, columns = rows_and_columns(q, k)
+    window = 8 * Tensor.arange(1, q.shape[1] + 1).reshape(-1, 1, 1)
+    return attend(q, k, v, (columns <= rows) & (columns > rows - window))
+
+
+FORMULAS = [looks_ahead, prefix, window_per_head]
+
+
+def over_an_input(which):
+    """The answer goes into the memory that the queries, keys or values are read from."""
+
+    def fn(*inputs):
+        inputs = [(x + 0).contiguous().realize() for x in inputs]
+        return inputs[which].assign(programs.normal(*inputs))
+
+    return fn
+
+
+def first_block(draw):
+    """At this size, only a number in memory says whether a loop is skipped for the first rows."""
+    return tensors([(1, 4, 128, 128)] * 3, seed=draw)
+
+
+# ---- random programs
+
+
+def random_program(seed):
+    """A kind of attention, sizes, numbers and a mask, all picked by the seed."""
+    pick = random.Random(seed)
+    fn = pick.choice([programs.normal, programs.causal, programs.sliding_window, attend, attend])
+    others = [programs.grouped_query, programs.linear, programs.all_masked]
+    fn = pick.choice([fn, fn, fn, pick.choice(FORMULAS), *others])
+    batch, heads = pick.choice([1, 1, 2, 3]), pick.choice([1, 2, 4, 6])
+    sizes = [16, 32, 64, 128, 256, 320, pick.randint(1, 400), pick.randint(1, 400)]
+    queries, keys = pick.choice(sizes), pick.choice(sizes)
+    if fn is programs.linear or pick.random() < 0.6:
+        keys = queries
+    dim = pick.choice([16, 32, 48, 64, 128, pick.randint(1, 100)])
+    kv_heads = pick.choice([h for h in (1, 2, 3) if heads % h == 0])
+    kv_heads = kv_heads if fn is programs.grouped_query else heads
+    kind, dtype = pick.choice(["normal", *KINDS]), pick.choice([dtypes.half] * 3 + [dtypes.float])
+    mask = pick.choice(MASKS) if fn is attend else None
+    shapes = [(batch, heads, queries, dim)] + [(batch, kv_heads, keys, dim)] * 2
+
+    def make(draw):
+        args = tensors(shapes, kind, [seed, draw], dtype)
+        sizes = batch, heads, queries, keys
+        return args + ([mask_from_memory(mask, *sizes, dtype, seed)] if mask else [])
+
+    bits = "16" if dtype == dtypes.half else "32"
+    text = f"{fn.__name__}, queries {shapes[0]}, keys {shapes[1]}, {bits} bits, {kind}"
+    return text + (f", mask: {mask}" if mask else ""), fn, make, kind in NOISY
+
+
+# ---- all of it
+
+
+def everything(suite, randoms=40, seed=0):
+    """Yields (name, function, a function that makes its inputs, is rounding noisy)."""
+    for name, (fn, shapes) in suite.items():
+        for bits, dtype in (("16", dtypes.half), ("32", dtypes.float)):
+            yield f"{name}, {bits} bits", fn, lambda _, s=shapes, d=dtype: inputs(s, d), False
+    for name, (fn, shapes) in programs.EDGES.items():
+        for kind in KINDS:
+
+            def bad_inputs(draw, s=shapes, k=kind):
+                return tensors(s, k, draw)
+
+            yield f"{name}, {kind}", fn, bad_inputs, kind in NOISY
+    for batch, queries, keys in UNEVEN:
+        shapes = [(batch, 2, queries, 32)] + [(batch, 2, keys, 32)] * 2
+        size = f"batch {batch}, {queries} queries, {keys} keys"
+        for fn in (programs.normal, *FORMULAS):
+            yield f"{fn.__name__}, {size}", fn, lambda draw, s=shapes: tensors(s, seed=draw), False
+        for kind in MASKS:
+
+            def with_mask(draw, s=shapes, k=kind, z=(batch, 2, queries, keys)):
+                return [*tensors(s, seed=draw), mask_from_memory(k, *z, dtypes.half, draw)]
+
+            yield f"mask from memory ({kind}), {size}", attend, with_mask, False
+    for fn in (partly_changed, partly_changed_in_memory):
+        yield fn.__name__, fn, lambda draw: tensors([(1, 2, 64, 32)] * 3, seed=draw), False
+    yield "a mask that hides the first block", programs.all_masked, first_block, False
+    many = [(1, 8, 2048, 16)] * 3  # overwriting numbers too early only shows with many teams
+    for which, name in enumerate(["queries", "keys", "values"]):
+        text = f"the answer written over the {name}"
+        yield text, over_an_input(which), lambda draw: tensors(many, seed=draw), False
+    for i in range(seed, seed + randoms):
+        text, *rest = random_program(i)
+        yield f"random program {i} ({text})", *rest
+
+
+UNEVEN = [(3, 64, 64), (1, 64, 48), (2, 48, 80), (2, 61, 125), (1, 250, 101), (1, 16, 16)]
+
+
+def run(suite, passes, randoms=40, seed=0, part=1, parts=1):
+    """Yields (name, what is wrong or None) for one part of the checks."""
+    for i, (name, *check) in enumerate(everything(suite, randoms, seed)):
+        if i % parts == part - 1:
+            fn, make, noisy = check
+            print(f"NOW    {name}", flush=True)  # so we know which one it was if this gets stuck
+            try:
+                yield name, compare(fn, make, passes, noisy)
+            except Exception as problem:  # noqa: BLE001, a pass broke the compiler or the GPU code
+                yield name, f"it crashed with {type(problem).__name__}: {str(problem)[-300:]}"
+
+
+def in_parallel(device, passes, randoms, seed, parts=4, held_out=False):
+    """Every check, split over a few processes. Returns how many there were, and what is wrong."""
+    command = [sys.executable, __file__, "--passes", str(passes), "--random", str(randoms)]
+    command += ["--seed", str(seed)] + ["--held-out"] * held_out
+    env, started = os.environ | {"DEV": device}, []
+    for part in range(1, parts + 1):
+        # Into a file, because a full pipe would make the process wait.
+        output = tempfile.TemporaryFile("w+", encoding="utf-8")  # noqa: SIM115
+        process = subprocess.Popen(
+            [*command, "--part", f"{part}/{parts}"], env=env, stdout=output, stderr=output
+        )
+        started.append((process, output))
+    count, problems, end = 0, [], time.time() + 300 + 5 * randoms
+    for process, output in started:
+        try:
+            process.wait(max(1, end - time.time()))
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+        output.seek(0)
+        found = output.read().splitlines()
+        problems += [x.removeprefix("WRONG  ") for x in found if x.startswith("WRONG  ")]
+        done = [x for x in found if x.startswith("CHECKED ")]
+        if done:
+            count += int(done[0].split()[1])
+        else:
+            at = [x.removeprefix("NOW    ") for x in found if x.startswith("NOW    ")][-1:]
+            text = "\n".join(x for x in found[-15:] if not x.startswith("NOW    "))
+            problems.append(f"The checks got stuck or crashed at: {''.join(at)}\n{text}")
+    return count, problems
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("--passes", help="a folder of passes. Default: passes/")
+    parser.add_argument("--random", type=int, default=40, help="how many random programs")
+    parser.add_argument("--seed", type=int, default=0, help="the first random program's number")
+    parser.add_argument("--part", default="1/1", help="2/4 does the second quarter")
+    parser.add_argument("--held-out", action="store_true", help="the programs agents never get")
+    a = parser.parse_args()
+    np.seterr(invalid="ignore")
+    part, parts = map(int, a.part.split("/"))
+    passes = compiler.saved(a.passes) if a.passes else compiler.saved()
+    suite = programs.SMALL | programs.PRACTICE
+    if a.held_out:
+        suite = importlib.import_module("held_out").HELD_OUT
+    count, failed = 0, 0
+    for name, problem in run(suite, passes, a.random, a.seed, part, parts):
+        count, failed = count + 1, failed + bool(problem)
+        if problem:
+            print(f"WRONG  {name}: {problem}", flush=True)
+    print(f"CHECKED {count} on {Device.DEFAULT}, {failed} wrong")
+    raise SystemExit(failed > 0)
+
+
+if __name__ == "__main__":
+    main()

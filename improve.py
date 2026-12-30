@@ -16,6 +16,7 @@ import importlib.util
 import json
 import math
 import os
+import random
 import shlex
 import shutil
 import subprocess
@@ -37,6 +38,7 @@ AGENTS = {
 FASTER = 1.03  # accept a change that makes the practice programs this much faster on average,
 FEWER = 10  # or saves this many lines without making them slower,
 SLOWEST = 0.97  # as long as no single program gets slower than this.
+RANDOM = 40  # random programs to check, new ones for every hand-in
 NOISE = 0.02  # a result this close to a limit, on either side, is timed again
 SETUPS = {  # how many times an agent can hand in, whether it hears back, whether it gets lessons
     "one-shot": (1, False, False),
@@ -83,7 +85,7 @@ def hand_off(run, chip, name, text, setup, passes_from, lessons=HERE / "lessons.
     folder.mkdir()
     shutil.copytree(passes_from, folder / "passes")
     shutil.copytree(passes_from, folder / "before")
-    for file in ("compiler.py", "programs.py", "measure.py"):
+    for file in ("compiler.py", "programs.py", "measure.py", "checks.py"):
         shutil.copy(HERE / file, folder)
     if gets_lessons:
         shutil.copy(lessons, folder / "lessons.md")
@@ -128,25 +130,24 @@ def decision(folder):
 
 
 def test(passes, before):
-    """Check and time a set of passes on the current chip. Runs in its own process."""
+    """Time a set of passes on the current chip. Runs in its own process."""
     import compiler
     import measure
     import programs
 
     new, old = compiler.saved(passes), compiler.saved(before)
-    for name, (fn, shapes) in programs.SMALL.items():
-        for dtype in (programs.dtypes.half, programs.dtypes.float):
-            r = measure.check(fn, shapes, new, dtype)
-            if not r["right"]:
-                raise SystemExit(f"Wrong answer on the small program {name} in {dtype}: {r}")
     result = {}
     for name, (fn, shapes) in programs.PRACTICE.items():
-        r = measure.check(fn, shapes, new)
-        if not r["right"]:
-            raise SystemExit(f"Wrong answer on {name}: {r}")
         ms, _ = measure.measure(fn, shapes, {"plain": [], "before": old, "after": new})
         result[name] = {k: round(v, 4) for k, v in ms.items()}
     print("RESULT " + json.dumps(result))
+
+
+def check_on(chip, passes, seed):
+    """Every check in checks.py. Returns how many there were, and what went wrong."""
+    import checks
+
+    return checks.in_parallel(chip, passes, RANDOM, seed)
 
 
 def time_on(chip, after, before):
@@ -185,10 +186,24 @@ def judge(work):
         both = [folder / name for folder in (before, after)]
         texts[name] = [p.read_text(encoding="utf-8") if p.exists() else "" for p in both]
     changed = {f: t for f, t in texts.items() if t[0] != t[1]}
-    chips = [c for c in CHIPS if any(f'"{c}"' in side for t in changed.values() for side in t)]
+    touched = dict(changed)
+    for (
+        _
+    ) in texts:  # a pass can use code from another pass, so it changes too, maybe on another chip
+        for f, t in texts.items():
+            if any(Path(name).stem in side for name in touched for side in t):
+                touched = touched | {f: t}
+    chips = [c for c in CHIPS if any(f'"{c}"' in side for t in touched.values() for side in t)]
     record = dict(changed=sorted(changed), chips={}, lines=[lines(before), lines(after)])
     if not chips:
         return record | dict(accepted=False, reason="No pass was added, changed or removed.")
+    record["checks"] = dict(first_random_program=(seed := random.randrange(10**6)), count={})
+    for chip in chips:  # right answers first. Speed doesn't matter without them.
+        record["checks"]["count"][chip], problems = check_on(chip, after, seed)
+        if problems:
+            shown = "\n".join(problems[:8])
+            reason = f"Wrong on {chip} in {len(problems)} checks (see checks.py):\n{shown}"
+            return record | dict(accepted=False, reason=reason)
     for chip in chips:
         times, problem = time_on(chip, after, before)
         if times and too_close(times):  # the same rule for everyone: time it again, and that counts

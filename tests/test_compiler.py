@@ -17,6 +17,7 @@ CHIP = os.environ.get("DEV")
 if CHIP not in ("CL", "CUDA"):
     os.environ["DEV"] = "CPU:LLVM"  # needs no compiler installed
 
+import checks  # noqa: E402
 import compiler  # noqa: E402
 import improve  # noqa: E402
 import measure  # noqa: E402
@@ -49,6 +50,12 @@ def test_tinygrad_is_put_back_afterwards():
     with pytest.raises(ZeroDivisionError), compiler.use(compiler.saved()):
         1 / 0  # noqa: B018
     assert before == (codegen.get_kernel_graph, codegen.apply_opts, codegen.memory_coalescing)
+
+
+@pytest.fixture(autouse=True)
+def answers_are_right(monkeypatch):
+    """Most tests here are about timing, so they skip the real checks."""
+    monkeypatch.setattr(improve, "check_on", lambda *_: (200, []))
 
 
 def handoff(tmp_path, tries=3):
@@ -94,6 +101,53 @@ def test_a_close_call_is_timed_again_and_that_counts(tmp_path, monkeypatch, seco
     assert record["accepted"] is accepted and record["first_timing"]
 
 
+def test_a_change_is_checked_on_every_chip_that_uses_its_code(tmp_path, monkeypatch):
+    folder = handoff(tmp_path)
+    for name in ("passes", "before"):
+        (folder / name / "helper.py").write_text('CHIPS = ("CUDA",)\n')
+        (folder / name / "user.py").write_text('CHIPS = ("CL",)  # loads helper.py\n')
+    (folder / "passes" / "helper.py").write_text('CHIPS = ("CUDA",)  # changed\n')
+    seen = []
+    monkeypatch.setattr(improve, "check_on", lambda chip, *_: (seen.append(chip), []))
+    monkeypatch.setattr(improve, "time_on", lambda *_: (None, "not timed here"))
+    monkeypatch.setattr(improve, "too_close", lambda *_: False)
+    improve.judge(folder)
+    assert sorted(seen) == ["CL", "CUDA"]
+
+
+def test_a_wrong_answer_is_sent_back_before_any_timing(tmp_path, monkeypatch):
+    folder = handoff(tmp_path)
+    (folder / "passes" / "a.py").write_text('CHIPS = ("CL",)  # changed\n')
+    monkeypatch.setattr(improve, "check_on", lambda *_: (200, ["causal: off by 3"]))
+    monkeypatch.setattr(improve, "time_on", lambda *_: pytest.fail("it was timed"))
+    record = improve.judge(folder)
+    assert not record["accepted"] and "causal: off by 3" in record["reason"]
+
+
+NAN, INF = float("nan"), float("inf")
+
+
+@pytest.mark.parametrize(
+    "ours, plain, exact, right",
+    [
+        (1.0, 1.0, 1.0, True),
+        (1.2, 1.0, 1.0, False),
+        (NAN, 1.0, 1.0, False),
+        (1.0, NAN, 1.0, True),  # plain tinygrad overflowed, and ours is the exact answer
+        (5.0, NAN, 1.0, False),
+        (1.0, NAN, NAN, False),  # hides a NaN
+        (INF, NAN, NAN, False),
+        (INF, NAN, INF, True),
+        (-INF, INF, INF, False),
+    ],
+)
+def test_what_counts_as_right(ours, plain, exact, right):
+    import numpy as np
+
+    values = [np.array([1.0, x, 2.0]) for x in (ours, plain, exact)]
+    assert (checks.wrong(*values) is None) is right
+
+
 # ---- GPU
 
 
@@ -115,125 +169,26 @@ def test_the_graph_hook_runs_even_after_something_was_compiled():
     assert seen
 
 
-@needs_gpu
-@pytest.mark.parametrize("name", programs.SMALL)
-@pytest.mark.parametrize("dtype", [programs.dtypes.half, programs.dtypes.float], ids=["16", "32"])
-def test_small_programs_are_right(name, dtype):
-    fn, shapes = programs.SMALL[name]
-    assert measure.check(fn, shapes, compiler.saved(), dtype)["right"]
+CHECKS = {name: check for name, *check in checks.everything(programs.SMALL, randoms=40)}
 
 
 @needs_gpu
-@pytest.mark.parametrize("kind", ["normal", "large", "huge", "infinity", "nan", "zeros"])
-@pytest.mark.parametrize("name", programs.EDGES)
-def test_extreme_inputs_match_plain_tinygrad(name, kind):
-    from evaluate import nasty
-
-    fn, shapes = programs.EDGES[name]
-    assert nasty(fn, shapes, compiler.saved(), kind)
+@pytest.mark.parametrize("name", CHECKS)
+def test_answers_are_right(name):
+    fn, make, noisy = CHECKS[name]
+    assert checks.compare(fn, make, compiler.saved(), noisy) is None
 
 
-# Harder cases for passes that replace the whole attention, not just a loop.
-
-
-def attend(q, k, v, mask=None):
-    scores = q @ k.transpose(-1, -2) * q.shape[-1] ** -0.5
-    if mask is not None:
-        scores = mask.where(scores, -float("inf")) if mask.dtype.name == "bool" else scores + mask
-    return scores.softmax(-1) @ v
-
-
-def attention_inputs(batch=1, queries=64, keys=64):
-    from tinygrad import Tensor
-
-    Tensor.manual_seed(1)
-    shapes = [(batch, 2, queries, 32), (batch, 2, keys, 32), (batch, 2, keys, 32)]
-    return [Tensor.randn(*s).cast(programs.dtypes.half).realize() for s in shapes]
-
-
-def same(fn, args):
-    import numpy as np
-
-    plain = measure.answer(fn, args)
+@needs_gpu
+@pytest.mark.skipif(CHIP != "CUDA", reason="one_kernel is for NVIDIA")
+@pytest.mark.parametrize("name", [n for n in CHECKS if n.startswith("mask from memory")])
+def test_the_checks_reach_the_whole_attention_kernel(name):
+    """Otherwise the checks on masks and uneven sizes wouldn't test it."""
+    fn, make, _ = CHECKS[name]
     compiler.fired.clear()
     with compiler.use(compiler.saved()):
-        ours = measure.answer(fn, args)
-    if CHIP == "CUDA":  # otherwise this wouldn't test anything
-        assert any("one_kernel" in names for names in compiler.fired.values())
-    return np.allclose(plain, ours, atol=0.01)
-
-
-@needs_gpu
-@pytest.mark.parametrize(
-    "sizes",
-    [(3, 64, 64), (1, 64, 48), (1, 16, 16), (2, 48, 80), (2, 61, 125), (1, 250, 101)],
-    ids=lambda s: "x".join(map(str, s)),
-)
-def test_batches_and_uneven_key_counts(sizes):
-    assert same(attend, attention_inputs(*sizes))
-
-
-@needs_gpu
-@pytest.mark.parametrize("kind", ["yes or no", "added", "per batch and head"])
-def test_masks_read_from_memory(kind):
-    from tinygrad import Tensor
-
-    q, k, v = attention_inputs(batch=2)
-    if kind == "added":
-        mask = Tensor.randn(64, 64).cast(programs.dtypes.half).realize()
-    else:
-        shape = (2, 2, 64, 64) if kind == "per batch and head" else (64, 64)
-        mask = ((Tensor.rand(*shape) > 0.5) | Tensor.eye(64, dtype=programs.dtypes.bool)).realize()
-    assert same(attend, [q, k, v, mask])
-
-
-@needs_gpu
-def test_a_mask_that_was_partly_changed():
-    """Passes know what Tensor.ones holds, but not after someone wrote into it."""
-    from tinygrad import Tensor
-
-    def fn(q, k, v):
-        mask = Tensor.ones(64, 64, dtype=programs.dtypes.bool).contiguous()
-        mask[:, 8:24] = False
-        return attend(q, k, v, mask.tril())
-
-    assert same(fn, attention_inputs())
-
-
-@needs_gpu
-def test_writing_the_answer_over_the_queries():
-    import numpy as np
-
-    q, k, v = attention_inputs()
-    plain = measure.answer(attend, [q, k, v])
-    with compiler.use(compiler.saved()):
-        q.assign(attend(q, k, v)).realize()
-    assert np.allclose(plain, q.float().numpy().ravel(), atol=0.01)
-
-
-@needs_gpu
-@pytest.mark.parametrize("bad", [float("inf"), float("nan")], ids=["infinity", "nan"])
-@pytest.mark.parametrize(
-    "name", ["causal-256", "sliding-window-320", "all-masked", "causal-301", "all-masked-250"]
-)
-def test_a_bad_value_spoils_the_same_answers_even_when_masked(name, bad):
-    """0 * infinity is NaN, so skipping masked work could hide a bad value."""
-    import numpy as np
-    from tinygrad import Tensor
-
-    fn, shapes = programs.EDGES[name]
-    values = [np.random.default_rng(i).normal(size=s).astype("f2") for i, s in enumerate(shapes)]
-    values[2][0, 0, -5, 3] = bad  # near the end, so most rows mask it
-    args = [Tensor(v).realize() for v in values]
-    plain = measure.answer(fn, args)
-    with compiler.use(compiler.saved()):
-        ours = measure.answer(fn, args)
-    fine = np.isfinite(plain)
-    assert np.isnan(plain).any() and np.array_equal(plain[~fine], ours[~fine], equal_nan=True)
-    # For the rest, ours may be about as far from the 32-bit answer as plain tinygrad is.
-    exact = measure.answer(fn, [x.float().realize() for x in args])
-    error, plain_error = (np.abs(x - exact)[fine].max() for x in (ours, plain))
-    assert error <= 1.5 * plain_error + 1e-3
+        measure.answer(fn, make(0))
+    assert any("one_kernel" in names for names in compiler.fired.values())
 
 
 STOCK = """

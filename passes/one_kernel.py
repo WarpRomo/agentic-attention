@@ -155,12 +155,16 @@ def value(x, at, score, pairs):
         return x.index(*at)
     tables = {u: filled(u) for u in x.toposort() if u.op is Ops.AFTER}
     x = x.substitute({u: u.const_like(n) for u, n in tables.items() if n is not None})
+    # Someone wrote into the others. Put a stand-in there, so the rewrites leave those writes alone.
+    others = {UOp.alloc(u.shape, u.dtype, device=u.device): u for u in tables if tables[u] is None}
+    x = x.substitute({u: stand_in for stand_in, u in others.items()})
     x = graph_rewrite(x.index(*at), pm_add_ranges + pm_convert_index_to_where, walk=True)
     x = graph_rewrite(x, pm_push_ranges, bottom_up=True)
     x = graph_rewrite(x, symbolic + pm_reduce_simplify + bare)
     reads = [u.src[0] for u in x.toposort() if u.op is Ops.INDEX]
     known = all(b.has_buffer_identity(after_ok=True) for b in reads)
-    return x if known and not any(u.op is Ops.REDUCE for u in x.toposort()) else None
+    known = known and not any(u.op is Ops.REDUCE for u in x.toposort())
+    return x.substitute(others) if known else None
 
 
 def kernel(found, out, *inputs):

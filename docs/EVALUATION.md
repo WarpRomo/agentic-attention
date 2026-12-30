@@ -117,17 +117,27 @@ stand here, and since then the compiler times close calls twice. [All runs](../r
 
 ## How it was tested
 
-- **Right answers.** Compared with a 32-bit answer. The error may be at most 1.5 times plain tinygrad's, plus a small
-  margin. The tests add small, odd and extreme sizes, and inputs with huge numbers, infinities and NaNs. All 108
-  checks per chip passed on practice programs, and all 102 on the new ones. This is testing, not proof.
-- **Known difference.** Where plain tinygrad overflows 16 bits or rounds a tiny weight to 0, ours sometimes gives a
-  number or infinity where plain gives NaN.
+- **Right answers.** [checks.py](../checks.py) compares every answer with plain tinygrad's and with the exact one,
+  worked out in 32 bits. Each value has to be the same kind (a number, NaN, infinity or minus infinity) as one of the
+  two. The error may be at most 1.5 times plain tinygrad's plus a small margin, both at worst and typically. The checks
+  cover odd sizes, masks from a formula or from memory, writing the answer over an input, huge numbers, infinities,
+  NaNs, and random programs. All 388 checks per chip passed with the practice programs, and all 378 with the new ones,
+  each with 200 random programs. This is testing, not proof.
+- **Where ours differs from plain tinygrad.** When 16 bits overflow, or round a tiny weight to 0, plain tinygrad can
+  give NaN where ours gives a number or infinity. In every case we found, ours matched the 32-bit answer.
+- **Do the checks catch bugs?** We put 14 bugs into the passes on purpose, one at a time. At first 5 got through, so
+  the checks were extended, and now all 14 are caught. The version from round 3 that crashed is caught too.
+- **Bugs the checks found.** These checks are newer than the four rounds. They found two crashes in the final passes:
+  `one_kernel` on a mask that was changed after it was saved in memory, and `skip_masked` when the mask hides the whole
+  first block. Both were fixed outside the loop. The GPU code of all 17 timed programs stayed the same, so nothing had
+  to be timed again.
 - **New programs.** [held_out.py](../held_out.py) has four new attention types and five new sizes. The first ten
   agents could have opened it, because it was in the repo they worked from. Their transcripts show that none did. It
   was moved out before the setup runs and the four rounds. It first ran after the passes were final, and nothing was
-  changed because of it. Only its timings were repeated later, as below. Whoever merged the passes (the main Claude
-  Code session) did know what was in it. Grouped-query attention was held out at first, but an agent thought of it by
-  itself, so it moved to practice before any held-out run, and two new types were added.
+  changed because of it. Only its timings were repeated later, as below. The main Claude Code session, which merged
+  the passes, also chose these programs, so it did know what was in there. Grouped-query attention was held out at
+  first, but an agent thought of it by itself, so it moved to practice before any held-out run, and two new types were
+  added.
 - **Hints.** Each round's agent got a note on where to look. For round 1 it said that small attention kernels avoid
   storing the scores, which is Flash Attention's idea. Round 3 was asked to trim.
 - **Timing.** The median of three sets of buffers, with versions taking turns. It turned out late that whichever

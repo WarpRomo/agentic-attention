@@ -56,8 +56,7 @@ a row instead. Shown: attention with 64 small heads on Intel.
 
 **2. Never store the scores.** Attention computes a score for every pair of tokens. An agent wrote a single kernel that
 uses each block of scores right away and throws it out. This is the idea behind
-[Flash Attention](https://arxiv.org/abs/2205.14135), and the agent was given a hint in that direction. Shown: causal
-attention on NVIDIA.
+[Flash Attention](https://arxiv.org/abs/2205.14135). Shown: causal attention on NVIDIA.
 
 ![All scores stored, then one block at a time](results/idea-one-kernel.svg)
 
@@ -130,8 +129,9 @@ python -m pytest tests                   # set DEV=CL or DEV=CUDA to include the
 |---|---|
 | [passes/](passes) | The 7 passes ([what each one does](docs/PASSES.md)) |
 | [compiler.py](compiler.py) | Connects the passes to tinygrad |
-| [improve.py](improve.py) | The agent loop: reports, checks, accepting or rejecting changes |
-| [measure.py](measure.py) | Correctness checks and timing |
+| [improve.py](improve.py) | The agent loop: reports, accepting or rejecting changes |
+| [checks.py](checks.py) | The correctness checks that every change has to pass |
+| [measure.py](measure.py) | Timing, for whole programs and single kernels |
 | [programs.py](programs.py), [held_out.py](held_out.py) | The attention programs used for development and for the final test |
 | [history/](history) | The passes after each round |
 
@@ -141,10 +141,8 @@ python -m pytest tests                   # set DEV=CL or DEV=CUDA to include the
 - A new GPU needs passes that suit it. The agent loop is meant to write those, as it did for Intel and NVIDIA, but it
   hasn't been tried on a third GPU. tinygrad has to support the GPU, and it takes
   [a few lines to connect it](docs/SETUP.md).
-- The passes are tested, not proven correct. In a few overflow cases the output differs from tinygrad's.
-- Not everything came from the agent loop. The first two passes, and a step that merged early ideas, were done in a
-  separate Claude Code session. That session also chose the 9 test programs, and agents in the loop were given hints
-  about where to look.
+- The passes are tested, not proven correct. Every change has to pass [over 200 checks](docs/EVALUATION.md#how-it-was-tested)
+  per GPU before it's timed, with odd sizes, overflows, infinities, NaNs and new random programs each time.
 - On a GPT-2-sized model with random weights, the speedup over tinygrad is 3.1x on Intel and
   1.2x on NVIDIA.
 

@@ -42,8 +42,8 @@ half4 a = as_half4(intel_sub_group_block_read_us4(scores + (group<<12) + (team<<
 | [intel_matmul](../passes/intel_matmul.py) | 81 | Intel | Matrix multiply for 16 lanes that share what they read | 2.56x * | |
 | [block_reads](../passes/block_reads.py) | 78 | Intel | One read serves 16 lanes | 1.17x | |
 | [shared_heads](../passes/shared_heads.py) | 34 | both | Don't compute repeated heads twice | 1.09x | 1.00x |
-| [one_kernel](../passes/one_kernel.py) | 264 | NVIDIA | Softmax attention in a single kernel | | 1.70x |
-| [skip_masked](../passes/skip_masked.py) | 194 | Intel | Skip blocks that the mask hides | 1.26x | |
+| [one_kernel](../passes/one_kernel.py) | 268 | NVIDIA | Softmax attention in a single kernel | | 1.70x |
+| [skip_masked](../passes/skip_masked.py) | 201 | Intel | Skip blocks that the mask hides | 1.26x | |
 | [even_sizes](../passes/even_sizes.py) | 159 | both | Round awkward sizes up | 1.27x | 1.47x |
 
 The speedup is what you lose, on average over the 8 practice programs, by switching that one pass off. \*

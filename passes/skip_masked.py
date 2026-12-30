@@ -9,10 +9,12 @@ One catch: a masked number still counts if it meets an infinity or NaN, because 
 we look through v, the rows' maximums and their sums first. If one is odd, nothing is skipped.
 """
 
+from dataclasses import replace
 from functools import reduce
 from pathlib import Path
 
 from tinygrad.dtype import dtypes
+from tinygrad.renderer import Estimates
 from tinygrad.uop.ops import AxisType, GroupOp, Ops, PatternMatcher, UOp, UPat, graph_rewrite
 from tinygrad.uop.symbolic import symbolic
 
@@ -190,5 +192,10 @@ def edge(u, block, side):
 
 def code(sink, chip):
     """Drop the notes, now that the loops are cut up."""
-    marks = {u: u.src[0] for u in notes(sink)}
-    return sink.substitute(marks) if marks else None
+    before, sink = sink, sink.substitute({u: u.src[0] for u in notes(sink)})
+    lengths = [u.src[0] for u in sink.toposort() if u.op is Ops.RANGE]
+    if any(u.op is Ops.LOAD for n in lengths for u in n.toposort()):
+        # tinygrad counts a kernel's operations for its statistics, and crashes on a loop whose
+        # length is read from memory. So we leave the count empty.
+        sink = sink.replace(arg=replace(sink.arg, estimates=Estimates()))
+    return None if sink is before else sink

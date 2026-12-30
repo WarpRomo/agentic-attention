@@ -5,7 +5,7 @@
     python evaluate.py --chip intel --torch <python>     adds PyTorch, from its own environment
     python evaluate.py --chip intel --held-out           the programs agents never saw. Run it last.
 
-correct   right answers for every type, at odd sizes, in 16 and 32 bits, and with nasty inputs
+correct   everything in checks.py: all types, odd sizes, masks, bad inputs and 200 random programs
 fast      wall-clock time next to plain tinygrad, its BEAM search and PyTorch
 lean      lines per pass, and what is lost when it's switched off
 beam      tinygrad's own search, with --only beam. It can take an hour
@@ -31,55 +31,14 @@ TORCH = {"intel": "xpu", "nvidia": "cuda"}
 # ---- correct
 
 
-def nasty(fn, shapes, passes, kind):
-    """Inputs that break careless passes. Where plain tinygrad has a number, ours must have one too.
+def correct(chip, folder, held_out=False, quick=False):
+    """Everything in checks.py, with more random programs than a hand-in gets."""
+    import checks
 
-    Our numbers must be about as close to the 32-bit answer as plain tinygrad's are. Where plain
-    overflows its 16 bits, ours may still get a number, if it's the right one.
-    """
-    import numpy as np
-    from tinygrad import Tensor, dtypes
-
-    import compiler
-    import measure
-
-    values = [np.random.default_rng(i).normal(size=s).astype("f2") for i, s in enumerate(shapes)]
-    if kind in ("large", "huge"):  # sums close to what fits in 16 bits, and sums far beyond it
-        values = [v * (20 if kind == "large" else 200) for v in values]
-    elif kind == "infinity":
-        values[0].flat[3], values[1].flat[5] = np.inf, -np.inf
-    elif kind == "nan":
-        values[1].flat[7] = np.nan
-    elif kind == "zeros":
-        values = [v * 0 for v in values]
-    args = [Tensor(v, dtype=dtypes.half).realize() for v in values]
-    plain = measure.answer(fn, args)
-    exact = measure.answer(fn, [x.cast(dtypes.float).realize() for x in args])
-    with compiler.use(passes):
-        ours = measure.answer(fn, args)
-    has_plain, has_ours = np.isfinite(plain), np.isfinite(ours)
-    if (has_plain & ~has_ours).any() or not np.isfinite(exact[has_ours]).all():
-        return False
-    # 16 bits are inexact at this scale for everyone, so compare both with the 32-bit answer.
-    plain_error = np.abs(plain - exact)[has_plain].max(initial=0)
-    size = np.abs(exact[has_ours]).max(initial=0)
-    limit = 1.5 * plain_error + 1e-3 * size + 1e-3
-    return bool(np.all(np.abs(ours - exact)[has_ours] <= limit))
-
-
-def correct(suite, passes, quick=False):
-    import measure
-    import programs
-
-    checks = []
-    for name, (fn, shapes) in suite.items():
-        for dtype in (programs.dtypes.half, programs.dtypes.float):
-            r = measure.check(fn, shapes, passes, dtype)
-            checks.append(dict(program=name, kind=str(dtype).split(".")[-1], right=r["right"]))
-    for name, (fn, shapes) in {} if quick else programs.EDGES.items():
-        for kind in ("normal", "large", "huge", "infinity", "nan", "zeros"):
-            checks.append(dict(program=name, kind=kind, right=nasty(fn, shapes, passes, kind)))
-    return checks
+    randoms = 10 if quick else 200
+    count, wrong = checks.in_parallel(DEVICES[chip], folder, randoms, 0, 6, held_out)
+    print(f"{count - len(wrong)} of {count} checks right. {' '.join(wrong)}")
+    return dict(checks=count, random_programs=randoms, wrong=wrong)
 
 
 # ---- fast
@@ -243,11 +202,7 @@ def main():
     )
     passes, result = compiler.saved(a.passes), {}
     if "correct" in parts:
-        checks = result["correct"] = correct(
-            suite if a.held_out else programs.SMALL, passes, a.quick
-        )
-        wrong = [f"{c['program']} ({c['kind']})" for c in checks if not c["right"]]
-        print(f"{len(checks) - len(wrong)} of {len(checks)} checks right. {', '.join(wrong)}")
+        result["correct"] = correct(a.chip, a.passes, a.held_out, a.quick)
     if "fast" in parts:
         ways = {"plain": ([], 0), "ours": (passes, 0)}
         result["fast"] = fast(suite, ways, copies=1 if a.quick else 3)

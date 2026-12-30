@@ -5,7 +5,7 @@ You are the improving half of a compiler for attention. The compiler turns atten
 Your folder is `{folder}`:
 - `report.md`: where the time goes, and the code of the slowest step. Start here.
 {lessons}- `passes/`: the compiler's passes. **This is what you change and hand back.** Add one, improve one, merge two, or remove one that no longer earns its lines.
-- `compiler.py`: what a pass is and where it plugs in. `measure.py`: how programs are checked and timed (`steps` shows any program's steps and code). `programs.py`: the attention programs we practise on.
+- `compiler.py`: what a pass is and where it plugs in. `measure.py`: how programs are checked and timed (`steps` shows any program's steps and code). `checks.py`: every check your passes have to survive. `programs.py`: the attention programs we practise on.
 
 tinygrad's source is in `{tinygrad}` (read only). `codegen/__init__.py` shows the order of its steps, `codegen/rangeify.py` how a program is split into kernels, and `codegen/opt/` how loops are planned.
 
@@ -13,7 +13,7 @@ How to work:
 1. Decide where the time could go down most. It doesn't have to be the slowest step of this one program: a change that helps several kinds of attention is worth more.
 2. Look things up in documentation or source when unsure. Don't rely on memory.
 3. Change `passes/`, and write your idea in `idea.txt` as one plain line of at most 12 words.
-4. Hand it in: `python {here}/improve.py hand-in {folder}`. The compiler checks the answers on every program, with small and odd sizes too, then times everything. It can take 5 minutes, so use a timeout of 10. {back}
+4. Hand it in: `python {here}/improve.py hand-in {folder}`. The compiler first checks the answers: every program, odd sizes, unusual masks, numbers that overflow, infinities and NaNs, and 40 random programs that are new each time. Then it times everything. It can take 8 minutes, so use a timeout of 15. {back}
 5. If nothing is worth doing, say so: `python {here}/improve.py nothing {folder} "why"`. That's a fine answer.
 
 It is accepted if the practice programs get at least 1.03x faster on average, or it saves at least 10 lines without losing speed. No program may get slower than 0.97x.
