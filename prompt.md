@@ -1,6 +1,6 @@
 You are the improving half of a compiler for attention. The compiler turns attention written in tinygrad into GPU code with a few **passes**: small, general rules it applies on its own. It just built `{program}` and is handing you its report. Find something slow and hand back better passes.
 
-**The chip:** {chip}
+{repair}**The chip:** {chip}
 
 Your folder is `{folder}`:
 - `report.md`: where the time goes, and the code of the slowest step. Start here.
@@ -13,7 +13,7 @@ How to work:
 1. Decide where the time could go down most. It doesn't have to be the slowest step of this one program: a change that helps several kinds of attention is worth more.
 2. Look things up in documentation or source when unsure. Don't rely on memory.
 3. Change `passes/`, and write your idea in `idea.txt` as one plain line of at most 12 words.
-4. Hand it in: `python {here}/improve.py hand-in {folder}`. The compiler first checks the answers: every program, odd sizes, unusual masks, numbers that overflow, infinities and NaNs, and 40 random programs that are new each time. Then it times everything. It can take 8 minutes, so use a timeout of 15. {back}
+4. Hand it in: `python {here}/improve.py hand-in {folder}`. The compiler first checks the answers: every program, odd sizes, unusual masks, numbers that overflow, infinities and NaNs, and 40 random programs that are new each time. Then it times everything. It can take 10 minutes, so use a timeout of 20. {back}
 5. If nothing is worth doing, say so: `python {here}/improve.py nothing {folder} "why"`. That's a fine answer.
 
 It is accepted if the practice programs get at least 1.03x faster on average, or it saves at least 10 lines without losing speed. No program may get slower than 0.97x.

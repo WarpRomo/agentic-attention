@@ -191,6 +191,34 @@ def test_the_checks_reach_the_whole_attention_kernel(name):
     assert any("one_kernel" in names for names in compiler.fired.values())
 
 
+@needs_gpu
+def test_same_code_means_the_same_kernels_and_sizes():
+    fn, shapes = programs.SMALL["causal-384"]
+    ours = compiler.saved()
+    assert measure.same_code(fn, shapes, ours, ours)
+    assert not measure.same_code(fn, shapes, ours, [])
+    sizes = [measure.steps(fn, [s] * 3, [], launches=1)[0]["lanes"] for s in shapes[:1]]
+    longer = [(*shapes[0][:2], 2 * shapes[0][2], shapes[0][3])] * 3
+    assert sizes[0] and sizes[0] != measure.steps(fn, longer, [], launches=1)[0]["lanes"]
+
+
+@needs_gpu
+def test_a_pass_that_crashes_is_skipped_but_not_in_the_checks():
+    class Crash:
+        CHIPS = ("CL", "CUDA")
+
+        @staticmethod
+        def graph(tensors):
+            raise ValueError("on purpose")
+
+    fn, make, _ = CHECKS["causal, 16 bits"]
+    with pytest.warns(UserWarning, match="Crash crashed and was skipped"), compiler.use([Crash]):
+        ours = measure.answer(fn, make(0))
+    assert (ours == measure.answer(fn, make(0))).all()
+    with pytest.raises(ValueError, match="on purpose"):
+        checks.compare(fn, make, [Crash])
+
+
 STOCK = """
 import json
 import tinygrad.tensor as tensor  # nothing of ours is loaded, except the attention itself

@@ -13,10 +13,14 @@ NEEDS lists the passes it builds on, if any.
 A function returns None to leave things as they are. If several passes have a plan, the last one
 that accepts wins. `with use(passes):` switches them on for everything compiled inside, and `fired`
 then says which passes changed which kernel.
+
+A pass that crashes is skipped with a warning, so a program still compiles. With strict=True the
+crash comes through. The checks use that, because a pass that crashes has to be fixed.
 """
 
 import contextlib
 import importlib.util
+import warnings
 from pathlib import Path
 
 import tinygrad.codegen as codegen
@@ -56,35 +60,51 @@ def load(path):
     return module
 
 
+def attempt(p, hook, args, strict):
+    """Run one function of a pass. None if the pass doesn't have it, or if it crashes."""
+    if not hasattr(p, hook):
+        return None
+    try:
+        return getattr(p, hook)(*args)
+    except Exception as problem:
+        if strict:
+            raise
+        text = f"The pass {p.__name__} crashed and was skipped: {type(problem).__name__}: {problem}"
+        warnings.warn(text[:300], stacklevel=2)
+
+
 @contextlib.contextmanager
-def use(passes):
+def use(passes, strict=False):
     passes = [p for p in passes if Device.DEFAULT in p.CHIPS]
     plain_plan = heuristic.hand_coded_optimizations
     plain_code, plain_opts = codegen.memory_coalescing, codegen.apply_opts
     plain_graph, plain_schedule = codegen.get_kernel_graph, codegen.pm_schedule
     # The compiled matcher keeps the first get_kernel_graph it sees. This one looks it up each time.
     schedule = PatternMatcher(plain_schedule.patterns, compiled=False)
-    plain_rules, plain_render = OpenCLRenderer.string_rewrite, OpenCLRenderer.render_kernel
+    plain_rules, plain_render = (
+        OpenCLRenderer.string_rewrite,
+        OpenCLRenderer.render_kernel,
+    )
 
     now = []  # passes that changed the kernel being compiled. Kernels are compiled one by one.
 
     def graph(tensors):
         for p in passes:
-            if hasattr(p, "graph") and (new := p.graph(tensors)) is not None:
+            if (new := attempt(p, "graph", (tensors,), strict)) is not None:
                 tensors = new
         return plain_graph(tensors)
 
     def early(ast, chip, **kwargs):
         now.clear()
         for p in passes:
-            if hasattr(p, "early") and (new := p.early(ast, chip)) is not None:
+            if (new := attempt(p, "early", (ast, chip), strict)) is not None:
                 ast = new
                 now.append(p.__name__)
         return plain_opts(ast, chip, **kwargs)
 
     def plan(k):
         for p in reversed(passes):
-            if hasattr(p, "plan") and p.plan(trial := k.copy()):
+            if attempt(p, "plan", (trial := k.copy(),), strict):
                 now.append(p.__name__)
                 return trial
         return plain_plan(k)
@@ -92,7 +112,7 @@ def use(passes):
     def code(sink, chip):
         sink = plain_code(sink, chip)
         for p in passes:
-            if hasattr(p, "code") and (new := p.code(sink, chip)) is not None:
+            if (new := attempt(p, "code", (sink, chip), strict)) is not None:
                 sink = new
                 now.append(p.__name__)
         if sink.arg:

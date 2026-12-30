@@ -39,7 +39,8 @@ Some passes are only for one of the two GPUs. [What each pass does](docs/PASSES.
 edits the passes. The compiler then checks that the outputs are correct and times a set of attention programs.
 
 A change is kept if the programs get at least 3% faster on average, or the passes get shorter, and no program slows
-down by more than 3%. Otherwise the agent gets the reason and can try again.
+down by more than 3%. If the current passes fail a check, fixing that comes first and doesn't need a gain. When a
+change isn't kept, the agent gets the reason and can try again.
 
 The agent is only used to improve the passes. Normal compilation doesn't run an agent or a search.
 
@@ -109,13 +110,13 @@ To compile your own attention function, give its file, its name and its input sh
 python build.py examples/my_attention.py:prefix --chip intel --shapes 1x16x1024x64 1x16x1024x64 1x16x1024x64
 ```
 
-To run one round of improvement with an agent:
+To let agents improve the passes, in rounds and without anyone watching:
 
 ```
-python build.py causal --chip nvidia --improve
+python build.py --improve --chip nvidia --rounds 4
 ```
 
-This writes a prompt for a coding agent and waits for its changes. [More on setup and adding a chip](docs/SETUP.md)
+This starts Claude Code and uses up tokens of your plan. [More on the loop, setup and adding a chip](docs/SETUP.md)
 
 To run the tests:
 
@@ -129,7 +130,8 @@ python -m pytest tests                   # set DEV=CL or DEV=CUDA to include the
 |---|---|
 | [passes/](passes) | The 7 passes ([what each one does](docs/PASSES.md)) |
 | [compiler.py](compiler.py) | Connects the passes to tinygrad |
-| [improve.py](improve.py) | The agent loop: reports, accepting or rejecting changes |
+| [loop.py](loop.py) | The agent loop: picks targets, starts agents, keeps score |
+| [improve.py](improve.py) | One handoff: the report, accepting or rejecting changes |
 | [checks.py](checks.py) | The correctness checks that every change has to pass |
 | [measure.py](measure.py) | Timing, for whole programs and single kernels |
 | [programs.py](programs.py), [held_out.py](held_out.py) | The attention programs used for development and for the final test |
@@ -143,6 +145,8 @@ python -m pytest tests                   # set DEV=CL or DEV=CUDA to include the
   [a few lines to connect it](docs/SETUP.md).
 - The passes are tested, not proven correct. Every change has to pass [over 200 checks](docs/EVALUATION.md#how-it-was-tested)
   per GPU before it's timed, with odd sizes, overflows, infinities, NaNs and new random programs each time.
+- Known bug: `even_sizes` crashes when a size is only known while the program runs, as in many language models. The
+  compiler then skips that pass with a warning. The answers were still right in all 10 programs tested.
 - On a GPT-2-sized model with random weights, the speedup over tinygrad is 3.1x on Intel and
   1.2x on NVIDIA.
 

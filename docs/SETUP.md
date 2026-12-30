@@ -13,12 +13,27 @@ away in plain tinygrad, and passes join in once you add the chip to their `CHIPS
 ran, but no pass helped, because they are about GPU lanes. A new chip needs its own passes, which is what the agent is
 for.
 
-**The agent.** `--improve` does one handoff:
+**The agent.** This improves the passes in rounds, without anyone watching:
 
 ```
-python build.py causal --chip nvidia --improve
+python build.py --improve --chip nvidia --rounds 4 --max-tokens 1000000
 ```
 
-It prints a prompt file to give to any coding agent, and waits. The setup test and all four rounds were made this way,
-with Claude Opus 5.6 running as subagents of a Claude Code session. `--agent claude` should start Claude Code by
-itself, but that hasn't been tried, and it costs money.
+Each round, the loop picks a target, writes a report on it and starts Claude Code. It checks and times every hand-in,
+keeps the passes if they're accepted, and adds the agent's lessons to `lessons.md`. Checks that fail come first. After
+that it's the step that still takes the most time.
+
+- **Stopping.** It stops after `--rounds` (4), at `--max-tokens` (1 million), or after 2 rounds in a row without a gain.
+  An agent gets `--minutes` (90) per round.
+- **Interruptions.** Run the same command again and it carries on, also in the middle of a round.
+- **Results.** `work/loop-nvidia/` has every hand-in, `results.json` and `chart.svg`. `--run <name>` starts a new run.
+- **Tokens.** The count is what agents read for the first time plus what they wrote. Text read again from the cache is
+  listed apart.
+- **Billing.** Install [Claude Code](https://code.claude.com/docs/en/setup) and sign in with your plan first. The loop
+  won't start if an API key is set or Claude Code is signed in some other way, unless you add `--allow-api-billing`. If
+  your plan has paid extra usage switched on, a long run could use that too.
+- **Other agents.** `--agent "<command>"` runs any command in the agent's folder, with the prompt as its last argument.
+  `--agent wait` prints the prompt file and waits, so you can start an agent yourself.
+
+The loop was tested with a [scripted agent](../tests/fake_agent.py), not with Claude Code yet. The rounds behind the
+current passes were started by hand, with Claude Opus 5.6 running as subagents of a Claude Code session.

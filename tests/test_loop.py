@@ -1,0 +1,233 @@
+"""The loop, with a fake agent and made-up timings. Needs no GPU and no tokens."""
+
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+HERE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(HERE))
+import improve  # noqa: E402
+import loop  # noqa: E402
+
+FAKE = f"{sys.executable} {HERE / 'tests' / 'fake_agent.py'}"
+START = """
+import sys
+sys.path[:0] = [{here!r}, {here!r} + "/tests"]
+from pathlib import Path
+import improve, loop
+loop.POLL = 0.05
+steps = [dict(name="softmax", ms=5.0, passes=[], code="")]
+found = {{"causal": dict(plain=20.0, steps=steps), "linear": dict(plain=40.0, steps=steps)}}
+loop.profile = lambda *_: found
+improve.can_open = lambda chip: chip == "CUDA"
+def wrong(chip, passes, seed):
+    return 200, ["causal: off by 3"] * ("BROKEN" in (Path(passes) / "a.py").read_text())
+improve.check_on = wrong
+improve.time_on = lambda *_: ({{"causal": dict(plain=20.0, before=20.0, after=20.0)}}, None)
+work = Path({work!r})
+run = loop.Run(work / "work" / "run", "CUDA", work / "passes", work / "lessons.md")
+loop.improve_passes(run, {agent!r}, {rounds}, {max_tokens}, {minutes}, "memory", None, None)
+"""
+
+
+@pytest.fixture
+def start(tmp_path):
+    """start(plan, limits) runs the loop in its own process, like a user would."""
+    (tmp_path / "passes").mkdir()
+    (tmp_path / "passes" / "a.py").write_text('CHIPS = ("CL", "CUDA")\n# speed 1.0\n')
+    (tmp_path / "lessons.md").write_text("# What we know\n")
+
+    def go(plan=None, rounds=9, max_tokens=0, minutes=5, wait=True, agent=None):
+        if plan is not None:
+            (tmp_path / "plan").write_text("\n".join(plan))
+        fill = dict(here=str(HERE), work=str(tmp_path), rounds=rounds, max_tokens=max_tokens)
+        fill |= dict(agent=agent or f"{FAKE} {tmp_path / 'plan'}", minutes=minutes)
+        command = [sys.executable, "-c", START.format(**fill)]
+        process = subprocess.Popen(
+            command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+        )
+        if not wait:
+            return process
+        output = process.communicate(timeout=60)[0]
+        path = tmp_path / "work" / "run" / "results.json"
+        return output, json.loads(path.read_text()) if path.exists() else None
+
+    go.folder = tmp_path
+    return go
+
+
+def until(true, seconds=20):
+    end = time.time() + seconds
+    while not true():
+        assert time.time() < end, "it took too long"
+        time.sleep(0.05)
+
+
+def alive(pid):
+    try:
+        return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] != "Z"
+    except FileNotFoundError:
+        return False
+
+
+def test_it_runs_by_itself_and_keeps_only_what_is_accepted(start):
+    output, found = start(["broken 1.01 2.0", "1.5 broken 2.01", "nothing"])
+    total = found["total"]
+    assert found["stopped"] == "2 rounds in a row brought nothing", output
+    assert (total["rounds"], total["rounds_accepted"]) == (3, 1)
+    assert (total["tries"], total["tries_accepted"]) == (6, 1)
+    assert total["sent_back"] == {"wrong answers": 2, "too little gain": 2, "slower": 1}
+    assert [r["speed_after"] for r in found["rounds"]] == [2.0, 2.0, 2.0]
+    assert "speed 2.0" in (start.folder / "passes" / "a.py").read_text()
+    assert "I did broken 1.01 2.0" in (start.folder / "lessons.md").read_text()
+    assert "Make it 2.01. (too little gain)" in (start.folder / "lessons.md").read_text()
+    assert len(found["human_steps"]) == 1
+    assert (start.folder / "work" / "run" / "chart.svg").exists()
+
+
+def test_a_target_that_did_not_work_goes_to_the_back_of_the_line(start):
+    found = start(["nothing", "nothing"])[1]
+    assert [r["target"] for r in found["rounds"]] == ["causal", "linear"]
+
+
+def test_it_counts_tokens_once_and_lists_cache_reads_apart(start):
+    total = start(["2.0"], rounds=1)[1]["total"]
+    assert total["tokens"] == 1500 and total["cache_reads"] == 10_000
+    assert total["tokens_exact"] and total["dollars_estimate"] == 0.5
+
+
+def test_it_stops_after_the_rounds_and_can_be_given_more(start):
+    found = start(["2.0", "3.0", "4.0"], rounds=2)[1]
+    assert found["stopped"] == "2 rounds done" and found["total"]["rounds"] == 2
+    found = start(rounds=3)[1]
+    assert found["total"]["rounds"] == 3 and found["rounds"][-1]["speed_after"] == 4.0
+
+
+def test_the_token_limit_stops_an_agent_halfway(start):
+    began = time.time()
+    found = start(["2.0", "spend"], max_tokens=50_000)[1]
+    assert found["stopped"] == "the token limit is reached" and time.time() - began < 30
+    assert "token limit" in found["rounds"][1]["reason"]
+    assert not found["total"]["tokens_exact"]  # it never gave its totals
+    assert found["rounds"][0]["accepted"]
+
+
+def test_an_agent_that_does_not_count_tokens_only_runs_without_a_limit(start):
+    assert "doesn't say" in start(max_tokens=1000, agent="true")[1]["stopped"]
+    assert "2 rounds in a row" in start(max_tokens=0, agent="true")[1]["stopped"]
+
+
+def test_agents_that_hang_or_die_are_rounds_without_a_gain(start):
+    found = start(["hang", "die"], minutes=0.02)[1]
+    assert found["stopped"] == "2 rounds in a row brought nothing"
+    reasons = [r["reason"] for r in found["rounds"]]
+    assert "was stopped after" in reasons[0] and "without an accepted" in reasons[1]
+    pid = int((start.folder / "work" / "run" / "handoff-01" / "agent.pid").read_text())
+    assert not alive(pid)
+
+
+@pytest.mark.parametrize("how", [signal.SIGKILL, signal.SIGTERM])
+def test_it_carries_on_after_a_crash(start, how):
+    process = start(["2.0", "broken hang", "3.0", "nothing", "nothing"], wait=False)
+    second = start.folder / "work" / "run" / "handoff-02"
+    until(lambda: (second / "tries.jsonl").exists())
+    os.kill(process.pid, how)
+    process.wait()
+    pid = int((second / "agent.pid").read_text())
+    assert alive(pid) == (how == signal.SIGKILL)  # after a hard kill the agent is still there
+    found = start()[1]
+    assert not alive(pid)
+    kept = found["rounds"][1]
+    assert kept["accepted"] and kept["sessions"] == 2 and len(kept["tries"]) == 2
+    assert found["total"]["rounds"] == 4 and len(found["human_steps"]) == 2
+    assert [r["speed_after"] for r in found["rounds"]] == [2.0, 3.0, 3.0, 3.0]
+    assert "speed 3.0" in (start.folder / "passes" / "a.py").read_text()
+
+
+def test_a_crash_while_saving_the_passes_is_repaired(start):
+    start(["2.0"], rounds=1)
+    (start.folder / "passes" / "a.py").write_text("half a fi")
+    (start.folder / "work" / "run" / "installing").touch()
+    start(rounds=1)
+    assert "speed 2.0" in (start.folder / "passes" / "a.py").read_text()
+
+
+def test_it_does_not_overwrite_passes_that_someone_changed(start):
+    start(["2.0"], rounds=1)
+    (start.folder / "passes" / "a.py").write_text("mine")
+    assert "Start a new run" in start(rounds=2)[0]
+    assert (start.folder / "passes" / "a.py").read_text() == "mine"
+
+
+def test_only_one_loop_per_run(start):
+    process = start(["hang"], wait=False)
+    until(lambda: (start.folder / "work" / "run" / "handoff-01" / "agent.pid").exists())
+    assert "already running" in start()[0]
+    process.terminate()
+    process.wait()
+
+
+def test_broken_checks_come_first_and_a_repair_needs_no_gain(start):
+    (start.folder / "passes" / "a.py").write_text('CHIPS = ("CL", "CUDA")\n# BROKEN\n')
+    found = start(["broken 1.0", "nothing", "nothing"])[1]
+    assert [r["target"] for r in found["rounds"]] == [
+        "broken checks",
+        "causal",
+        "linear",
+    ]
+    assert found["broken_at_start"] == {"CUDA": 1}  # and not CL, which can't be opened here
+    assert found["rounds"][0]["accepted"]
+    prompts = [
+        (start.folder / "work" / "run" / f"handoff-0{i}" / "prompt.md").read_text() for i in (1, 2)
+    ]
+    assert "First job: repair" in prompts[0] and "First job: repair" not in prompts[1]
+
+
+def test_a_late_hand_in_cannot_change_a_decision(tmp_path):
+    (tmp_path / "job.json").write_text("{}")
+    improve.finish(tmp_path, dict(accepted=False, reason="out of time"))
+    improve.finish(tmp_path, dict(accepted=True, reason="Accepted."))
+    assert improve.decision(tmp_path)["reason"] == "out of time"
+
+
+@pytest.fixture
+def no_keys(monkeypatch):
+    for name in loop.BILLED:
+        monkeypatch.delenv(name, raising=False)
+
+
+@pytest.mark.parametrize("name", loop.BILLED)
+@pytest.mark.parametrize("agent", ["claude", "my-agent"])
+def test_it_refuses_to_start_with_an_api_key(monkeypatch, no_keys, name, agent):
+    monkeypatch.setenv(name, "x")
+    with pytest.raises(SystemExit, match=name):
+        loop.refuse_surprise_bills(agent, allowed=False)
+    loop.refuse_surprise_bills(agent, allowed=True)
+
+
+@pytest.mark.parametrize(
+    "method, problem",
+    [("claude.ai", None), ("api_key", "not a Claude plan"), ("none", "sign in")],
+)
+def test_it_asks_claude_code_how_it_is_signed_in(monkeypatch, no_keys, method, problem):
+    class Done:
+        stdout = json.dumps(dict(authMethod=method))
+
+    monkeypatch.setattr(loop.shutil, "which", lambda _: "claude")
+    monkeypatch.setattr(loop.subprocess, "run", lambda *_, **__: Done)
+    if problem is None:
+        return loop.refuse_surprise_bills("claude", allowed=False)
+    with pytest.raises(SystemExit, match=problem):
+        loop.refuse_surprise_bills("claude", allowed=False)
+
+
+def test_claude_code_may_not_read_the_held_out_programs():
+    command = loop.command_for("claude")
+    assert f"Read(/{HERE}/held_out.py)" in command[command.index("--disallowedTools") :]
+    assert command[-1] == "--"

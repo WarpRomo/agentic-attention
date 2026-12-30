@@ -113,12 +113,24 @@ def steps(fn, shapes, passes, launches=40):
             device.synchronize()
             times.append((time.perf_counter() - begin) / launches * 1000)
         # tinygrad wraps the kernel in small programs that launch it. Pick out the kernel itself.
-        name, code = "copy", ""
+        name, code, lanes = "copy", "", []
         for u in call.toposort(enter_calls=True):
             if u.op is Ops.PROGRAM and len(u.src) > 2 and is_gpu_code(u.src[2].arg):
                 name, code = u.src[0].arg.function_name, u.src[2].arg
-        found.append(dict(name=name, ms=min(times), passes=compiler.fired.get(name, []), code=code))
+                special = [x for x in u.src[0].toposort() if x.op is Ops.SPECIAL]
+                lanes = sorted((str(x.arg), str(x.vmax + 1)) for x in special)
+        by = compiler.fired.get(name, [])
+        found.append(dict(name=name, ms=min(times), passes=by, code=code, lanes=lanes))
     return found
+
+
+def same_code(fn, shapes, first, second):
+    """Do two lists of passes compile a program to exactly the same kernels?"""
+    kernels = [
+        [(s["name"], s["code"], s["lanes"]) for s in steps(fn, shapes, passes, launches=1)]
+        for passes in (first, second)
+    ]
+    return kernels[0] == kernels[1]
 
 
 def main():

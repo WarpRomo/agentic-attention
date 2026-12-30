@@ -179,4 +179,9 @@ python evaluate.py --chip nvidia --torch path/to/python --held-out
 python charts.py
 ```
 
+**Added after these results.** Ten checks with sizes that are only known while the program runs. `even_sizes` crashes on
+all ten, on both chips, and isn't fixed yet, so the check counts above don't include them. Also new: if a change leaves
+a program's compiled code exactly the same, its speed counts as unchanged. A test of the loop had rejected a good change
+because of 5% of timing noise on a program it didn't touch.
+
 **Limits.** Two laptop GPUs, attention only, 16-bit numbers for most of the gains, one model as the agent.

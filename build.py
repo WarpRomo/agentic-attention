@@ -1,15 +1,15 @@
-"""Build fast kernels for an attention function. With --improve, an agent helps the compiler.
+"""Build fast kernels for an attention function. With --improve, agents make the passes better.
 
     python build.py causal --chip intel                      one of the functions in programs.py
     python build.py mine.py:attend --shapes 1x8x512x64 1x8x512x64 1x8x512x64 --chip nvidia
-    python build.py causal --chip intel --improve            hand the slowest step to an agent
+    python build.py --improve --chip nvidia --rounds 4       let agents improve the passes
 
 Without --improve it only uses the passes in passes/. No agent, no search, a few seconds.
+With it, Claude Code runs in rounds, on its own, and uses up tokens of your plan (see loop.py).
 """
 
 import argparse
 import os
-import shutil
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -49,55 +49,50 @@ def find(what, shapes):
     return getattr(compiler.load(path), function), [tuple(map(int, s.split("x"))) for s in shapes]
 
 
-def improve(name, fn, shapes, chip, run, setup="memory", agent="wait", passes=HERE / "passes"):
-    """One handoff: report to an agent, wait for its passes, keep them if the compiler accepts."""
-    import improve as handoffs
-
-    open_ones = [f for f in sorted(run.glob("handoff-*")) if handoffs.decision(f) is None]
-    if open_ones:  # it was stopped halfway, so carry on with that one
-        folder = open_ones[-1]
-    else:
-        steps, plain, used = build(name, fn, shapes, passes)
-        text = handoffs.report(name, steps, used, plain)
-        folder = handoffs.hand_off(run, chip, name, text, setup, passes)
-    result = handoffs.wait_for(folder, agent)
-    if result is None:
-        return print("No answer yet. Run the same command again to keep waiting.")
-    print(f"\nThe agent's idea: {result.get('idea', '-')}\nThe compiler says: {result['reason']}")
-    if result["accepted"]:
-        for old in passes.glob("*.py"):
-            old.unlink()
-        for new in (folder / f"try-{result['number']}").glob("*.py"):
-            shutil.copy(new, passes)
-        print(f"Changed: {', '.join(result['changed'])}")
-        build(name, fn, shapes, passes, HERE / "out" / name)
-    return result
-
-
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("attention", help="a name from programs.py, or file.py:function")
+    parser.add_argument("attention", nargs="?", help="a name in programs.py, or file.py:function")
     parser.add_argument("--chip", choices=list(DEVICES), required=True)
     parser.add_argument("--shapes", nargs="+", help="one per input, like 1x8x512x64")
-    parser.add_argument("--improve", action="store_true")
-    parser.add_argument("--agent", choices=["wait", "claude"], default="wait")
-    parser.add_argument("--setup", choices=["one-shot", "handoffs", "memory"], default="memory")
-    parser.add_argument("--run", default="mine", help="name of the run, in work/")
     parser.add_argument("--passes", type=Path, default=HERE / "passes")
+    loop = parser.add_argument_group("improving")
+    loop.add_argument("--improve", action="store_true", help="without a name, it picks the targets")
+    loop.add_argument("--rounds", type=int, default=4)
+    loop.add_argument("--max-tokens", type=int, default=1_000_000, help="0 for no limit")
+    loop.add_argument("--minutes", type=float, default=90, help="for one agent")
+    loop.add_argument(
+        "--agent",
+        default="claude",
+        help="claude, wait (you start it), or a command for your own",
+    )
+    loop.add_argument("--setup", choices=["one-shot", "handoffs", "memory"], default="memory")
+    loop.add_argument("--run", help="name of the run, in work/. The same name carries on with it")
+    loop.add_argument("--hide", nargs="*", default=[], help="files Claude Code may not read")
+    loop.add_argument("--allow-api-billing", action="store_true")
     a = parser.parse_args()
-    os.environ["DEV"] = chip = DEVICES[a.chip]
+    if a.improve:
+        return improve(a)
+    if not a.attention:
+        parser.error("which attention? Give a name from programs.py, or file.py:function")
+    os.environ["DEV"] = DEVICES[a.chip]
     import compiler
 
     compiler.open_chip(a.chip)
     name = a.attention.replace(".py:", "-").replace("/", "-")
     fn, shapes = find(a.attention, a.shapes)
-    if a.improve:
-        run = HERE / "work" / a.run
-        improve(name, fn, shapes, chip, run, a.setup, a.agent, a.passes.resolve())
-    else:
-        build(name, fn, shapes, a.passes, HERE / "out" / name)
+    build(name, fn, shapes, a.passes, HERE / "out" / name)
+
+
+def improve(a):
+    import loop
+
+    loop.refuse_surprise_bills(a.agent, a.allow_api_billing)
+    folder = HERE / "work" / (a.run or f"loop-{a.chip}")
+    run = loop.Run(folder, DEVICES[a.chip], a.passes.resolve(), HERE / "lessons.md")
+    limits = a.rounds, a.max_tokens, a.minutes
+    loop.improve_passes(run, a.agent, *limits, a.setup, a.attention, a.shapes, a.hide)
 
 
 if __name__ == "__main__":

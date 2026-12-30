@@ -57,7 +57,12 @@ def line(x1, y1, x2, y2, color, width=1.0, more=""):
 def save(name, width, height, parts):
     head = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
     head += 'font-family="system-ui, sans-serif">'
-    parts = [head, f'<rect width="{width}" height="{height}" fill="{PAGE}"/>', *parts, "</svg>"]
+    parts = [
+        head,
+        f'<rect width="{width}" height="{height}" fill="{PAGE}"/>',
+        *parts,
+        "</svg>",
+    ]
     (RESULTS / name).write_text("\n".join(parts) + "\n", encoding="utf-8", newline="\n")
 
 
@@ -70,11 +75,17 @@ def speed():
 
     parts.append(text(20, 30, "How many times faster than plain tinygrad", size=17, weight="600"))
     for i, (label, color) in enumerate(CHIPS.values()):
-        parts += [box(20 + i * 80, 46, 12, 12, color), text(37 + i * 80, 57, label, SOFT)]
+        parts += [
+            box(20 + i * 80, 46, 12, 12, color),
+            text(37 + i * 80, 57, label, SOFT),
+        ]
     parts += [
         line(186, 45, 186, 59, INK, 2.5),
         text(
-            194, 57, "PyTorch on the same chip (at 1x: as slow as plain tinygrad, or slower)", SOFT
+            194,
+            57,
+            "PyTorch on the same chip (at 1x: as slow as plain tinygrad, or slower)",
+            SOFT,
         ),
     ]
     y = top
@@ -118,7 +129,11 @@ def rounds():
     gap = (right - left) / (len(STEPS) - 1)
     parts = [
         text(
-            20, 30, "Average speedup over plain tinygrad, version by version", size=17, weight="600"
+            20,
+            30,
+            "Average speedup over plain tinygrad, version by version",
+            size=17,
+            weight="600",
         )
     ]
     parts += [line(20, 50, 44, 50, SOFT, 2), text(50, 54, "practice programs", SOFT)]
@@ -141,7 +156,10 @@ def rounds():
                 ms = history[step]["ms"]
                 names = first_seven if not ending else ms
                 points.append(
-                    (left + i * gap, up(average(ms[n]["plain"] / ms[n]["ours"] for n in names)))
+                    (
+                        left + i * gap,
+                        up(average(ms[n]["plain"] / ms[n]["ours"] for n in names)),
+                    )
                 )
             path = " ".join(f"{x:.1f},{y:.1f}" for x, y in points)
             parts.append(
@@ -164,6 +182,49 @@ def rounds():
             text(x, 474, what, SOFT, 11, "middle"),
         ]
     save("rounds.svg", 770, 490, parts)
+
+
+def loop(found, path):
+    """One automatic run: the speed after every round, and what was sent back. loop.py draws it."""
+    left, right, top, bottom = 60, 700, 100, 320
+    chip = {"CL": "intel", "CUDA": "nvidia"}[found["chip"]]
+    label, color = CHIPS[chip]
+    rounds, start = found["rounds"], found["speed_at_start"] or 1
+    speeds = [start] + [r["speed_after"] or start for r in rounds]
+    most = max(2, math.ceil(max(speeds) * 1.1))
+    gap = (right - left - 60) / max(1, len(rounds))
+
+    def up(speed):
+        return bottom - (bottom - top) * speed / most
+
+    title = f"Average speedup over plain tinygrad after each round, on {label}"
+    parts = [text(20, 30, title, size=17, weight="600")]
+    parts.append(text(20, 52, "filled: the round's change was kept", SOFT))
+    for n in range(0, most + 1, max(1, most // 4)):
+        parts += [line(left, up(n), right, up(n), GRID)]
+        parts.append(text(left - 12, up(n) + 4, f"{n}x", SOFT, 11, "end"))
+    dots = [(left + 30 + i * gap, up(s)) for i, s in enumerate(speeds)]
+    path_ = " ".join(f"{x:.1f},{y:.1f}" for x, y in dots)
+    parts.append(f'<polyline points="{path_}" fill="none" stroke="{color}" stroke-width="2"/>')
+    parts.append(text(left, 372, "Sent back:", SOFT, 12))
+    for i, (x, y) in enumerate(dots):
+        filled = color if not i or rounds[i - 1]["accepted"] else PAGE
+        dot = f'<circle cx="{x:.1f}" cy="{y:.1f}" r="5" fill="{filled}"'
+        parts.append(f'{dot} stroke="{color}" stroke-width="2"/>')
+        parts.append(text(x, y - 14, f"{speeds[i]:.2f}x", INK, 12, "middle"))
+        parts.append(text(x, 344, f"round {i}" if i else "start", SOFT, 12, "middle"))
+        if i:
+            back = [t["kind"] for t in rounds[i - 1]["tries"] if not t["accepted"]]
+            if not back and not rounds[i - 1]["accepted"]:
+                back = [rounds[i - 1]["kind"]]
+            parts.append(text(x, 392, "× " * len(back), INK, 15, "middle", "600"))
+            for row, kind in enumerate(dict.fromkeys(back)):
+                parts.append(text(x, 408 + 14 * row, kind, SOFT, 11, "middle"))
+    t = found["total"]
+    used = f"{t['tokens'] / 1000:,.0f}k tokens" + ("" if t["tokens_exact"] else " or more")
+    words = f"{t['rounds']} rounds, {t['tries_accepted']} of {t['tries']} hand-ins kept, {used}"
+    parts.append(text(20, 470, words, INK, 14, weight="600"))
+    save(path, 760, 490, parts)
 
 
 def idea(name, chip, program, before, after, draw, notes):

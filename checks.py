@@ -19,16 +19,27 @@ import subprocess
 import sys
 import tempfile
 import time
+import traceback
+from pathlib import Path
 
 import numpy as np
-from tinygrad import Device, Tensor, dtypes
+from tinygrad import Device, Tensor, UOp, dtypes
 
 import compiler
 import programs
 from measure import answer
 from programs import inputs
 
-KINDS = ["normal", "large", "huge", "infinity", "nan", "zeros", "infinity in v", "nan in v"]
+KINDS = [
+    "normal",
+    "large",
+    "huge",
+    "infinity",
+    "nan",
+    "zeros",
+    "infinity in v",
+    "nan in v",
+]
 
 
 def kinds(x):
@@ -48,8 +59,14 @@ def wrong(ours, plain, exact):
     if not both.any():
         return None
     # 16 bits always round a bit, so allow a little more than plain tinygrad's error.
-    for name, size in (("at worst", lambda x: np.abs(x).max(initial=0)), ("typically", typical)):
-        error, plain_error = size(ours[both] - exact[both]), size(plain[fine] - exact[fine])
+    for name, size in (
+        ("at worst", lambda x: np.abs(x).max(initial=0)),
+        ("typically", typical),
+    ):
+        error, plain_error = (
+            size(ours[both] - exact[both]),
+            size(plain[fine] - exact[fine]),
+        )
         if error > 1.5 * plain_error + 1e-3 * size(exact[both]) + 1e-3:
             return f"{name} off by {error:.3g}, and plain tinygrad by {plain_error:.3g}"
     return None
@@ -78,7 +95,7 @@ def judge(fn, make, passes, draws):
         wide = [a.cast(dtypes.float).realize() if a.dtype == dtypes.half else a for a in args]
         plain.append(answer(fn, args))
         exact.append(answer(fn, wide))
-        with compiler.use(passes):
+        with compiler.use(passes, strict=True):
             ours.append(answer(fn, args))
     return wrong(*map(np.concatenate, (ours, plain, exact)))
 
@@ -164,6 +181,40 @@ def window_per_head(q, k, v):
 FORMULAS = [looks_ahead, prefix, window_per_head]
 
 
+# ---- sizes that are only known when the program runs. Language models work this way: one kernel
+# for every length, so the number of earlier tokens is a variable and not a number.
+
+
+def growing_memory(q, k, v, now, causal=False):
+    """New tokens look at a memory of earlier ones, filled up to a point that moves."""
+    until = UOp.variable("now", 0, k.shape[-2] - q.shape[-2]).bind(now) + q.shape[-2]
+    k, v = k[:, :, :until], v[:, :, :until]
+    scores = q @ k.transpose(-1, -2) * q.shape[-1] ** -0.5
+    if causal:
+        rows, columns = Tensor.arange(q.shape[-2]).reshape(-1, 1), Tensor.arange(until)
+        scores = (columns <= rows + until - q.shape[-2]).where(scores, -float("inf"))
+    return scores.softmax(-1) @ v
+
+
+def growing_memory_causal(q, k, v, now):
+    return growing_memory(q, k, v, now, causal=True)
+
+
+def some_queries(q, k, v, now):
+    """The number of queries moves too. The answer goes into a table with room for all of them."""
+    count = UOp.variable("count", 1, q.shape[-2]).bind(now)
+    table = Tensor.zeros(*q.shape[:-1], v.shape[-1], dtype=v.dtype).contiguous().realize()
+    table[:, :, :count].assign(programs.normal(q[:, :, :count], k, v)).realize()
+    return table
+
+
+MOVING = {  # function: (queries, room for keys, where it is now)
+    growing_memory: [(1, 512, 300), (32, 512, 77), (32, 512, 0), (100, 512, 412)],
+    growing_memory_causal: [(1, 512, 300), (32, 512, 77), (64, 512, 256)],
+    some_queries: [(64, 64, 64), (64, 128, 37), (300, 300, 1)],
+}
+
+
 def over_an_input(which):
     """The answer goes into the memory that the queries, keys or values are read from."""
 
@@ -196,7 +247,10 @@ def random_program(seed):
     dim = pick.choice([16, 32, 48, 64, 128, pick.randint(1, 100)])
     kv_heads = pick.choice([h for h in (1, 2, 3) if heads % h == 0])
     kv_heads = kv_heads if fn is programs.grouped_query else heads
-    kind, dtype = pick.choice(["normal", *KINDS]), pick.choice([dtypes.half] * 3 + [dtypes.float])
+    kind, dtype = (
+        pick.choice(["normal", *KINDS]),
+        pick.choice([dtypes.half] * 3 + [dtypes.float]),
+    )
     mask = pick.choice(MASKS) if fn is attend else None
     shapes = [(batch, heads, queries, dim)] + [(batch, kv_heads, keys, dim)] * 2
 
@@ -217,7 +271,12 @@ def everything(suite, randoms=40, seed=0):
     """Yields (name, function, a function that makes its inputs, is rounding noisy)."""
     for name, (fn, shapes) in suite.items():
         for bits, dtype in (("16", dtypes.half), ("32", dtypes.float)):
-            yield f"{name}, {bits} bits", fn, lambda _, s=shapes, d=dtype: inputs(s, d), False
+            yield (
+                f"{name}, {bits} bits",
+                fn,
+                lambda _, s=shapes, d=dtype: inputs(s, d),
+                False,
+            )
     for name, (fn, shapes) in programs.EDGES.items():
         for kind in KINDS:
 
@@ -229,15 +288,37 @@ def everything(suite, randoms=40, seed=0):
         shapes = [(batch, 2, queries, 32)] + [(batch, 2, keys, 32)] * 2
         size = f"batch {batch}, {queries} queries, {keys} keys"
         for fn in (programs.normal, *FORMULAS):
-            yield f"{fn.__name__}, {size}", fn, lambda draw, s=shapes: tensors(s, seed=draw), False
+            yield (
+                f"{fn.__name__}, {size}",
+                fn,
+                lambda draw, s=shapes: tensors(s, seed=draw),
+                False,
+            )
         for kind in MASKS:
 
             def with_mask(draw, s=shapes, k=kind, z=(batch, 2, queries, keys)):
-                return [*tensors(s, seed=draw), mask_from_memory(k, *z, dtypes.half, draw)]
+                return [
+                    *tensors(s, seed=draw),
+                    mask_from_memory(k, *z, dtypes.half, draw),
+                ]
 
             yield f"mask from memory ({kind}), {size}", attend, with_mask, False
+    for fn, places in MOVING.items():
+        for queries, keys, now in places:
+            shapes = [(1, 4, queries, 32)] + [(1, 4, keys, 32)] * 2
+            text = f"{fn.__name__}, {queries} queries, room for {keys} keys, now {now}"
+
+            def moving(*args, f=fn, n=now):
+                return f(*args, n)
+
+            yield text, moving, lambda draw, s=shapes: tensors(s, seed=draw), False
     for fn in (partly_changed, partly_changed_in_memory):
-        yield fn.__name__, fn, lambda draw: tensors([(1, 2, 64, 32)] * 3, seed=draw), False
+        yield (
+            fn.__name__,
+            fn,
+            lambda draw: tensors([(1, 2, 64, 32)] * 3, seed=draw),
+            False,
+        )
     yield "a mask that hides the first block", programs.all_masked, first_block, False
     many = [(1, 8, 2048, 16)] * 3  # overwriting numbers too early only shows with many teams
     for which, name in enumerate(["queries", "keys", "values"]):
@@ -248,7 +329,14 @@ def everything(suite, randoms=40, seed=0):
         yield f"random program {i} ({text})", *rest
 
 
-UNEVEN = [(3, 64, 64), (1, 64, 48), (2, 48, 80), (2, 61, 125), (1, 250, 101), (1, 16, 16)]
+UNEVEN = [
+    (3, 64, 64),
+    (1, 64, 48),
+    (2, 48, 80),
+    (2, 61, 125),
+    (1, 250, 101),
+    (1, 16, 16),
+]
 
 
 def run(suite, passes, randoms=40, seed=0, part=1, parts=1):
@@ -260,19 +348,37 @@ def run(suite, passes, randoms=40, seed=0, part=1, parts=1):
             try:
                 yield name, compare(fn, make, passes, noisy)
             except Exception as problem:  # noqa: BLE001, a pass broke the compiler or the GPU code
-                yield name, f"it crashed with {type(problem).__name__}: {str(problem)[-300:]}"
+                text = f"{type(problem).__name__}{where(problem)}: {str(problem)[-300:]}"
+                yield name, f"it crashed with {text}"
+
+
+def where(problem):
+    """The last line of a pass that a crash went through, if any."""
+    steps = traceback.extract_tb(problem.__traceback__)
+    ours = [s for s in steps if Path(s.filename).parent.name.startswith(("passes", "try-"))]
+    return f" in {Path(ours[-1].filename).name}, line {ours[-1].lineno}" if ours else ""
 
 
 def in_parallel(device, passes, randoms, seed, parts=4, held_out=False):
     """Every check, split over a few processes. Returns how many there were, and what is wrong."""
-    command = [sys.executable, __file__, "--passes", str(passes), "--random", str(randoms)]
+    command = [
+        sys.executable,
+        __file__,
+        "--passes",
+        str(passes),
+        "--random",
+        str(randoms),
+    ]
     command += ["--seed", str(seed)] + ["--held-out"] * held_out
     env, started = os.environ | {"DEV": device}, []
     for part in range(1, parts + 1):
         # Into a file, because a full pipe would make the process wait.
         output = tempfile.TemporaryFile("w+", encoding="utf-8")  # noqa: SIM115
         process = subprocess.Popen(
-            [*command, "--part", f"{part}/{parts}"], env=env, stdout=output, stderr=output
+            [*command, "--part", f"{part}/{parts}"],
+            env=env,
+            stdout=output,
+            stderr=output,
         )
         started.append((process, output))
     count, problems, end = 0, [], time.time() + 300 + 5 * randoms
