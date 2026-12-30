@@ -295,6 +295,9 @@ def choose(found, failed):
 # ---- the rounds
 
 
+LESSONS = "\n**From the last automatic run**\n"
+
+
 class Run:
     """One run, kept in a folder. It reads everything back from there, so a crash loses nothing."""
 
@@ -351,6 +354,9 @@ class Run:
         if first:
             shutil.copytree(self.passes, self.folder / "start-half", dirs_exist_ok=True)
             (self.folder / "start-half").rename(self.folder / "start")
+            known = self.lessons.read_text(encoding="utf-8")  # this run's lessons go below these
+            known = known.replace(LESSONS, "\n**From an earlier run**\n")
+            self.lessons.write_text(known, encoding="utf-8", newline="\n")
         elif (self.folder / "installing").exists():
             self.install()
         elif not self.same_passes():
@@ -549,8 +555,7 @@ class Run:
 
     def save_lessons(self):
         """The last rounds' own words, below what was there before. The next agent reads them."""
-        head = "\n**From the last automatic run**\n"
-        text = self.lessons.read_text(encoding="utf-8").split(head)[0].rstrip() + "\n" + head
+        text = self.lessons.read_text(encoding="utf-8").split(LESSONS)[0].rstrip() + "\n" + LESSONS
         for r in self.rounds()[-10:]:
             result = "accepted" if r["accepted"] else r["kind"] or "sent back"
             last = r["tries"][-1] if r["tries"] else {}

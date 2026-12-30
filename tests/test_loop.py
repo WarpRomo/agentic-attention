@@ -384,6 +384,14 @@ def test_the_next_agent_gets_the_best_change_that_was_sent_back(start):
     assert "`almost/`" not in (folders[2] / "prompt.md").read_text()
 
 
+def test_a_new_run_keeps_what_earlier_runs_learned(start):
+    (start.folder / "lessons.md").write_text(f"# What we know\n{loop.LESSONS}- Old wisdom.\n")
+    start(["1.5", "1.6"], rounds=2)
+    text = (start.folder / "lessons.md").read_text()
+    assert "Old wisdom" in text and text.count(loop.LESSONS) == 1
+    assert text.count("Round 1") == 1 and "Round 2" in text
+
+
 def test_a_workspace_has_no_held_out_programs(tmp_path):
     loop.workspace(tmp_path / "copy")
     names = [p.name for p in (tmp_path / "copy").rglob("*")]

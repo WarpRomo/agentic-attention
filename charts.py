@@ -215,7 +215,7 @@ def loop(found, path):
         parts += [line(left, up(n), right, up(n), GRID)]
         parts.append(text(left - 12, up(n) + 4, f"{n}{unit}", SOFT, 11, "end"))
     above = None
-    for i, (name, speed) in enumerate(lines.items()):
+    for name, speed in lines.items():
         if above and up(speed) - up(above) < 15:  # no room for a second line and its name
             break
         above = speed
