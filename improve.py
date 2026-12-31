@@ -307,6 +307,10 @@ def hand_off(
     )
     repair += "keep as much as you can.\n\n"
     fill |= dict(or_model=or_model(job["model"]) if job.get("model") else "")
+    family = job.get("family")
+    fill |= dict(
+        judged=f"{family} programs (`FAMILIES` in `programs.py`)" if family else "practice programs"
+    )
     fill |= dict(minutes=30 if job.get("model") else 10)
     fill |= dict(repair=repair if job.get("broken") else "")
     (folder / "prompt.md").write_text(prompt.format(**fill), encoding="utf-8")
@@ -321,22 +325,29 @@ def decision(folder):
 # ---- agent -> compiler
 
 
-def test(passes, before):
-    """Time a set of passes on the current chip. Runs in its own process."""
+def test(passes, before, family=None):
+    """Time a set of passes on the current chip. Runs in its own process.
+
+    With a family from programs.py, its programs count. The practice programs are only timed if
+    their code changed, to see that they don't get slower."""
     import compiler
     import measure
     import programs
 
     new, old = compiler.saved(passes), compiler.saved(before)
     result = {}
-    for name, (fn, shapes) in programs.PRACTICE.items():
+    counts = programs.FAMILIES[family] if family else programs.PRACTICE
+    for name, (fn, shapes) in (counts | programs.PRACTICE).items():
+        same = measure.same_code(fn, shapes, old, new)
+        if same and name not in counts:
+            continue
         ways = {"before": old, "after": new, "plain": []}
         ms, faster = measure.measure(fn, shapes, ways)
-        if measure.same_code(fn, shapes, old, new):  # then any difference is noise
+        if same:  # then any difference is noise
             ms["after"], faster["after"] = ms["before"], 1
         # Runs next to each other had the same clocks, so their ratio says more than two medians.
         result[name] = {k: round(v, 4) for k, v in ms.items()} | dict(
-            gain=round(faster["after"], 4)
+            gain=round(faster["after"], 4), counts=name in counts
         )
     print("RESULT " + json.dumps(result))
 
@@ -368,9 +379,10 @@ def check_all(chips, passes, seed, enough=None):
         return dict(zip(chips, found, strict=True))
 
 
-def time_on(chip, after, before):
+def time_on(chip, after, before, family=None):
     """Run test() on a chip, in a new process. Returns the times, or what went wrong."""
     command = [sys.executable, __file__, "test", str(after), str(before)]
+    command += [family] if family else []
     env = os.environ | {"DEV": chip}
     settings = dict(cwd=HERE, env=env, capture_output=True, text=True, timeout=900)
     try:
@@ -392,7 +404,12 @@ def gains(times):
     return {name: t.get("gain") or t["before"] / t["after"] for name, t in times.items()}
 
 
-def time_well(chip, after, before):
+def counted(times):
+    """Without the programs that only have to stay as fast as they were."""
+    return {name: t for name, t in times.items() if t.get("counts", True)}
+
+
+def time_well(chip, after, before, family=None):
     """time_on, and MORE fresh starts if it's a close call. Returns (times, problem, every start).
 
     A whole start can be off by a few percent, so one start can't settle a close call. Here the
@@ -400,7 +417,7 @@ def time_well(chip, after, before):
     """
     starts = []
     for i in range(1 + MORE):
-        times, problem = time_on(chip, after, before)
+        times, problem = time_on(chip, after, before, family)
         if times is None:
             return None, problem, starts
         starts.append(times)
@@ -417,7 +434,8 @@ def too_close(times):
     """Is a result within timing noise of a limit, on either side?"""
     found = gains(times)
     near = any(abs(g - SLOWEST) <= NOISE for g in found.values())
-    counts = found.values() if "read" in found else [average(found)]  # a model's gains count alone
+    # A model's gains count alone.
+    counts = found.values() if "read" in found else [average(gains(counted(times)))]
     return near or any(abs(g - FASTER) <= NOISE for g in counts)
 
 
@@ -458,7 +476,7 @@ def judge(work, after=None):
             reason = f"Wrong on {chip} in {many} (see checks.py):\n{shown}"
             return record | dict(accepted=False, kind="wrong answers", reason=reason)
     for chip in chips:
-        times, problem, starts = time_well(chip, after, before)
+        times, problem, starts = time_well(chip, after, before, job.get("family"))
         if len(starts) > 1:
             record.setdefault("starts", {})[chip] = starts
         if times is None:
@@ -480,9 +498,9 @@ def judge(work, after=None):
         record["model_result"] = dict(ms=model, sizes=sizes["after"])
         record["tokens_per_second"] = models.per_second(model)
     results = record["chips"]
-    record["speedup"] = {c: round(average(gains(t)), 4) for c, t in results.items()}
+    record["speedup"] = {c: round(average(gains(counted(t))), 4) for c, t in results.items()}
     record["over_plain"] = {
-        c: round(average({p: t["plain"] / t["after"] for p, t in times.items()}), 4)
+        c: round(average({p: t["plain"] / t["after"] for p, t in counted(times).items()}), 4)
         for c, times in results.items()
     }
     rows = [(c, p, t, gains(r)[p]) for c, r in results.items() for p, t in r.items()]
@@ -700,6 +718,7 @@ if __name__ == "__main__":
     c = commands.add_parser("test")
     c.add_argument("passes")
     c.add_argument("before")
+    c.add_argument("family", nargs="?")
     a = parser.parse_args()
     if a.command == "hand-in":
         print(hand_in(a.folder.resolve()))
@@ -715,4 +734,4 @@ if __name__ == "__main__":
     elif a.command == "human":
         human(a.folder, a.what, a.skip)
     else:
-        test(a.passes, a.before)
+        test(a.passes, a.before, a.family)

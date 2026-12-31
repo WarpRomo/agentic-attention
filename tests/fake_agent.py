@@ -41,7 +41,7 @@ def speed(passes):
     return max([1.0] + [float(x.split()[-1]) for x in lines if x.startswith("# speed")])
 
 
-def fake_times(chip, after, before):
+def fake_times(chip, after, before, *_):
     return {"causal": dict(plain=20.0, before=20 / speed(before), after=20 / speed(after))}, None
 
 

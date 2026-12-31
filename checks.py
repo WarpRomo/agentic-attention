@@ -202,6 +202,20 @@ def growing_memory_causal(q, k, v, now):
     return growing_memory(q, k, v, now, causal=True)
 
 
+def table_inputs(sizes, now, draw):
+    """For programs.cached. What isn't filled yet is NaN, so reading too far shows."""
+    q, k, v, *tables = tensors(programs.cache(*sizes), seed=draw)
+    filled = Tensor.arange(sizes[4]).reshape(-1, 1) < now
+    return [q, k, v, *(filled.where(t, float("nan")).cast(t.dtype).realize() for t in tables)]
+
+
+# (batch, heads, heads that keys share, new tokens, room, numbers per token), and where they start
+TABLES = [((1, 4, 2, 1, 80, 32), now) for now in (0, 1, 15, 16, 17, 63, 64, 79)]
+TABLES += [((2, 3, 3, 1, 300, 24), now) for now in (0, 127, 128, 200, 299)]
+TABLES += [((1, 4, 1, 5, 90, 32), now) for now in (0, 11, 59, 85)]
+TABLES += [((1, 2, 2, 16, 528, 32), now) for now in (0, 16, 100, 512)]
+
+
 def some_queries(q, k, v, now):
     """The number of queries moves too. The answer goes into a table with room for all of them."""
     count = UOp.variable("count", 1, q.shape[-2]).bind(now)
@@ -397,6 +411,10 @@ def everything(suite, randoms=40, seed=0):
                 return f(*args, n)
 
             yield text, moving, lambda draw, s=shapes: tensors(s, seed=draw), False
+    for sizes, now in TABLES:
+        text = "cached, {} x {} heads ({} for keys), {} new, room for {}, size {}".format(*sizes)
+        makes = partial(table_inputs, sizes, now)
+        yield f"{text}, now {now}", partial(programs.cached, now=now), makes, False
     for fn in (partly_changed, partly_changed_in_memory):
         yield (
             fn.__name__,
@@ -531,9 +549,10 @@ def main():
     part, parts = map(int, a.part.split("/"))
     passes = compiler.saved(a.passes) if a.passes else compiler.saved()
     suite = programs.SMALL | programs.PRACTICE
+    suite |= {f"{name} (full size)": x for name, x in programs.ALL_FAMILIES.items()}
     if a.held_out:
         held_out = importlib.import_module("held_out")
-        suite = held_out.HELD_OUT | held_out.RECURRENT
+        suite = held_out.HELD_OUT | held_out.RECURRENT | held_out.CACHE
     count, failed = 0, 0
     for name, problem in run(suite, passes, a.random, a.seed, part, parts):
         count, failed = count + 1, failed + bool(problem)

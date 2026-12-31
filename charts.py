@@ -434,9 +434,8 @@ def averages(chip, ending, way, group=slice(None)):
 def headline():
     """The README's first table."""
     places = [(chip, ending) for chip in CHIPS for ending in ("", "-held-out")]
-    print(
-        "| Average speedup | Intel GPU, practice | Intel GPU, new | NVIDIA GPU, practice | NVIDIA GPU, new |"
-    )
+    columns = [f"{chip}, {what}" for chip, _ in CHIPS.values() for what in ("practice", "new")]
+    print("| Average speedup | " + " | ".join(columns) + " |")
     print("|---|---|---|---|---|")
     for title, step in (("Before the agents", "1-by-hand"), ("After", "7-round-4")):
         cells = []

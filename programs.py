@@ -3,7 +3,7 @@
 Agents practise on these. held_out.py has the ones they don't get.
 """
 
-from tinygrad import Tensor, dtypes
+from tinygrad import Tensor, UOp, dtypes
 
 
 def normal(q, k, v):
@@ -73,6 +73,32 @@ def all_masked(q, k, v):
     return late.where(scores, -float("inf")).softmax(-1) @ v
 
 
+def cached(q, k, v, keys, values, now):
+    """New tokens join a text of `now` tokens: their keys and values are saved in a table with room
+    for more, then they read all that is filled. `now` is only known when the program runs, so one
+    program does for every length. That's how language models write one token after another."""
+    at = UOp.variable("at", 0, keys.shape[2] - q.shape[2]).bind(now)
+    until = at + q.shape[2]
+    keys[:, :, at:until].assign(k)
+    values[:, :, at:until].assign(v)
+    share = q.shape[1] // k.shape[1]
+    k, v = (x[:, :, :until].repeat_interleave(share, dim=1) for x in (keys, values))
+    scores = q @ k.transpose(-1, -2) * q.shape[-1] ** -0.5
+    if q.shape[2] > 1:
+        rows, columns = Tensor.arange(q.shape[2]).reshape(-1, 1), Tensor.arange(until)
+        scores = (columns <= rows + at).where(scores, -float("inf"))
+    return scores.softmax(-1) @ v, keys, values
+
+
+cached.writes = True  # it changes its inputs, so every test needs its own copy of them
+
+
+def cache(batch, heads, kv_heads, tokens, room, size):
+    """Sizes for cached: q, k, v of the new tokens, and the tables."""
+    new, table = (batch, kv_heads, tokens, size), (batch, kv_heads, room, size)
+    return [(batch, heads, tokens, size), new, new, table, table]
+
+
 # name: (function, shapes of its inputs). Shapes are (batch, heads, tokens, numbers per token).
 def qkv(tokens, heads, dim, kv_heads=None):
     return [(1, heads, tokens, dim)] + [(1, kv_heads or heads, tokens, dim)] * 2
@@ -103,6 +129,17 @@ FIRST_SEVEN = list(
 )  # averages use these, so every version is compared on the same programs
 # Added before round 4: real prompts are rarely a multiple of 16 tokens long.
 PRACTICE["causal-1000-tokens"] = (causal, qkv(1000, 32, 128))
+
+# Groups that a run can work on, with --family. Then their average speedup counts.
+FAMILIES = {
+    "recurrent": {
+        "gated-deltanet-16": (gated_deltanet, recurrent(1, 16, 16, 128, 128)),
+        "gated-deltanet-8": (gated_deltanet, recurrent(2, 32, 8, 64, 64)),
+    },
+}
+ALL_FAMILIES = {name: x for family in FAMILIES.values() for name, x in family.items()}
+if len(ALL_FAMILIES | PRACTICE) < sum(map(len, (PRACTICE, *FAMILIES.values()))):
+    raise ValueError("Two timed programs have the same name")
 
 # Small, medium and awkward sizes. Only checked for right answers, not timed.
 SMALL = {

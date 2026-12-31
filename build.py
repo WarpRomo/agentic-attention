@@ -42,7 +42,7 @@ def find(what, shapes):
     if ":" not in what:
         import programs
 
-        return programs.PRACTICE[what]
+        return (programs.PRACTICE | programs.ALL_FAMILIES)[what]
     import compiler
 
     path, function = what.rsplit(":", 1)
@@ -60,6 +60,7 @@ def main():
     loop = parser.add_argument_group("improving")
     loop.add_argument("--improve", action="store_true", help="without a name, it picks the targets")
     loop.add_argument("--model", help="make a whole language model faster, see models.py")
+    loop.add_argument("--family", help="work on these programs, see FAMILIES in programs.py")
     loop.add_argument("--rounds", type=int, default=4)
     loop.add_argument("--max-tokens", type=int, default=1_000_000, help="0 for no limit")
     loop.add_argument("--minutes", type=float, default=90, help="for one agent")
@@ -90,10 +91,15 @@ def main():
 
 def improve(a):
     import loop
+    import programs
 
+    if a.family and (a.family not in programs.FAMILIES or a.chip == "npu"):
+        raise SystemExit(f"--family can be {', '.join(programs.FAMILIES)}, and not on the NPU")
     loop.refuse_surprise_bills(a.agent, a.allow_api_billing)
     folder = HERE / "work" / (a.run or f"loop-{a.chip}")
-    run = loop.Run(folder, DEVICES[a.chip], a.passes.resolve(), HERE / "lessons.md", a.model)
+    run = loop.Run(
+        folder, DEVICES[a.chip], a.passes.resolve(), HERE / "lessons.md", a.model, a.family
+    )
     limits = a.rounds, a.max_tokens, a.minutes
     loop.improve_passes(run, a.agent, *limits, a.setup, a.attention, a.shapes, a.hide)
 

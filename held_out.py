@@ -3,12 +3,17 @@
 It shows whether a saved pass is a general trick or only fits the programs it was made on.
 """
 
-from tinygrad import Tensor
+from functools import partial
+
+from tinygrad import Tensor, UOp
 
 from programs import (
+    cache,
+    cached,
     causal,
     gated_deltanet,
     gated_deltanet_token,
+    grouped_query,
     linear,
     normal,
     qkv,
@@ -69,6 +74,33 @@ def retention(q, k, v, state):
     return Tensor.stack(*found, dim=2).contiguous(), memory.cast(state.dtype).contiguous()
 
 
+# ---- tables of keys and values, written before any agent worked on them
+
+
+def ring(q, k, v, keys, values, now):
+    """A window over the last tokens. The table is full, and the new token replaces the oldest."""
+    at = UOp.variable("at", 0, keys.shape[2] - 1).bind(now % keys.shape[2])
+    keys[:, :, at : at + 1].assign(k)
+    values[:, :, at : at + 1].assign(v)
+    return grouped_query(q, keys, values), keys, values
+
+
+def own_lengths(q, k, v, keys, values, now):
+    """A batch of texts with different lengths. It reads up to the longest, and hides the rest."""
+    at = UOp.variable("at", 0, keys.shape[2] - 1).bind(now)
+    keys[:, :, at : at + 1].assign(k)
+    values[:, :, at : at + 1].assign(v)
+    share = q.shape[1] // k.shape[1]
+    k, v = (x[:, :, : at + 1].repeat_interleave(share, dim=1) for x in (keys, values))
+    scores = q @ k.transpose(-1, -2) * q.shape[-1] ** -0.5
+    padding = (Tensor.arange(q.shape[0]) * 8).reshape(-1, 1, 1, 1)  # at the start of each text
+    real = Tensor.arange(at + 1) >= padding
+    return real.where(scores, -float("inf")).softmax(-1) @ v, keys, values
+
+
+ring.writes = own_lengths.writes = True
+
+
 def kimi_sizes(batch, heads, tokens, keys, values):
     sizes = recurrent(batch, heads, tokens, keys, values)
     return [*sizes[:4], sizes[0], sizes[5]]
@@ -85,6 +117,12 @@ RECURRENT = {
     "gated-deltanet-24": (gated_deltanet, recurrent(1, 16, 24, 128, 128)),
     "kimi-delta-16": (kimi_delta, kimi_sizes(1, 16, 16, 128, 128)),
     "retention-16": (retention, retention_sizes(1, 16, 16, 128, 128)),
+}
+CACHE = {
+    "ring": (partial(ring, now=5000), cache(1, 32, 8, 1, 4096, 128)),
+    "own-lengths": (partial(own_lengths, now=1500), cache(8, 16, 4, 1, 2048, 64)),
+    "cache-other-size": (partial(cached, now=2900), cache(1, 24, 6, 1, 6000, 96)),
+    "cache-4-tokens": (partial(cached, now=3001), cache(1, 16, 4, 4, 4096, 128)),
 }
 # Qwen3.5-4B's real sizes, with 4 of its 32 layers: 3 with Gated DeltaNet and 1 with full attention.
 MODEL = dict(

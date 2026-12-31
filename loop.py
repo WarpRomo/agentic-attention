@@ -226,7 +226,7 @@ def show_tries(folder, seen):
 # ---- the target
 
 
-def profile(chip, passes, output, only=None, shapes=None):
+def profile(chip, passes, output, only=None, shapes=None, family=None):
     """Time every step of the practice programs. Runs in its own process, to let go of the GPU."""
     if chip == "NPU":
         done = improve.on_npu([*([only] if only else []), "--passes", passes, "--profile", output])
@@ -234,7 +234,7 @@ def profile(chip, passes, output, only=None, shapes=None):
             raise SystemExit(f"Timing the steps failed on the NPU:\n{done.stderr[-2000:]}")
         return json.loads(output.read_text(encoding="utf-8"))
     command = [sys.executable, __file__, "profile", str(passes), str(output)]
-    command += [only, *(shapes or [])] if only else []
+    command += [only or f"family:{family}", *(shapes or [])] if only or family else []
     done = subprocess.run(
         command,
         cwd=HERE,
@@ -253,7 +253,10 @@ def write_profile(passes, output, only=None, *shapes):
     import measure
     import programs
 
-    suite = {only: build.find(only, shapes)} if only else programs.PRACTICE
+    if (only or "").startswith("family:"):
+        suite = programs.FAMILIES[only.removeprefix("family:")]
+    else:
+        suite = {only: build.find(only, shapes)} if only else programs.PRACTICE
     loaded, found = compiler.saved(passes), {}
     for name, (fn, sizes) in suite.items():
         plain = sum(s["ms"] for s in measure.steps(fn, sizes, []))
@@ -306,8 +309,8 @@ LESSONS = "\n**From the last automatic run**\n"
 class Run:
     """One run, kept in a folder. It reads everything back from there, so a crash loses nothing."""
 
-    def __init__(self, folder, chip, passes, lessons, model=None):
-        self.model = model
+    def __init__(self, folder, chip, passes, lessons, model=None, family=None):
+        self.model, self.family = model, family
         self.folder, self.chip = folder, chip
         self.passes, self.lessons = passes, lessons
         folder.mkdir(parents=True, exist_ok=True)
@@ -389,10 +392,12 @@ class Run:
                 for chip, (_, problems) in improve.check_all(chips, passes, 0).items():
                     if problems:
                         broken[chip] = problems
-                times, problem = improve.time_on(self.chip, passes, passes)
+                times, problem = improve.time_on(self.chip, passes, passes, self.family)
             if times is None:
                 raise SystemExit(f"Timing failed on {self.chip}:\n{problem}")
-            speed = improve.average({p: t["plain"] / t["after"] for p, t in times.items()})
+            speed = improve.average(
+                {p: t["plain"] / t["after"] for p, t in improve.counted(times).items()}
+            )
             found = dict(chips=chips, broken=broken, over_plain=round(speed, 4))
             if self.model:
                 found |= self.time_model(passes)
@@ -484,7 +489,7 @@ class Run:
         else:
             with improve.gpu():
                 output = self.folder / "profile.json"
-                about = (self.chip, self.passes, output, only, shapes)
+                about = (self.chip, self.passes, output, only, shapes, self.family)
                 found = improve.undisturbed(lambda: profile(*about))
             failed = collections.Counter(r["target"] for r in rounds if not r["accepted"])
             name = choose(found, failed)
@@ -503,7 +508,7 @@ class Run:
             self.passes,
             self.lessons,
             dict(chips=start["chips"], broken=sorted(broken), why=why, began=now())
-            | dict(model=self.model, model_plain=start.get("model_plain"))
+            | dict(model=self.model, model_plain=start.get("model_plain"), family=self.family)
             | dict(model_sizes=self.model_now()[1] if self.model else None),
             None if broken else self.almost(),
             self.earlier() if broken else (),
@@ -633,7 +638,14 @@ class Run:
             dollars_estimate=round(sum(u["dollars_estimate"] for u in used), 2),
             tokens_exact=None if agent in BY_HAND else all(u["exact"] for u in used),
         )
-        about = dict(chip=self.chip, agent=agent, limits=limits, stopped=stopped, finished=now())
+        about = dict(
+            chip=self.chip,
+            family=self.family,
+            agent=agent,
+            limits=limits,
+            stopped=stopped,
+            finished=now(),
+        )
         found = about | dict(
             total=total,
             what_tokens_include=REPORTED if agent in BY_HAND else COUNTED,

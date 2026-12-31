@@ -33,6 +33,8 @@ def run(jitted, args):
 
 
 def answer(fn, args):
+    if getattr(getattr(fn, "func", fn), "writes", False):
+        args = [a.clone().realize() for a in args]  # else one run's writes hide the next one's bugs
     out = fn(*args)
     parts = out if isinstance(out, tuple) else (out,)
     parts[0].realize(*parts[1:])

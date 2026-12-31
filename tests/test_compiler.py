@@ -103,6 +103,30 @@ def test_a_close_call_gets_more_starts_and_the_middle_counts(
     assert record["accepted"] is accepted and len(record["starts"]["CL"]) == 1 + improve.MORE
 
 
+def test_only_the_family_counts_but_nothing_else_may_get_slower(tmp_path, monkeypatch):
+    folder = handoff(tmp_path)
+    (folder / "job.json").write_text(json.dumps(dict(tries=3, hears_back=True, family="recurrent")))
+    (folder / "passes" / "a.py").write_text('CHIPS = ("CL",)  # changed\n')
+    for other, kind in ((10.0, "accepted"), (12.0, "slower")):
+        asked, times = (
+            [],
+            dict(
+                memory=dict(plain=20.0, before=10.0, after=5.0, counts=True),
+                causal=dict(plain=20.0, before=10.0, after=other, counts=False),
+            ),
+        )
+
+        def time_on(*given, asked=asked, times=times):
+            asked.append(given[-1])
+            return times, None
+
+        monkeypatch.setattr(improve, "time_on", time_on)
+        record = improve.judge(folder)
+        assert record["kind"] == kind and set(asked) == {"recurrent"}
+        if kind == "accepted":
+            assert record["speedup"] == {"CL": 2.0}  # and not the average with causal
+
+
 def test_a_change_is_checked_on_every_chip_that_uses_its_code(tmp_path, monkeypatch):
     folder = handoff(tmp_path)
     for name in ("passes", "before"):
@@ -115,6 +139,18 @@ def test_a_change_is_checked_on_every_chip_that_uses_its_code(tmp_path, monkeypa
     monkeypatch.setattr(improve, "too_close", lambda *_: False)
     improve.judge(folder)
     assert sorted(seen) == ["CL", "CUDA"]
+
+
+def test_a_program_that_writes_gets_its_own_copy():
+    """Plain tinygrad runs first. If it filled the table, nobody would see that ours didn't."""
+
+    sizes = programs.cache(1, 2, 2, 1, 4, 8)
+    args = programs.inputs(sizes)
+    filled = lambda *a: (a[3][:, :, 1:2].assign(a[1]), a[3])[1]  # noqa: E731
+    filled.writes = True
+    before = args[3].numpy().copy()
+    assert (measure.answer(filled, args) != before.ravel()).any()
+    assert (args[3].numpy() == before).all()
 
 
 def test_a_wrong_answer_is_sent_back_before_any_timing(tmp_path, monkeypatch):
