@@ -1,5 +1,5 @@
 {
- "about": "The practice programs timed again, each run a new process, with tinygrad's default settings. The README's practice table uses the median of these ten runs. Each run times what `python evaluate.py --chip <chip> --torch <python with PyTorch> --only fast` times.",
+ "about": "The practice programs timed again, each run a new process, with tinygrad's default settings. The README's practice table uses the median of these ten runs. Each run times what `python evaluate.py --chip <chip> --torch <python with PyTorch> --only fast` times. NVIDIA was timed again on Dec 30, 2026, after `one_kernel` learned to skip hidden scores, with tinygrad's cache on disk off. Intel's code didn't change, so its runs are the earlier ones, with default settings.",
  "nvidia": [
   {
    "versions": {
@@ -10,480 +10,156 @@
    },
    "fast": {
     "normal": {
-     "plain": 2.1095,
-     "ours": 0.8412,
+     "plain": 2.089,
+     "ours": 0.8293,
      "compile_seconds": {
-      "plain": 0.65,
-      "ours": 0.6
-     },
-     "spread": {
-      "plain": [
-       2.1025,
-       2.1168
-      ],
-      "ours": [
-       0.8396,
-       0.842
-      ]
-     },
-     "torch": 0.6326
-    },
-    "normal-small-heads": {
-     "plain": 4.0609,
-     "ours": 0.8778,
-     "compile_seconds": {
-      "plain": 0.47,
-      "ours": 0.34
-     },
-     "spread": {
-      "plain": [
-       4.0578,
-       4.0633
-      ],
-      "ours": [
-       0.8742,
-       0.8817
-      ]
-     },
-     "torch": 0.6225
-    },
-    "causal": {
-     "plain": 2.4344,
-     "ours": 0.8955,
-     "compile_seconds": {
-      "plain": 0.58,
-      "ours": 0.47
-     },
-     "spread": {
-      "plain": [
-       2.4217,
-       2.4382
-      ],
-      "ours": [
-       0.8936,
-       0.8973
-      ]
-     },
-     "torch": 0.4211
-    },
-    "sliding-window": {
-     "plain": 4.4922,
-     "ours": 0.9196,
-     "compile_seconds": {
-      "plain": 0.64,
-      "ours": 0.37
-     },
-     "spread": {
-      "plain": [
-       4.4915,
-       4.4934
-      ],
-      "ours": [
-       0.9192,
-       0.9253
-      ]
-     },
-     "torch": 1.3468
-    },
-    "grouped-query": {
-     "plain": 9.7214,
-     "ours": 0.8459,
-     "compile_seconds": {
-      "plain": 0.19,
-      "ours": 0.52
-     },
-     "spread": {
-      "plain": [
-       9.6899,
-       9.8071
-      ],
-      "ours": [
-       0.8429,
-       0.851
-      ]
-     },
-     "torch": 0.67
-    },
-    "linear": {
-     "plain": 0.6768,
-     "ours": 0.4555,
-     "compile_seconds": {
-      "plain": 0.49,
-      "ours": 1.08
-     },
-     "spread": {
-      "plain": [
-       0.6741,
-       0.6803
-      ],
-      "ours": [
-       0.4553,
-       0.4573
-      ]
-     },
-     "torch": 0.8429
-    },
-    "gated-deltanet-token": {
-     "plain": 0.2429,
-     "ours": 0.2453,
-     "compile_seconds": {
-      "plain": 0.15,
-      "ours": 0.13
-     },
-     "spread": {
-      "plain": [
-       0.2428,
-       0.248
-      ],
-      "ours": [
-       0.2431,
-       0.2479
-      ]
-     },
-     "torch": 0.1575
-    },
-    "causal-1000-tokens": {
-     "plain": 26.1867,
-     "ours": 1.078,
-     "compile_seconds": {
-      "plain": 0.4,
-      "ours": 0.59
-     },
-     "spread": {
-      "plain": [
-       26.0273,
-       26.2213
-      ],
-      "ours": [
-       1.0734,
-       1.0949
-      ]
-     },
-     "torch": 0.4404
-    }
-   }
-  },
-  {
-   "versions": {
-    "tinygrad": "0.15.0",
-    "python": "3.12.3",
-    "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU, 617.71",
-    "system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39"
-   },
-   "fast": {
-    "normal": {
-     "plain": 2.1032,
-     "ours": 0.8391,
-     "compile_seconds": {
-      "plain": 0.6,
+      "plain": 0.51,
       "ours": 0.57
      },
      "spread": {
       "plain": [
-       2.0964,
-       2.109
+       2.0819,
+       2.1036
       ],
       "ours": [
-       0.8361,
-       0.8425
+       0.8291,
+       0.8399
       ]
      },
-     "torch": 0.6734
+     "torch": 0.6319
     },
     "normal-small-heads": {
-     "plain": 3.5472,
-     "ours": 0.8782,
+     "plain": 3.5415,
+     "ours": 0.8791,
      "compile_seconds": {
       "plain": 0.46,
       "ours": 0.33
      },
      "spread": {
       "plain": [
-       3.5373,
-       3.5566
+       3.5388,
+       3.555
       ],
       "ours": [
-       0.8731,
-       0.8836
+       0.8756,
+       0.8851
       ]
      },
-     "torch": 0.6174
+     "torch": 0.5897
     },
     "causal": {
-     "plain": 2.4483,
-     "ours": 0.9115,
+     "plain": 2.4306,
+     "ours": 0.6362,
      "compile_seconds": {
-      "plain": 0.58,
-      "ours": 0.46
+      "plain": 0.56,
+      "ours": 0.67
      },
      "spread": {
       "plain": [
-       2.4352,
-       2.4512
+       2.4206,
+       2.4354
       ],
       "ours": [
-       0.9012,
-       0.9187
+       0.6303,
+       0.6376
       ]
      },
-     "torch": 0.4235
+     "torch": 0.4174
     },
     "sliding-window": {
-     "plain": 4.485,
-     "ours": 0.9269,
+     "plain": 4.4874,
+     "ours": 0.3597,
      "compile_seconds": {
-      "plain": 0.65,
-      "ours": 0.37
+      "plain": 0.66,
+      "ours": 0.47
      },
      "spread": {
       "plain": [
-       4.4839,
-       4.4956
+       4.4695,
+       4.4942
       ],
       "ours": [
-       0.9196,
-       0.9278
+       0.3522,
+       0.3644
       ]
      },
-     "torch": 1.3473
+     "torch": 1.3489
     },
     "grouped-query": {
-     "plain": 9.6954,
-     "ours": 0.8573,
+     "plain": 9.6605,
+     "ours": 0.8526,
      "compile_seconds": {
       "plain": 0.19,
       "ours": 0.53
      },
      "spread": {
       "plain": [
-       9.6572,
-       9.7328
+       9.6392,
+       9.7788
       ],
       "ours": [
-       0.8559,
-       0.8627
+       0.85,
+       0.8549
       ]
      },
-     "torch": 0.6709
+     "torch": 0.6623
     },
     "linear": {
-     "plain": 0.6659,
-     "ours": 0.4458,
+     "plain": 0.6663,
+     "ours": 0.4552,
      "compile_seconds": {
-      "plain": 0.49,
-      "ours": 1.08
-     },
-     "spread": {
-      "plain": [
-       0.6552,
-       0.6675
-      ],
-      "ours": [
-       0.4458,
-       0.4495
-      ]
-     },
-     "torch": 0.8324
-    },
-    "gated-deltanet-token": {
-     "plain": 0.2288,
-     "ours": 0.2329,
-     "compile_seconds": {
-      "plain": 0.15,
-      "ours": 0.13
-     },
-     "spread": {
-      "plain": [
-       0.2276,
-       0.2354
-      ],
-      "ours": [
-       0.2322,
-       0.235
-      ]
-     },
-     "torch": 0.1739
-    },
-    "causal-1000-tokens": {
-     "plain": 26.1367,
-     "ours": 1.0939,
-     "compile_seconds": {
-      "plain": 0.4,
-      "ours": 0.59
-     },
-     "spread": {
-      "plain": [
-       26.1131,
-       26.2464
-      ],
-      "ours": [
-       1.0849,
-       1.1118
-      ]
-     },
-     "torch": 0.4296
-    }
-   }
-  },
-  {
-   "versions": {
-    "tinygrad": "0.15.0",
-    "python": "3.12.3",
-    "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU, 617.71",
-    "system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39"
-   },
-   "fast": {
-    "normal": {
-     "plain": 2.112,
-     "ours": 0.8504,
-     "compile_seconds": {
-      "plain": 0.6,
-      "ours": 0.58
-     },
-     "spread": {
-      "plain": [
-       2.1097,
-       2.1124
-      ],
-      "ours": [
-       0.8483,
-       0.8518
-      ]
-     },
-     "torch": 0.6584
-    },
-    "normal-small-heads": {
-     "plain": 3.5452,
-     "ours": 0.8825,
-     "compile_seconds": {
-      "plain": 0.47,
-      "ours": 0.33
-     },
-     "spread": {
-      "plain": [
-       3.54,
-       3.5501
-      ],
-      "ours": [
-       0.8815,
-       0.893
-      ]
-     },
-     "torch": 0.6695
-    },
-    "causal": {
-     "plain": 2.4371,
-     "ours": 0.9005,
-     "compile_seconds": {
-      "plain": 0.57,
-      "ours": 0.46
-     },
-     "spread": {
-      "plain": [
-       2.4363,
-       2.4458
-      ],
-      "ours": [
-       0.8922,
-       0.909
-      ]
-     },
-     "torch": 0.4235
-    },
-    "sliding-window": {
-     "plain": 4.4981,
-     "ours": 0.9199,
-     "compile_seconds": {
-      "plain": 0.65,
-      "ours": 0.37
-     },
-     "spread": {
-      "plain": [
-       4.4824,
-       4.5042
-      ],
-      "ours": [
-       0.9182,
-       0.9294
-      ]
-     },
-     "torch": 1.3462
-    },
-    "grouped-query": {
-     "plain": 9.8006,
-     "ours": 0.8524,
-     "compile_seconds": {
-      "plain": 0.18,
-      "ours": 0.54
-     },
-     "spread": {
-      "plain": [
-       9.754,
-       9.8067
-      ],
-      "ours": [
-       0.8494,
-       0.8672
-      ]
-     },
-     "torch": 0.6609
-    },
-    "linear": {
-     "plain": 0.6597,
-     "ours": 0.4447,
-     "compile_seconds": {
-      "plain": 0.49,
+      "plain": 0.5,
       "ours": 1.09
      },
      "spread": {
       "plain": [
-       0.6521,
-       0.6699
+       0.6661,
+       0.6671
       ],
       "ours": [
-       0.4421,
-       0.4463
+       0.445,
+       0.4552
       ]
      },
-     "torch": 0.8251
+     "torch": 0.8233
     },
     "gated-deltanet-token": {
-     "plain": 0.2165,
-     "ours": 0.217,
+     "plain": 0.2189,
+     "ours": 0.225,
      "compile_seconds": {
       "plain": 0.15,
       "ours": 0.13
      },
      "spread": {
       "plain": [
-       0.2128,
-       0.2166
+       0.2182,
+       0.2332
       ],
       "ours": [
-       0.2153,
-       0.2178
+       0.2221,
+       0.2255
       ]
      },
-     "torch": 0.1535
+     "torch": 0.2252
     },
     "causal-1000-tokens": {
-     "plain": 26.3448,
-     "ours": 1.093,
+     "plain": 26.178,
+     "ours": 0.8389,
      "compile_seconds": {
       "plain": 0.4,
-      "ours": 0.6
+      "ours": 0.69
      },
      "spread": {
       "plain": [
-       26.2948,
-       26.5967
+       26.0459,
+       26.2622
       ],
       "ours": [
-       1.089,
-       1.1149
+       0.8298,
+       0.8417
       ]
      },
-     "torch": 0.4334
+     "torch": 0.4354
     }
    }
   },
@@ -496,156 +172,156 @@
    },
    "fast": {
     "normal": {
-     "plain": 2.1081,
-     "ours": 0.8546,
+     "plain": 2.0912,
+     "ours": 0.8408,
      "compile_seconds": {
-      "plain": 0.65,
-      "ours": 0.65
+      "plain": 0.52,
+      "ours": 0.76
      },
      "spread": {
       "plain": [
-       2.1016,
-       2.1259
+       2.0911,
+       2.1121
       ],
       "ours": [
-       0.8484,
-       0.8598
+       0.8394,
+       0.8517
       ]
      },
-     "torch": 0.6477
+     "torch": 0.6401
     },
     "normal-small-heads": {
-     "plain": 3.5529,
-     "ours": 0.8903,
+     "plain": 3.5443,
+     "ours": 0.9002,
      "compile_seconds": {
-      "plain": 0.47,
-      "ours": 0.34
+      "plain": 0.48,
+      "ours": 0.38
      },
      "spread": {
       "plain": [
-       3.5488,
-       3.5532
+       3.5426,
+       3.564
       ],
       "ours": [
-       0.89,
-       0.8929
+       0.8997,
+       0.9011
       ]
      },
-     "torch": 0.5958
+     "torch": 0.5796
     },
     "causal": {
-     "plain": 2.4453,
-     "ours": 0.9054,
+     "plain": 2.4266,
+     "ours": 0.6287,
      "compile_seconds": {
-      "plain": 0.6,
-      "ours": 0.46
+      "plain": 0.59,
+      "ours": 0.69
      },
      "spread": {
       "plain": [
-       2.4427,
-       2.4479
+       2.4224,
+       2.4324
       ],
       "ours": [
-       0.9024,
-       0.9129
+       0.6277,
+       0.651
       ]
      },
-     "torch": 0.4193
+     "torch": 0.413
     },
     "sliding-window": {
-     "plain": 4.6952,
-     "ours": 0.9648,
+     "plain": 4.4807,
+     "ours": 0.3549,
      "compile_seconds": {
-      "plain": 0.66,
-      "ours": 0.4
+      "plain": 0.67,
+      "ours": 0.48
      },
      "spread": {
       "plain": [
-       4.6043,
-       4.7848
+       4.4763,
+       4.4916
       ],
       "ours": [
-       0.9616,
-       0.9928
+       0.3513,
+       0.3561
       ]
      },
-     "torch": 1.3596
+     "torch": 1.338
     },
     "grouped-query": {
-     "plain": 10.3117,
-     "ours": 0.8933,
+     "plain": 9.9608,
+     "ours": 0.8704,
      "compile_seconds": {
-      "plain": 0.23,
-      "ours": 0.68
+      "plain": 0.19,
+      "ours": 0.62
      },
      "spread": {
       "plain": [
-       10.2842,
-       10.3712
+       9.8387,
+       9.9959
       ],
       "ours": [
-       0.8653,
-       0.911
+       0.8641,
+       0.8883
       ]
      },
-     "torch": 0.6783
+     "torch": 0.6665
     },
     "linear": {
-     "plain": 0.6583,
-     "ours": 0.4408,
+     "plain": 0.6635,
+     "ours": 0.4431,
      "compile_seconds": {
-      "plain": 0.53,
-      "ours": 1.12
+      "plain": 0.5,
+      "ours": 1.13
      },
      "spread": {
       "plain": [
-       0.6538,
-       0.6614
+       0.6624,
+       0.67
       ],
       "ours": [
-       0.4394,
-       0.4466
+       0.4424,
+       0.4456
       ]
      },
-     "torch": 0.8308
+     "torch": 0.8195
     },
     "gated-deltanet-token": {
-     "plain": 0.2319,
-     "ours": 0.2314,
+     "plain": 0.2242,
+     "ours": 0.2305,
      "compile_seconds": {
-      "plain": 0.15,
+      "plain": 0.16,
       "ours": 0.13
      },
      "spread": {
       "plain": [
-       0.2312,
-       0.233
+       0.2229,
+       0.2293
       ],
       "ours": [
-       0.2313,
-       0.2373
+       0.2195,
+       0.2376
       ]
      },
-     "torch": 0.1638
+     "torch": 0.162
     },
     "causal-1000-tokens": {
-     "plain": 27.1206,
-     "ours": 1.1618,
+     "plain": 26.5314,
+     "ours": 0.8482,
      "compile_seconds": {
-      "plain": 0.47,
-      "ours": 0.66
+      "plain": 0.49,
+      "ours": 0.71
      },
      "spread": {
       "plain": [
-       26.5155,
-       27.176
+       26.2836,
+       26.6276
       ],
       "ours": [
-       1.1186,
-       1.1779
+       0.8335,
+       0.8602
       ]
      },
-     "torch": 0.4378
+     "torch": 0.4366
     }
    }
   },
@@ -658,156 +334,156 @@
    },
    "fast": {
     "normal": {
-     "plain": 2.1276,
-     "ours": 0.8715,
+     "plain": 2.0981,
+     "ours": 0.8368,
      "compile_seconds": {
-      "plain": 0.6,
-      "ours": 0.6
+      "plain": 0.54,
+      "ours": 0.62
      },
      "spread": {
       "plain": [
-       2.1169,
-       2.1315
+       2.0853,
+       2.1069
       ],
       "ours": [
-       0.8636,
-       0.873
+       0.8312,
+       0.8457
       ]
      },
-     "torch": 0.6362
+     "torch": 0.6276
     },
     "normal-small-heads": {
-     "plain": 3.5523,
-     "ours": 0.8884,
+     "plain": 3.559,
+     "ours": 0.8881,
      "compile_seconds": {
       "plain": 0.49,
-      "ours": 0.33
+      "ours": 0.35
      },
      "spread": {
       "plain": [
-       3.5401,
-       3.5524
+       3.5466,
+       3.5651
       ],
       "ours": [
-       0.8845,
-       0.8965
+       0.8814,
+       0.8888
       ]
      },
-     "torch": 0.5894
+     "torch": 0.5814
     },
     "causal": {
-     "plain": 2.4386,
-     "ours": 0.9047,
+     "plain": 2.4169,
+     "ours": 0.6386,
      "compile_seconds": {
-      "plain": 0.57,
-      "ours": 0.46
+      "plain": 0.59,
+      "ours": 0.72
      },
      "spread": {
       "plain": [
-       2.4375,
-       2.4476
+       2.416,
+       2.4241
       ],
       "ours": [
-       0.9039,
-       0.9137
+       0.6322,
+       0.644
       ]
      },
-     "torch": 0.419
+     "torch": 0.4106
     },
     "sliding-window": {
-     "plain": 4.4883,
-     "ours": 0.9191,
+     "plain": 4.4878,
+     "ours": 0.3542,
      "compile_seconds": {
-      "plain": 0.67,
-      "ours": 0.37
+      "plain": 0.71,
+      "ours": 0.49
      },
      "spread": {
       "plain": [
-       4.4882,
-       4.5069
+       4.4785,
+       4.4881
       ],
       "ours": [
-       0.9141,
-       0.9195
+       0.3537,
+       0.3614
       ]
      },
-     "torch": 1.3354
+     "torch": 1.3321
     },
     "grouped-query": {
-     "plain": 9.7044,
-     "ours": 0.8556,
+     "plain": 10.4677,
+     "ours": 0.8867,
      "compile_seconds": {
       "plain": 0.19,
-      "ours": 0.54
+      "ours": 0.56
      },
      "spread": {
       "plain": [
-       9.6711,
-       9.8766
+       10.456,
+       10.486
       ],
       "ours": [
-       0.852,
-       0.8709
+       0.8866,
+       0.9031
       ]
      },
-     "torch": 0.6883
+     "torch": 0.6987
     },
     "linear": {
-     "plain": 0.6674,
-     "ours": 0.4488,
+     "plain": 0.6683,
+     "ours": 0.4462,
      "compile_seconds": {
-      "plain": 0.5,
-      "ours": 1.1
+      "plain": 0.53,
+      "ours": 1.16
      },
      "spread": {
       "plain": [
-       0.6653,
-       0.6715
+       0.6628,
+       0.6733
       ],
       "ours": [
-       0.4461,
-       0.4544
+       0.4452,
+       0.4546
       ]
      },
-     "torch": 0.8246
+     "torch": 0.8177
     },
     "gated-deltanet-token": {
-     "plain": 0.2341,
-     "ours": 0.2304,
+     "plain": 0.2253,
+     "ours": 0.2258,
      "compile_seconds": {
       "plain": 0.15,
       "ours": 0.14
      },
      "spread": {
       "plain": [
-       0.2234,
-       0.2364
+       0.224,
+       0.2278
       ],
       "ours": [
-       0.2284,
-       0.2395
+       0.2251,
+       0.2269
       ]
      },
-     "torch": 0.1495
+     "torch": 0.2436
     },
     "causal-1000-tokens": {
-     "plain": 27.1662,
-     "ours": 1.1363,
+     "plain": 26.8609,
+     "ours": 0.8469,
      "compile_seconds": {
-      "plain": 0.41,
-      "ours": 0.61
+      "plain": 0.42,
+      "ours": 0.72
      },
      "spread": {
       "plain": [
-       27.0566,
-       27.1832
+       26.5184,
+       26.8883
       ],
       "ours": [
-       1.1153,
-       1.1465
+       0.8426,
+       0.8506
       ]
      },
-     "torch": 0.4384
+     "torch": 0.4422
     }
    }
   },
@@ -820,156 +496,156 @@
    },
    "fast": {
     "normal": {
-     "plain": 2.1045,
-     "ours": 0.8556,
+     "plain": 2.0957,
+     "ours": 0.8537,
      "compile_seconds": {
-      "plain": 0.59,
-      "ours": 0.58
+      "plain": 0.55,
+      "ours": 0.63
      },
      "spread": {
       "plain": [
-       2.0998,
-       2.1092
+       2.0882,
+       2.1136
       ],
       "ours": [
-       0.8519,
-       0.8558
+       0.8401,
+       0.8545
       ]
      },
-     "torch": 0.6429
+     "torch": 0.6422
     },
     "normal-small-heads": {
-     "plain": 3.5722,
-     "ours": 0.9114,
+     "plain": 3.5505,
+     "ours": 0.895,
      "compile_seconds": {
-      "plain": 0.48,
-      "ours": 0.33
+      "plain": 0.5,
+      "ours": 0.36
      },
      "spread": {
       "plain": [
-       3.5668,
-       3.584
+       3.5499,
+       3.5695
       ],
       "ours": [
-       0.9114,
-       0.9139
+       0.8886,
+       0.9053
       ]
      },
-     "torch": 0.6015
+     "torch": 0.5954
     },
     "causal": {
-     "plain": 2.4487,
-     "ours": 0.9176,
+     "plain": 2.4295,
+     "ours": 0.6357,
      "compile_seconds": {
-      "plain": 0.58,
-      "ours": 0.49
+      "plain": 0.63,
+      "ours": 0.74
      },
      "spread": {
       "plain": [
-       2.4374,
-       2.45
+       2.4275,
+       2.4299
       ],
       "ours": [
-       0.9165,
-       0.9277
+       0.635,
+       0.6413
       ]
      },
-     "torch": 0.4242
+     "torch": 0.4179
     },
     "sliding-window": {
-     "plain": 4.5014,
-     "ours": 0.9418,
+     "plain": 4.483,
+     "ours": 0.3531,
      "compile_seconds": {
-      "plain": 0.69,
-      "ours": 0.42
+      "plain": 0.7,
+      "ours": 0.5
      },
      "spread": {
       "plain": [
-       4.4901,
-       4.5071
+       4.4793,
+       4.4895
       ],
       "ours": [
-       0.9333,
-       0.942
+       0.3501,
+       0.3559
       ]
      },
-     "torch": 1.3545
+     "torch": 1.3377
     },
     "grouped-query": {
-     "plain": 9.9474,
-     "ours": 0.8904,
+     "plain": 10.5697,
+     "ours": 0.9052,
      "compile_seconds": {
       "plain": 0.2,
       "ours": 0.57
      },
      "spread": {
       "plain": [
-       9.7867,
-       10.0417
+       10.5245,
+       10.682
       ],
       "ours": [
-       0.8683,
-       0.8967
+       0.8985,
+       0.9207
       ]
      },
-     "torch": 0.6766
+     "torch": 0.7184
     },
     "linear": {
-     "plain": 0.6732,
-     "ours": 0.4499,
+     "plain": 0.6656,
+     "ours": 0.4534,
      "compile_seconds": {
-      "plain": 0.52,
-      "ours": 1.13
+      "plain": 0.53,
+      "ours": 1.19
      },
      "spread": {
       "plain": [
-       0.6655,
-       0.6765
+       0.6622,
+       0.6739
       ],
       "ours": [
-       0.4463,
-       0.4567
+       0.451,
+       0.4558
       ]
      },
-     "torch": 0.817
+     "torch": 0.8236
     },
     "gated-deltanet-token": {
-     "plain": 0.2271,
-     "ours": 0.2256,
+     "plain": 0.2126,
+     "ours": 0.2235,
      "compile_seconds": {
-      "plain": 0.15,
-      "ours": 0.13
+      "plain": 0.16,
+      "ours": 0.14
      },
      "spread": {
       "plain": [
-       0.2257,
-       0.2286
+       0.212,
+       0.2161
       ],
       "ours": [
-       0.2254,
-       0.2278
+       0.2179,
+       0.2345
       ]
      },
-     "torch": 0.1722
+     "torch": 0.2455
     },
     "causal-1000-tokens": {
-     "plain": 26.3361,
-     "ours": 1.1025,
+     "plain": 27.0567,
+     "ours": 0.8536,
      "compile_seconds": {
-      "plain": 0.47,
-      "ours": 0.63
+      "plain": 0.42,
+      "ours": 0.74
      },
      "spread": {
       "plain": [
-       26.1589,
-       26.9249
+       26.7198,
+       27.2626
       ],
       "ours": [
-       1.0877,
-       1.1185
+       0.839,
+       0.8591
       ]
      },
-     "torch": 0.4391
+     "torch": 0.4326
     }
    }
   },
@@ -982,156 +658,318 @@
    },
    "fast": {
     "normal": {
-     "plain": 2.3493,
-     "ours": 0.8852,
+     "plain": 2.0947,
+     "ours": 0.8426,
      "compile_seconds": {
-      "plain": 0.61,
-      "ours": 0.61
+      "plain": 0.56,
+      "ours": 0.65
      },
      "spread": {
       "plain": [
-       2.346,
-       2.3536
+       2.0943,
+       2.1168
       ],
       "ours": [
-       0.8808,
-       0.8893
+       0.8425,
+       0.8429
       ]
      },
-     "torch": 0.6366
+     "torch": 0.6398
     },
     "normal-small-heads": {
-     "plain": 3.6071,
-     "ours": 0.9146,
+     "plain": 3.5815,
+     "ours": 0.8916,
      "compile_seconds": {
-      "plain": 0.5,
-      "ours": 0.35
+      "plain": 0.52,
+      "ours": 0.37
      },
      "spread": {
       "plain": [
-       3.5719,
-       3.7842
+       3.5809,
+       3.6452
       ],
       "ours": [
-       0.9074,
-       0.9257
+       0.8902,
+       0.9011
       ]
      },
-     "torch": 0.5957
+     "torch": 0.5969
     },
     "causal": {
-     "plain": 2.4807,
-     "ours": 0.9305,
+     "plain": 2.4336,
+     "ours": 0.6306,
      "compile_seconds": {
-      "plain": 0.61,
-      "ours": 0.49
+      "plain": 0.64,
+      "ours": 0.72
      },
      "spread": {
       "plain": [
-       2.4688,
-       2.4809
+       2.4277,
+       2.4362
       ],
       "ours": [
-       0.9281,
-       0.9621
+       0.6241,
+       0.6404
       ]
      },
-     "torch": 0.4217
+     "torch": 0.4275
     },
     "sliding-window": {
-     "plain": 4.6084,
-     "ours": 0.9379,
+     "plain": 4.4783,
+     "ours": 0.3496,
      "compile_seconds": {
-      "plain": 0.71,
-      "ours": 0.4
+      "plain": 0.7,
+      "ours": 0.51
      },
      "spread": {
       "plain": [
-       4.517,
-       4.6218
+       4.473,
+       4.4962
       ],
       "ours": [
-       0.9311,
-       0.9425
+       0.3493,
+       0.3525
       ]
      },
-     "torch": 1.3416
+     "torch": 1.3731
     },
     "grouped-query": {
-     "plain": 10.2967,
-     "ours": 0.8813,
+     "plain": 10.768,
+     "ours": 0.9092,
      "compile_seconds": {
       "plain": 0.2,
-      "ours": 0.56
+      "ours": 0.57
      },
      "spread": {
       "plain": [
-       10.2662,
-       10.4703
+       10.7491,
+       10.8454
       ],
       "ours": [
-       0.8726,
-       0.9039
+       0.9056,
+       0.9463
       ]
      },
-     "torch": 0.6742
+     "torch": 0.7239
     },
     "linear": {
-     "plain": 0.684,
-     "ours": 0.4608,
+     "plain": 0.6675,
+     "ours": 0.4543,
      "compile_seconds": {
-      "plain": 0.51,
-      "ours": 1.14
+      "plain": 0.53,
+      "ours": 1.17
      },
      "spread": {
       "plain": [
-       0.6658,
-       0.6901
+       0.6544,
+       0.6695
       ],
       "ours": [
-       0.4586,
-       0.4667
+       0.4528,
+       0.4553
       ]
      },
-     "torch": 0.8254
+     "torch": 0.8259
     },
     "gated-deltanet-token": {
-     "plain": 0.223,
-     "ours": 0.2303,
+     "plain": 0.2485,
+     "ours": 0.2503,
+     "compile_seconds": {
+      "plain": 0.16,
+      "ours": 0.14
+     },
+     "spread": {
+      "plain": [
+       0.2477,
+       0.2501
+      ],
+      "ours": [
+       0.2459,
+       0.2535
+      ]
+     },
+     "torch": 0.1535
+    },
+    "causal-1000-tokens": {
+     "plain": 27.3635,
+     "ours": 0.8531,
+     "compile_seconds": {
+      "plain": 0.43,
+      "ours": 0.73
+     },
+     "spread": {
+      "plain": [
+       27.0836,
+       27.3835
+      ],
+      "ours": [
+       0.8456,
+       0.8717
+      ]
+     },
+     "torch": 0.4412
+    }
+   }
+  },
+  {
+   "versions": {
+    "tinygrad": "0.15.0",
+    "python": "3.12.3",
+    "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU, 617.71",
+    "system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39"
+   },
+   "fast": {
+    "normal": {
+     "plain": 2.1178,
+     "ours": 0.8681,
+     "compile_seconds": {
+      "plain": 0.56,
+      "ours": 0.64
+     },
+     "spread": {
+      "plain": [
+       2.1177,
+       2.1264
+      ],
+      "ours": [
+       0.851,
+       0.8682
+      ]
+     },
+     "torch": 0.6481
+    },
+    "normal-small-heads": {
+     "plain": 3.5537,
+     "ours": 0.8877,
+     "compile_seconds": {
+      "plain": 0.5,
+      "ours": 0.36
+     },
+     "spread": {
+      "plain": [
+       3.5411,
+       3.5598
+      ],
+      "ours": [
+       0.8834,
+       0.8948
+      ]
+     },
+     "torch": 0.6045
+    },
+    "causal": {
+     "plain": 2.436,
+     "ours": 0.637,
+     "compile_seconds": {
+      "plain": 0.62,
+      "ours": 0.73
+     },
+     "spread": {
+      "plain": [
+       2.4244,
+       2.4364
+      ],
+      "ours": [
+       0.6369,
+       0.649
+      ]
+     },
+     "torch": 0.4268
+    },
+    "sliding-window": {
+     "plain": 4.485,
+     "ours": 0.353,
+     "compile_seconds": {
+      "plain": 0.71,
+      "ours": 0.5
+     },
+     "spread": {
+      "plain": [
+       4.4825,
+       4.4865
+      ],
+      "ours": [
+       0.3508,
+       0.3554
+      ]
+     },
+     "torch": 1.3523
+    },
+    "grouped-query": {
+     "plain": 10.7626,
+     "ours": 0.9225,
+     "compile_seconds": {
+      "plain": 0.2,
+      "ours": 0.57
+     },
+     "spread": {
+      "plain": [
+       10.7104,
+       10.8595
+      ],
+      "ours": [
+       0.9012,
+       0.9313
+      ]
+     },
+     "torch": 0.7328
+    },
+    "linear": {
+     "plain": 0.661,
+     "ours": 0.4444,
+     "compile_seconds": {
+      "plain": 0.53,
+      "ours": 1.18
+     },
+     "spread": {
+      "plain": [
+       0.6544,
+       0.6704
+      ],
+      "ours": [
+       0.4404,
+       0.4533
+      ]
+     },
+     "torch": 0.8279
+    },
+    "gated-deltanet-token": {
+     "plain": 0.2286,
+     "ours": 0.2329,
      "compile_seconds": {
       "plain": 0.15,
       "ours": 0.14
      },
      "spread": {
       "plain": [
-       0.2229,
-       0.2249
+       0.2281,
+       0.2388
       ],
       "ours": [
-       0.2301,
-       0.2399
+       0.2275,
+       0.2415
       ]
      },
-     "torch": 0.1605
+     "torch": 0.162
     },
     "causal-1000-tokens": {
-     "plain": 27.4099,
-     "ours": 1.1274,
+     "plain": 27.6482,
+     "ours": 0.8573,
      "compile_seconds": {
-      "plain": 0.45,
-      "ours": 0.62
+      "plain": 0.43,
+      "ours": 0.73
      },
      "spread": {
       "plain": [
-       27.1996,
-       27.7779
+       27.5177,
+       27.6607
       ],
       "ours": [
-       1.1003,
-       1.1739
+       0.851,
+       0.8716
       ]
      },
-     "torch": 0.4365
+     "torch": 0.4541
     }
    }
   },
@@ -1144,318 +982,156 @@
    },
    "fast": {
     "normal": {
-     "plain": 2.0982,
-     "ours": 0.8427,
+     "plain": 2.1403,
+     "ours": 0.8764,
      "compile_seconds": {
-      "plain": 0.59,
+      "plain": 0.57,
+      "ours": 0.64
+     },
+     "spread": {
+      "plain": [
+       2.1335,
+       2.1537
+      ],
+      "ours": [
+       0.8635,
+       0.8777
+      ]
+     },
+     "torch": 0.6607
+    },
+    "normal-small-heads": {
+     "plain": 3.5537,
+     "ours": 0.884,
+     "compile_seconds": {
+      "plain": 0.5,
+      "ours": 0.36
+     },
+     "spread": {
+      "plain": [
+       3.54,
+       3.5553
+      ],
+      "ours": [
+       0.8826,
+       0.8884
+      ]
+     },
+     "torch": 0.6081
+    },
+    "causal": {
+     "plain": 2.4306,
+     "ours": 0.6363,
+     "compile_seconds": {
+      "plain": 0.63,
+      "ours": 0.73
+     },
+     "spread": {
+      "plain": [
+       2.4238,
+       2.4346
+      ],
+      "ours": [
+       0.6325,
+       0.6496
+      ]
+     },
+     "torch": 0.436
+    },
+    "sliding-window": {
+     "plain": 4.4799,
+     "ours": 0.3544,
+     "compile_seconds": {
+      "plain": 0.71,
+      "ours": 0.5
+     },
+     "spread": {
+      "plain": [
+       4.4735,
+       4.4922
+      ],
+      "ours": [
+       0.3524,
+       0.3555
+      ]
+     },
+     "torch": 1.4163
+    },
+    "grouped-query": {
+     "plain": 10.8344,
+     "ours": 0.9266,
+     "compile_seconds": {
+      "plain": 0.2,
       "ours": 0.58
      },
      "spread": {
       "plain": [
-       2.0911,
-       2.1
+       10.8217,
+       10.9577
       ],
       "ours": [
-       0.8387,
-       0.8445
+       0.9227,
+       0.9382
       ]
      },
-     "torch": 0.6396
-    },
-    "normal-small-heads": {
-     "plain": 3.5492,
-     "ours": 0.8904,
-     "compile_seconds": {
-      "plain": 0.48,
-      "ours": 0.33
-     },
-     "spread": {
-      "plain": [
-       3.5381,
-       3.5652
-      ],
-      "ours": [
-       0.8868,
-       0.9037
-      ]
-     },
-     "torch": 0.5943
-    },
-    "causal": {
-     "plain": 2.4416,
-     "ours": 0.915,
-     "compile_seconds": {
-      "plain": 0.59,
-      "ours": 0.46
-     },
-     "spread": {
-      "plain": [
-       2.4298,
-       2.4418
-      ],
-      "ours": [
-       0.9092,
-       0.9201
-      ]
-     },
-     "torch": 0.4211
-    },
-    "sliding-window": {
-     "plain": 4.4942,
-     "ours": 0.9325,
-     "compile_seconds": {
-      "plain": 0.67,
-      "ours": 0.38
-     },
-     "spread": {
-      "plain": [
-       4.4814,
-       4.5118
-      ],
-      "ours": [
-       0.9229,
-       0.9348
-      ]
-     },
-     "torch": 1.3429
-    },
-    "grouped-query": {
-     "plain": 9.7333,
-     "ours": 0.8691,
-     "compile_seconds": {
-      "plain": 0.19,
-      "ours": 0.53
-     },
-     "spread": {
-      "plain": [
-       9.6764,
-       9.8232
-      ],
-      "ours": [
-       0.8629,
-       0.877
-      ]
-     },
-     "torch": 0.6739
+     "torch": 0.7412
     },
     "linear": {
-     "plain": 0.6995,
-     "ours": 0.4717,
+     "plain": 0.6862,
+     "ours": 0.4706,
      "compile_seconds": {
-      "plain": 0.5,
-      "ours": 1.1
+      "plain": 0.55,
+      "ours": 1.19
      },
      "spread": {
       "plain": [
-       0.6924,
-       0.7031
+       0.6848,
+       0.6972
       ],
       "ours": [
-       0.4707,
-       0.4757
+       0.4666,
+       0.4719
       ]
      },
-     "torch": 0.8299
+     "torch": 0.8309
     },
     "gated-deltanet-token": {
-     "plain": 0.2148,
-     "ours": 0.2133,
+     "plain": 0.2252,
+     "ours": 0.2384,
      "compile_seconds": {
-      "plain": 0.15,
-      "ours": 0.13
-     },
-     "spread": {
-      "plain": [
-       0.2104,
-       0.2158
-      ],
-      "ours": [
-       0.2117,
-       0.2135
-      ]
-     },
-     "torch": 0.2657
-    },
-    "causal-1000-tokens": {
-     "plain": 26.1026,
-     "ours": 1.0936,
-     "compile_seconds": {
-      "plain": 0.4,
-      "ours": 0.6
-     },
-     "spread": {
-      "plain": [
-       26.1014,
-       26.2215
-      ],
-      "ours": [
-       1.0859,
-       1.0998
-      ]
-     },
-     "torch": 0.4408
-    }
-   }
-  },
-  {
-   "versions": {
-    "tinygrad": "0.15.0",
-    "python": "3.12.3",
-    "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU, 617.71",
-    "system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39"
-   },
-   "fast": {
-    "normal": {
-     "plain": 2.1276,
-     "ours": 0.8647,
-     "compile_seconds": {
-      "plain": 0.6,
-      "ours": 0.59
-     },
-     "spread": {
-      "plain": [
-       2.1144,
-       2.1278
-      ],
-      "ours": [
-       0.8629,
-       0.8699
-      ]
-     },
-     "torch": 0.6698
-    },
-    "normal-small-heads": {
-     "plain": 3.5513,
-     "ours": 0.8938,
-     "compile_seconds": {
-      "plain": 0.47,
-      "ours": 0.34
-     },
-     "spread": {
-      "plain": [
-       3.5437,
-       3.5575
-      ],
-      "ours": [
-       0.8881,
-       0.8949
-      ]
-     },
-     "torch": 0.5921
-    },
-    "causal": {
-     "plain": 2.4388,
-     "ours": 0.9009,
-     "compile_seconds": {
-      "plain": 0.59,
-      "ours": 0.47
-     },
-     "spread": {
-      "plain": [
-       2.4334,
-       2.4432
-      ],
-      "ours": [
-       0.8973,
-       0.9035
-      ]
-     },
-     "torch": 0.4242
-    },
-    "sliding-window": {
-     "plain": 4.4914,
-     "ours": 0.9166,
-     "compile_seconds": {
-      "plain": 0.67,
-      "ours": 0.38
-     },
-     "spread": {
-      "plain": [
-       4.4678,
-       4.5093
-      ],
-      "ours": [
-       0.9164,
-       0.9211
-      ]
-     },
-     "torch": 1.3377
-    },
-    "grouped-query": {
-     "plain": 10.6611,
-     "ours": 0.9426,
-     "compile_seconds": {
-      "plain": 0.19,
-      "ours": 0.56
-     },
-     "spread": {
-      "plain": [
-       10.6102,
-       10.7523
-      ],
-      "ours": [
-       0.9284,
-       0.944
-      ]
-     },
-     "torch": 0.6747
-    },
-    "linear": {
-     "plain": 0.6722,
-     "ours": 0.4575,
-     "compile_seconds": {
-      "plain": 0.53,
-      "ours": 1.23
-     },
-     "spread": {
-      "plain": [
-       0.6656,
-       0.673
-      ],
-      "ours": [
-       0.4556,
-       0.4578
-      ]
-     },
-     "torch": 0.8231
-    },
-    "gated-deltanet-token": {
-     "plain": 0.2167,
-     "ours": 0.2269,
-     "compile_seconds": {
-      "plain": 0.15,
+      "plain": 0.17,
       "ours": 0.14
      },
      "spread": {
       "plain": [
-       0.2154,
-       0.2295
+       0.2233,
+       0.2326
       ],
       "ours": [
-       0.2146,
-       0.2288
+       0.2317,
+       0.2386
       ]
      },
-     "torch": 0.2176
+     "torch": 0.1554
     },
     "causal-1000-tokens": {
-     "plain": 27.5407,
-     "ours": 1.1428,
+     "plain": 27.5625,
+     "ours": 0.8825,
      "compile_seconds": {
-      "plain": 0.47,
-      "ours": 0.63
+      "plain": 0.44,
+      "ours": 0.76
      },
      "spread": {
       "plain": [
-       27.3178,
-       27.5607
+       27.5115,
+       27.5699
       ],
       "ours": [
-       1.139,
-       1.1727
+       0.8708,
+       0.9892
       ]
      },
-     "torch": 0.4415
+     "torch": 0.4557
     }
    }
   },
@@ -1468,156 +1144,480 @@
    },
    "fast": {
     "normal": {
-     "plain": 2.136,
-     "ours": 0.863,
+     "plain": 2.1459,
+     "ours": 0.8903,
      "compile_seconds": {
-      "plain": 0.61,
-      "ours": 0.62
+      "plain": 0.58,
+      "ours": 0.65
      },
      "spread": {
       "plain": [
-       2.1158,
-       2.1396
+       2.1239,
+       2.1463
       ],
       "ours": [
-       0.8574,
-       0.8711
+       0.8888,
+       0.8942
       ]
      },
-     "torch": 0.6411
+     "torch": 0.6621
     },
     "normal-small-heads": {
-     "plain": 3.589,
-     "ours": 0.9065,
+     "plain": 3.5607,
+     "ours": 0.9117,
      "compile_seconds": {
-      "plain": 0.48,
-      "ours": 0.34
-     },
-     "spread": {
-      "plain": [
-       3.5716,
-       3.5921
-      ],
-      "ours": [
-       0.9033,
-       0.9068
-      ]
-     },
-     "torch": 0.6055
-    },
-    "causal": {
-     "plain": 2.4531,
-     "ours": 0.9204,
-     "compile_seconds": {
-      "plain": 0.59,
-      "ours": 0.49
-     },
-     "spread": {
-      "plain": [
-       2.4527,
-       2.4543
-      ],
-      "ours": [
-       0.9133,
-       0.9238
-      ]
-     },
-     "torch": 0.4241
-    },
-    "sliding-window": {
-     "plain": 4.4885,
-     "ours": 0.932,
-     "compile_seconds": {
-      "plain": 0.67,
+      "plain": 0.51,
       "ours": 0.38
      },
      "spread": {
       "plain": [
-       4.4808,
-       4.4935
+       3.56,
+       3.5895
       ],
       "ours": [
-       0.9287,
-       0.9526
+       0.9103,
+       0.9222
       ]
      },
-     "torch": 1.3567
+     "torch": 0.6181
+    },
+    "causal": {
+     "plain": 2.4266,
+     "ours": 0.6494,
+     "compile_seconds": {
+      "plain": 0.63,
+      "ours": 0.74
+     },
+     "spread": {
+      "plain": [
+       2.424,
+       2.429
+      ],
+      "ours": [
+       0.6422,
+       0.6558
+      ]
+     },
+     "torch": 0.4342
+    },
+    "sliding-window": {
+     "plain": 4.5039,
+     "ours": 0.3826,
+     "compile_seconds": {
+      "plain": 0.74,
+      "ours": 0.52
+     },
+     "spread": {
+      "plain": [
+       4.4815,
+       4.5352
+      ],
+      "ours": [
+       0.3641,
+       0.3849
+      ]
+     },
+     "torch": 1.4066
     },
     "grouped-query": {
-     "plain": 9.9482,
-     "ours": 0.8816,
+     "plain": 10.9657,
+     "ours": 0.9706,
      "compile_seconds": {
-      "plain": 0.19,
-      "ours": 0.53
+      "plain": 0.21,
+      "ours": 0.6
      },
      "spread": {
       "plain": [
-       9.9095,
-       10.1762
+       10.9372,
+       11.0685
       ],
       "ours": [
-       0.8645,
-       0.9044
+       0.9653,
+       1.0985
       ]
      },
-     "torch": 0.6927
+     "torch": 0.7199
     },
     "linear": {
-     "plain": 0.6684,
-     "ours": 0.4545,
+     "plain": 0.6846,
+     "ours": 0.4684,
      "compile_seconds": {
-      "plain": 0.52,
-      "ours": 1.09
+      "plain": 0.55,
+      "ours": 1.23
      },
      "spread": {
       "plain": [
-       0.6661,
-       0.6824
+       0.6808,
+       0.6948
       ],
       "ours": [
-       0.4537,
-       0.4553
+       0.4606,
+       0.4696
       ]
      },
-     "torch": 0.8307
+     "torch": 0.8487
     },
     "gated-deltanet-token": {
-     "plain": 0.2381,
-     "ours": 0.2413,
+     "plain": 0.2284,
+     "ours": 0.2266,
      "compile_seconds": {
-      "plain": 0.15,
-      "ours": 0.13
+      "plain": 0.16,
+      "ours": 0.14
      },
      "spread": {
       "plain": [
-       0.2373,
-       0.2383
+       0.2248,
+       0.2303
       ],
       "ours": [
-       0.2392,
-       0.2426
+       0.2207,
+       0.2392
       ]
      },
-     "torch": 0.24
+     "torch": 0.1554
     },
     "causal-1000-tokens": {
-     "plain": 27.9214,
-     "ours": 1.1269,
+     "plain": 27.7906,
+     "ours": 0.8719,
      "compile_seconds": {
-      "plain": 0.43,
-      "ours": 0.69
+      "plain": 0.44,
+      "ours": 0.77
      },
      "spread": {
       "plain": [
-       27.685,
-       27.9806
+       27.6424,
+       27.8687
       ],
       "ours": [
-       1.1128,
-       1.1618
+       0.8696,
+       0.9785
       ]
      },
-     "torch": 0.4549
+     "torch": 0.4401
+    }
+   }
+  },
+  {
+   "versions": {
+    "tinygrad": "0.15.0",
+    "python": "3.12.3",
+    "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU, 617.71",
+    "system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39"
+   },
+   "fast": {
+    "normal": {
+     "plain": 2.1077,
+     "ours": 0.8581,
+     "compile_seconds": {
+      "plain": 0.58,
+      "ours": 0.65
+     },
+     "spread": {
+      "plain": [
+       2.0972,
+       2.1367
+      ],
+      "ours": [
+       0.8544,
+       0.8747
+      ]
+     },
+     "torch": 0.6627
+    },
+    "normal-small-heads": {
+     "plain": 3.605,
+     "ours": 0.9203,
+     "compile_seconds": {
+      "plain": 0.53,
+      "ours": 0.38
+     },
+     "spread": {
+      "plain": [
+       3.5819,
+       3.6361
+      ],
+      "ours": [
+       0.9152,
+       0.922
+      ]
+     },
+     "torch": 0.6174
+    },
+    "causal": {
+     "plain": 2.448,
+     "ours": 0.6608,
+     "compile_seconds": {
+      "plain": 0.65,
+      "ours": 0.73
+     },
+     "spread": {
+      "plain": [
+       2.4313,
+       2.4781
+      ],
+      "ours": [
+       0.6592,
+       0.6669
+      ]
+     },
+     "torch": 0.4486
+    },
+    "sliding-window": {
+     "plain": 4.4954,
+     "ours": 0.376,
+     "compile_seconds": {
+      "plain": 0.76,
+      "ours": 0.51
+     },
+     "spread": {
+      "plain": [
+       4.4859,
+       4.499
+      ],
+      "ours": [
+       0.3751,
+       0.3822
+      ]
+     },
+     "torch": 1.4218
+    },
+    "grouped-query": {
+     "plain": 10.992,
+     "ours": 0.9725,
+     "compile_seconds": {
+      "plain": 0.21,
+      "ours": 0.59
+     },
+     "spread": {
+      "plain": [
+       10.9157,
+       11.0003
+      ],
+      "ours": [
+       0.9578,
+       1.1033
+      ]
+     },
+     "torch": 0.7404
+    },
+    "linear": {
+     "plain": 0.6839,
+     "ours": 0.4651,
+     "compile_seconds": {
+      "plain": 0.54,
+      "ours": 1.22
+     },
+     "spread": {
+      "plain": [
+       0.683,
+       0.6891
+      ],
+      "ours": [
+       0.4649,
+       0.467
+      ]
+     },
+     "torch": 0.8364
+    },
+    "gated-deltanet-token": {
+     "plain": 0.2235,
+     "ours": 0.2261,
+     "compile_seconds": {
+      "plain": 0.16,
+      "ours": 0.14
+     },
+     "spread": {
+      "plain": [
+       0.2186,
+       0.2285
+      ],
+      "ours": [
+       0.2247,
+       0.229
+      ]
+     },
+     "torch": 0.1606
+    },
+    "causal-1000-tokens": {
+     "plain": 27.6401,
+     "ours": 0.8833,
+     "compile_seconds": {
+      "plain": 0.44,
+      "ours": 0.75
+     },
+     "spread": {
+      "plain": [
+       27.6328,
+       27.8562
+      ],
+      "ours": [
+       0.8797,
+       0.9851
+      ]
+     },
+     "torch": 0.4511
+    }
+   }
+  },
+  {
+   "versions": {
+    "tinygrad": "0.15.0",
+    "python": "3.12.3",
+    "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU, 617.71",
+    "system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39"
+   },
+   "fast": {
+    "normal": {
+     "plain": 2.1387,
+     "ours": 0.8896,
+     "compile_seconds": {
+      "plain": 0.59,
+      "ours": 0.65
+     },
+     "spread": {
+      "plain": [
+       2.1354,
+       2.1489
+      ],
+      "ours": [
+       0.8878,
+       0.8963
+      ]
+     },
+     "torch": 0.6597
+    },
+    "normal-small-heads": {
+     "plain": 4.0561,
+     "ours": 0.9159,
+     "compile_seconds": {
+      "plain": 0.54,
+      "ours": 0.37
+     },
+     "spread": {
+      "plain": [
+       4.0559,
+       4.0636
+      ],
+      "ours": [
+       0.9142,
+       0.9309
+      ]
+     },
+     "torch": 0.6235
+    },
+    "causal": {
+     "plain": 2.4298,
+     "ours": 0.6526,
+     "compile_seconds": {
+      "plain": 0.65,
+      "ours": 0.74
+     },
+     "spread": {
+      "plain": [
+       2.4144,
+       2.4484
+      ],
+      "ours": [
+       0.6492,
+       0.6567
+      ]
+     },
+     "torch": 0.4447
+    },
+    "sliding-window": {
+     "plain": 4.5052,
+     "ours": 0.3838,
+     "compile_seconds": {
+      "plain": 0.75,
+      "ours": 0.55
+     },
+     "spread": {
+      "plain": [
+       4.4894,
+       4.5174
+      ],
+      "ours": [
+       0.3831,
+       0.3882
+      ]
+     },
+     "torch": 1.4083
+    },
+    "grouped-query": {
+     "plain": 11.0876,
+     "ours": 0.9583,
+     "compile_seconds": {
+      "plain": 0.21,
+      "ours": 0.59
+     },
+     "spread": {
+      "plain": [
+       10.9943,
+       11.1102
+      ],
+      "ours": [
+       0.9567,
+       1.096
+      ]
+     },
+     "torch": 0.7402
+    },
+    "linear": {
+     "plain": 0.6928,
+     "ours": 0.4774,
+     "compile_seconds": {
+      "plain": 0.54,
+      "ours": 1.23
+     },
+     "spread": {
+      "plain": [
+       0.6907,
+       0.698
+      ],
+      "ours": [
+       0.4754,
+       0.4776
+      ]
+     },
+     "torch": 0.8352
+    },
+    "gated-deltanet-token": {
+     "plain": 0.2186,
+     "ours": 0.2189,
+     "compile_seconds": {
+      "plain": 0.16,
+      "ours": 0.15
+     },
+     "spread": {
+      "plain": [
+       0.2155,
+       0.2259
+      ],
+      "ours": [
+       0.2171,
+       0.2211
+      ]
+     },
+     "torch": 0.1619
+    },
+    "causal-1000-tokens": {
+     "plain": 28.0582,
+     "ours": 0.9148,
+     "compile_seconds": {
+      "plain": 0.44,
+      "ours": 0.75
+     },
+     "spread": {
+      "plain": [
+       28.0531,
+       28.164
+      ],
+      "ours": [
+       0.9055,
+       0.9941
+      ]
+     },
+     "torch": 0.4636
     }
    }
   }

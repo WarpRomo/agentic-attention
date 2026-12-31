@@ -9,30 +9,30 @@ Back to the [README](../README.md). The passes are explained in [PASSES.md](PASS
 
 | Program | Intel | vs plain | vs PyTorch | NVIDIA | vs plain | vs PyTorch |
 |---|---|---|---|---|---|---|
-| cosine | 38.4 / 17.8 / 19.5 | 2.15x | 1.09x | 2.20 / 1.01 / 0.88 | 2.18x | 0.87x |
-| cross | 18.7 / 9.4 / 11.1 | 1.99x | 1.18x | 1.01 / 0.63 / 0.95 | 1.60x | 1.51x |
-| alibi | 23.1 / 11.0 / 19.1 | 2.10x | 1.74x | 2.12 / 0.59 / 1.06 | 3.59x | 1.80x |
-| sigmoid | 28.2 / 13.4 / 18.7 | 2.10x | 1.39x | 1.40 / 0.94 / 2.09 | 1.48x | 2.21x |
-| normal-long | 93.2 / 22.3 / 28.4 | 4.19x | 1.28x | 4.69 / 0.99 / 0.68 | 4.73x | 0.69x |
-| normal-odd-size | 32.6 / 13.2 / 14.4 | 2.47x | 1.09x | 2.05 / 0.69 / 0.45 | 2.97x | 0.65x |
-| causal-short | 39.6 / 5.7 / 6.2 | 6.93x | 1.08x | 1.05 / 0.55 / 0.26 | 1.91x | 0.47x |
-| linear-small-heads | 5.6 / 3.6 / 3.6 | 1.55x | 1.00x | 0.79 / 0.70 / 0.47 | 1.14x | 0.68x |
-| gated-deltanet-token-big | 1.29 / 1.30 / 2.86 | 0.99x | 2.20x | 0.24 / 0.24 / 0.16 | 0.99x | 0.68x |
-| **average** | | **2.34x** | **1.30x** | | **2.02x** | **0.93x** |
+| cosine | 38.4 / 17.8 / 19.5 | 2.15x | 1.09x | 2.22 / 1.02 / 0.86 | 2.19x | 0.85x |
+| cross | 18.7 / 9.4 / 11.1 | 1.99x | 1.18x | 1.01 / 0.62 / 0.92 | 1.62x | 1.47x |
+| alibi | 23.1 / 11.0 / 19.1 | 2.10x | 1.74x | 2.10 / 0.57 / 1.06 | 3.66x | 1.86x |
+| sigmoid | 28.2 / 13.4 / 18.7 | 2.10x | 1.39x | 1.41 / 0.95 / 2.10 | 1.48x | 2.20x |
+| normal-long | 93.2 / 22.3 / 28.4 | 4.19x | 1.28x | 4.67 / 0.98 / 0.70 | 4.78x | 0.72x |
+| normal-odd-size | 32.6 / 13.2 / 14.4 | 2.47x | 1.09x | 2.04 / 0.67 / 0.47 | 3.03x | 0.70x |
+| causal-short | 39.6 / 5.7 / 6.2 | 6.93x | 1.08x | 1.04 / 0.44 / 0.26 | 2.37x | 0.60x |
+| linear-small-heads | 5.6 / 3.6 / 3.6 | 1.55x | 1.00x | 0.78 / 0.68 / 0.47 | 1.14x | 0.68x |
+| gated-deltanet-token-big | 1.29 / 1.30 / 2.86 | 0.99x | 2.20x | 0.24 / 0.24 / 0.17 | 1.00x | 0.69x |
+| **average** | | **2.34x** | **1.30x** | | **2.09x** | **0.97x** |
 
 **Practice programs** (ms: plain tinygrad / ours / PyTorch)
 
 | Program | Intel | vs plain | vs PyTorch | NVIDIA | vs plain | vs PyTorch |
 |---|---|---|---|---|---|---|
-| normal | 37.2 / 16.8 / 16.2 | 2.22x | 0.96x | 2.11 / 0.86 / 0.64 | 2.47x | 0.75x |
-| normal-small-heads | 126.4 / 20.5 / 26.2 | 6.16x | 1.28x | 3.55 / 0.89 / 0.60 | 3.99x | 0.67x |
-| causal | 75.6 / 10.7 / 10.8 | 7.08x | 1.01x | 2.44 / 0.91 / 0.42 | 2.69x | 0.47x |
-| sliding-window | 157.6 / 7.1 / 38.3 | 22.30x | 5.41x | 4.49 / 0.93 / 1.35 | 4.83x | 1.45x |
-| grouped-query | 40.9 / 19.4 / 16.5 | 2.11x | 0.85x | 9.87 / 0.88 / 0.67 | 11.28x | 0.77x |
-| linear | 7.2 / 4.8 / 2.7 | 1.51x | 0.56x | 0.67 / 0.45 / 0.83 | 1.48x | 1.83x |
-| gated-deltanet-token | 1.31 / 1.30 / 2.85 | 1.01x | 2.19x | 0.23 / 0.23 / 0.17 | 0.99x | 0.73x |
-| causal-1000-tokens | 182.4 / 12.6 / 10.8 | 14.45x | 0.86x | 26.73 / 1.11 / 0.44 | 23.98x | 0.39x |
-| **average** | | **3.54x** | **1.32x** | | **2.99x** | **0.86x** |
+| normal | 37.2 / 16.8 / 16.2 | 2.22x | 0.96x | 2.10 / 0.86 / 0.65 | 2.46x | 0.75x |
+| normal-small-heads | 126.4 / 20.5 / 26.2 | 6.16x | 1.28x | 3.56 / 0.89 / 0.60 | 3.98x | 0.67x |
+| causal | 75.6 / 10.7 / 10.8 | 7.08x | 1.01x | 2.43 / 0.64 / 0.43 | 3.82x | 0.67x |
+| sliding-window | 157.6 / 7.1 / 38.3 | 22.30x | 5.41x | 4.49 / 0.35 / 1.36 | 12.65x | 3.84x |
+| grouped-query | 40.9 / 19.4 / 16.5 | 2.11x | 0.85x | 10.77 / 0.92 / 0.72 | 11.75x | 0.79x |
+| linear | 7.2 / 4.8 / 2.7 | 1.51x | 0.56x | 0.67 / 0.45 / 0.83 | 1.47x | 1.82x |
+| gated-deltanet-token | 1.31 / 1.30 / 2.85 | 1.01x | 2.19x | 0.22 / 0.23 / 0.16 | 0.99x | 0.72x |
+| causal-1000-tokens | 182.4 / 12.6 / 10.8 | 14.45x | 0.86x | 27.46 / 0.86 / 0.44 | 32.10x | 0.52x |
+| **average** | | **3.54x** | **1.32x** | | **3.62x** | **1.04x** |
 
 "vs" columns say how many times faster ours is, so below 1x means slower. Averages are geometric means, and leave out
 `causal-1000-tokens`, which was added late. PyTorch gets the faster of its built-in attention and the same formula
@@ -40,10 +40,12 @@ written out. Both tables are medians of ten fresh starts ([practice](../results/
 [new](../results/repeat-held-out.json)).
 
 **Where ours is slower**
-- **NVIDIA, against PyTorch:** most softmax attention, worst for causal (0.47x, and 0.39x at 1,000 tokens). PyTorch
-  gets faster with a causal mask (0.64 to 0.42 ms) and ours doesn't (0.86 to 0.91), because it still computes the
-  hidden half. One token of Gated DeltaNet is slower too (0.73x), and no pass helps it. On the new programs the worst
-  is short causal attention (0.47x).
+- **NVIDIA, against PyTorch:** most softmax attention without a mask (0.67x to 0.85x), and causal (0.67x, and 0.52x at
+  1,000 tokens). Ours skips blocks of 64 queries by 64 keys that a causal mask hides, so it still computes 9/16 of the
+  scores. One token of Gated DeltaNet is slower too (0.72x), and no pass helps it. On the new programs the worst is
+  short causal attention (0.60x).
+- **NVIDIA's practice average (1.04x) leans on one program.** Sliding window is 3.84x faster than PyTorch, and PyTorch
+  is faster on 5 of the 7 programs in the average.
 - **Intel, linear attention against PyTorch (0.56x):** 60% of our time is one matrix multiply that no pass touches.
 - **Intel, 1,008 tokens:** 28 ms, against 11 for 1,024. [Sizes](../results/sizes.json)
 - **Averages hide a lot.** On Intel, sliding window (5.4x) and one token of Gated DeltaNet (2.2x) make up the lead
@@ -99,14 +101,15 @@ writing is 32 tokens, and times are medians in ms.
   second counted. For both, the first timing would have sent the change back. The five starts confirm both gains: 1.05x
   for reading and 1.09x for writing (the loop had said 1.04x and 1.11x), with no overlap between the slowest start after
   and the fastest before. The loop now adds more starts to a close call and uses all of them.
-- **A disturbed round.** A game ran during the first timing of round 2, and the loop accepted a version that made writing
-  slower. The check for other programs was fixed, that version was judged again and sent back, and the agent went on.
-- **Steps by a person.** [The log](../results/qwen.json) lists them. One made judging faster, one judged the disturbed round again
-  and fixed that part of the loop, and three added checks, each because an agent's lesson said something wasn't covered.
-  The rules for accepting stayed the same. No pass was written or fixed by hand.
-- **Right answers.** 461 of 461 checks passed per chip with the practice programs, and 455 of 455 with the held-out ones,
-  each with 200 random programs. With the real weights the text is the same as plain tinygrad's in 5 of 5 prompts, 64
-  tokens each. This is testing, not proof.
+- **A disturbed round.** A game ran during the first timing of round 2, and the loop accepted a version that made
+  writing slower. The check for other programs was fixed, that version was judged again and sent back, and the agent
+  went on.
+- **Steps by a person.** [The log](../results/qwen.json) lists them. One made judging faster, one judged the disturbed
+  round again and fixed that part of the loop, and three added checks, each because an agent's lesson said something
+  wasn't covered. The rules for accepting stayed the same. No pass was written or fixed by hand.
+- **Right answers.** 461 of 461 checks passed per chip with the practice programs, and 455 of 455 with the held-out
+  ones, each with 200 random programs. With the real weights the text is the same as plain tinygrad's in 5 of 5
+  prompts, 64 tokens each. This is testing, not proof.
 - **Precision.** `two_halves` has 2 to 4 times plain tinygrad's error in most of our checks, still around 1 part in 10
   million, because it keeps about 22 of 24 bits.
 - **Hidden files.** The agents worked in a copy without the held-out programs. Their logs show no attempt to read them.
@@ -123,8 +126,8 @@ writing is 32 tokens, and times are medians in ms.
 | Kimi Delta Attention, 16 tokens | 0.73 ms | 0.73 ms | 0.58 ms |
 | Retention, 16 tokens | 0.53 ms | 0.54 ms | 0.22 ms |
 
-**The other attention programs on this page** compile to exactly the same code before and after these rounds, on both chips. So
-their times above still hold.
+**The other attention programs on this page** compile to exactly the same code before and after these rounds, on both
+chips. So their times above still hold.
 
 ### Prompt length and chunk size
 
@@ -137,12 +140,13 @@ time. The loop only timed 1,024 tokens, so it missed two things. With random wei
 | 1,000 tokens | 237 | 771 | 1,297 | 1,332 | 780 |
 | 100 tokens | 219 | 704 | 1,039 | 299 | 118 |
 
-- **Leftover tokens were costly.** At 128 at once, 1,000 tokens left 104 single ones, and a prompt of 100 tokens was slower
-  than in plain tinygrad.
-- **Round 6 made small chunks slower:** 1,024 tokens went from 885 to 1,294 ms at 16 at once, and from 590 to 715 ms at 32.
+- **Leftover tokens were costly.** At 128 at once, 1,000 tokens left 104 single ones, and a prompt of 100 tokens was
+  slower than in plain tinygrad.
+- **Round 6 made small chunks slower:** 1,024 tokens went from 885 to 1,294 ms at 16 at once, and from 590 to 715 ms at
+  32.
 
-**After the fix.** What is left after the last whole chunk now goes in smaller chunks down to 16, and only the last 15 or
-fewer tokens one at a time. This is the same for both versions. Medians of five fresh starts, with the real weights:
+**After the fix.** What is left after the last whole chunk now goes in smaller chunks down to 16, and only the last 15
+or fewer tokens one at a time. This is the same for both versions. Medians of five fresh starts, with the real weights:
 
 | Reading, tokens per second | Plain, 16 at once | Ours: 16 | 32 | 64 | 128 at once |
 |---|---|---|---|---|---|
@@ -157,14 +161,14 @@ fewer tokens one at a time. This is the same for both versions. Medians of five 
 | *Compile time* | 11 s | 9 s | 18 s | 29 s | 48 s |
 
 - **Random weights give nearly the same speeds,** within 6% everywhere.
-- **An earlier single run** with real weights gave 276 for plain tinygrad and 3,447 for ours at 1,024 tokens. The medians
-  above replace it.
+- **An earlier single run** with real weights gave 276 for plain tinygrad and 3,447 for ours at 1,024 tokens. The
+  medians above replace it.
 - **Plain tinygrad** reads one token at a time by default for this model on NVIDIA. On some AMD GPUs it has hand-written
   kernels for it, which we haven't measured.
 
-`python evaluate.py --chip nvidia --model qwen3.5-0.8b --only prompts --weights Qwen3.5-0.8B-BF16.gguf` gives this table,
-and without `--weights` the random one. Every start is in [the results](../results/nvidia-qwen3.5-0.8b.json). The loop now
-also times a prompt of 120 tokens in every round.
+`python evaluate.py --chip nvidia --model qwen3.5-0.8b --only prompts --weights Qwen3.5-0.8B-BF16.gguf` gives this
+table, and without `--weights` the random one. Every start is in [the results](../results/nvidia-qwen3.5-0.8b.json).
+The loop now also times a prompt of 120 tokens in every round.
 
 GPU memory was 1.6 GB in every version, about the size of the weights.
 
@@ -179,9 +183,13 @@ GPU memory was 1.6 GB in every version, about the size of the weights.
   round 3 was accepted, two problems its checks had missed were fixed: a crash with partly changed masks, found by the
   tests, and a slowdown with masks read from memory, found by the agent.
 
-The chart uses the first run, before the ten starts, and ends before the rounds on Qwen. It levels off. On new programs, rounds 3 and 4 added nothing on
-average. Round 4 fixed awkward sizes, which the averages don't include: causal attention with 1,000 tokens became 14x
-faster than plain tinygrad on Intel and 24x on NVIDIA.
+The chart uses the first run, before the ten starts, and ends with round 4. It levels off. On new programs, rounds 3
+and 4 added nothing on average. Round 4 fixed awkward sizes, which the averages don't include: causal attention with
+1,000 tokens became 14x faster than plain tinygrad on Intel and 24x on NVIDIA.
+
+- **Round 5,** on a fresh clone, after the Qwen rounds: `one_kernel` learned to skip scores that a mask hides. Causal
+  went from 0.91 to 0.64 ms on NVIDIA and sliding window from 0.93 to 0.36. The agent built on a lesson that an earlier
+  agent had left, which named this as an open idea. Intel's code didn't change.
 
 Every idea the agents had, kept or not, with what they learned from it, is in [IDEAS.md](IDEAS.md).
 
@@ -216,8 +224,8 @@ Before the long run, six agents got the same task on Intel:
 | The same, plus earlier lessons | 1.76x, 1.73x | 203, 195 | 114k, 113k |
 
 Lessons helped most, though two runs each is little evidence. Two hand-ins were sent back, for programs at 0.95x and
-0.96x. That is close to timing noise: timed again, the second came out at 0.99x and 1.01x. The original decisions
-stand here, and after that the loop timed close calls twice, and now it adds more starts. [All runs](../results/setups.json)
+0.96x. That is close to timing noise: timed again, the second came out at 0.99x and 1.01x. The original decisions stand
+here, and after that the loop timed close calls twice, and now it adds more starts. [All runs](../results/setups.json)
 
 ## How it was tested
 
@@ -249,30 +257,31 @@ stand here, and after that the loop timed close calls twice, and now it adds mor
   rounds 1, 3 and 4. All results on this page except the setup table were timed again after the fix. The
   example round above wasn't.
 - **Ten starts.** The 8 practice and 9 new programs were timed again at the end on both chips, each in ten fresh
-  starts, with plain tinygrad, ours and PyTorch, tinygrad's default settings and the same passes. Three starts came
-  first. Then ten was chosen because of the noise, seven were added, and it stopped there. Averages, with the lowest
-  and highest start in brackets:
+  starts, with plain tinygrad, ours and PyTorch. Three starts came first. Then ten was chosen because of the noise,
+  seven were added, and it stopped there. NVIDIA was timed again after round 5 changed its code, ten starts at once.
+  The new programs needed a second set of ten, because a script lost the first before anyone saw it. Averages, with the
+  lowest and highest start in brackets:
 
 | Ten starts | Intel, vs plain | vs PyTorch | NVIDIA, vs plain | vs PyTorch |
 |---|---|---|---|---|
-| Four new attention types | 2.09x (2.06 to 2.11) | 1.33x (1.30 to 1.42) | 2.08x (2.02 to 2.12) | 1.51x (1.44 to 1.55) |
-| Five new sizes of known types | 2.56x (2.53 to 2.61) | 1.27x (1.24 to 1.32) | 1.98x (1.95 to 2.01) | 0.63x (0.59 to 0.69) |
-| All nine new programs | 2.34x (2.31 to 2.35) | 1.30x (1.27 to 1.34) | 2.02x (1.99 to 2.05) | 0.93x (0.88 to 0.98) |
-| Practice programs | 3.54x (3.50 to 3.59) | 1.32x (1.29 to 1.35) | 2.99x (2.97 to 3.08) | 0.86x (0.84 to 0.92) |
+| Four new attention types | 2.09x (2.06 to 2.11) | 1.33x (1.30 to 1.42) | 2.09x (2.07 to 2.10) | 1.50x (1.48 to 1.55) |
+| Five new sizes of known types | 2.56x (2.53 to 2.61) | 1.27x (1.24 to 1.32) | 2.08x (2.06 to 2.10) | 0.68x (0.66 to 0.74) |
+| All nine new programs | 2.34x (2.31 to 2.35) | 1.30x (1.27 to 1.34) | 2.09x (2.07 to 2.09) | 0.97x (0.95 to 1.02) |
+| Practice programs | 3.54x (3.50 to 3.59) | 1.32x (1.29 to 1.35) | 3.62x (3.53 to 3.64) | 1.04x (1.02 to 1.10) |
 
 - **The first run** is kept in [results](../results/). It gave these averages: new programs 2.27x over plain tinygrad
   and 1.25x against PyTorch on Intel, 2.08x and 0.98x on NVIDIA. Practice programs 3.47x and 1.31x on Intel, 3.15x and
   0.91x on NVIDIA.
 - **Two speeds.** On NVIDIA, a few programs land on one of two speeds each time they start. Plain tinygrad was 10% to
-  15% slower in one or two of the ten starts on cosine, normal and normal with small heads, and the first run had
-  caught the slow speed on all three. PyTorch's Gated DeltaNet token varies most, by up to 78% between starts. The
-  pass tables, the chart over time, BEAM and the whole model still come from single runs, so their NVIDIA numbers can
-  be off by about as much as the first run's.
+  15% slower in one or two of the ten starts on cosine, normal and normal with small heads, before round 5, and the
+  first run had caught the slow speed on all three. PyTorch's Gated DeltaNet token varies most, by up to 78% between
+  starts. The pass tables, the chart over time, BEAM and the whole model still come from single runs, so their NVIDIA
+  numbers can be off by about as much as the first run's.
 - **Machine.** Core Ultra 7 255HX (its built-in GPU, driver 26.44.40734.8) and RTX 5060 Laptop (driver 617.71), in
   WSL2. tinygrad 0.15.0, PyTorch 2.16.0. The settings and commands are in each file in [results](../results/).
 - **A bug a fresh install found.** tinygrad saves work on disk without knowing which passes were on, so plain and
   improved kernels could get mixed up. The compiler now turns that cache off, and a test covers it. The ten starts
-  used default settings, and everything else was measured with it off.
+  used default settings, except NVIDIA's after round 5. Everything else was measured with it off.
 - **Tokens.** 859k for the six setup runs and 775k for the four rounds. The first ten agents weren't counted.
 
 To repeat it (`--torch` is a Python that has PyTorch, and `--held-out` runs the new programs):

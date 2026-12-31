@@ -17,7 +17,7 @@ Agents get this file. Keep it short: replace what's out of date. Times are for t
 
 **What's still slow**
 - NVIDIA: softmax attention takes about 0.75 ms in one kernel, and PyTorch about 0.4 to 0.6 ms. The matrix work seems to be the limit now, not memory: leaving out the reads of keys and values only saved 0.1 ms. Sharing loads through local memory and longer steps didn't help.
-- NVIDIA: masked blocks are still computed inside `one_kernel`. Skipping `q @ k` there could save about half of causal and most of sliding-window. Keep the multiply with `v`.
+- NVIDIA: `one_kernel` skips blocks that a mask's formula hides, but not masks read from memory or added as 0 and -inf.
 - Intel: 1,008 tokens take 28 ms and 1,024 take 11, because `skip_masked` walks over pairs of 16-token blocks.
 - Both chips: `even_sizes` leaves linear attention alone at sizes that divide by 8, because the copies cost more than they save on Intel. It also doesn't touch the other matrix multiplies of a model, like the feed-forward layers. On NVIDIA with 1,000 tokens those now take most of the time.
 - Intel: linear attention takes 4.9 ms, and PyTorch 2.8. Its step `k.T @ v` is 60% of the time, and no pass touches it.
@@ -34,7 +34,7 @@ Agents get this file. Keep it short: replace what's out of date. Times are for t
 - Sizes can be a formula (`UOp`) that is only known when the program runs, as in language models. Then `n % 16 == 0` is always False and `if n % 8` crashes. Check `all_int(shape)` first. A loop's `vmax + 1` is only its largest possible length, and `PADTO` needs a fixed one.
 - The checks now include shared key heads with a growing length, 32-bit times 16-bit layers with infinities, NaNs and huge numbers, and a norm before a layer at full size. The lessons below were written before that.
 
-**From the last automatic run**
+**From an earlier run**
 - Round 1, qwen3.5-0.8b: Full-precision matrix multiplies: lanes share rows and reuse every read (accepted). The loop measured: reads 2.28x (235 to 535 tokens/s), writes 1.76x (44 to 78 tokens/s).
   - *Share reads in full precision* (`share_reads`, NVIDIA). The layers of a language model multiply 32-bit numbers with 16-bit weights, so matrix units don't fit and plain loops took most of the time. Lanes now stand side by side along a row, and each reuses what it read for up to 4 rows and 8 tokens. Qwen3.5-0.8B reads 2.28x and writes 1.76x faster. The practice programs didn't change: they use 16 bits.
   - My guess at why, from reading the code and not measured separately: too few reads were under way at once, and weights were read again for every token. That is why it picks 8 or 32 lanes per row by the number of teams. The limits (256 teams, 4 rows, 8 tokens) are estimates that nobody has tuned.
@@ -70,3 +70,10 @@ Agents get this file. Keep it short: replace what's out of date. Times are for t
   - Why, partly a guess: a token took about 460 kernels, and most do almost nothing. By my count from the report about 96 are gone, so each cost about 12 us. The kernels were not listed again afterwards, so that count and the split between the two tricks are not measured. The report takes the cheapest launch off every kernel, which hides this cost.
   - tinygrad gives a sum its own kernel when its answer is spread over a larger shape, or used behind two different reshapes. Working the sum out in the full output shape, with a different number of empty dimensions for each user, keeps it inside. The checks only run the several-sums plan at small sizes (8 lanes per row); the 32-lane one ran only in the timed model, where answers aren't compared.
   - Still open for writing: the norms of q and k per head (sums of 128 numbers), and one-token Gated DeltaNet, which still takes many small kernels per layer. `recurrent` skips single tokens because of the extra copy of the old table; reading that table directly might fix it.
+
+**From the last automatic run**
+- Round 1, normal: Skip score blocks that a mask hides, inside the one-kernel softmax. (accepted). The loop measured: 1.21x on NVIDIA.
+  - *Skip masked blocks inside `one_kernel`* (NVIDIA). Causal went from 0.92 to 0.66 ms (1.40x), sliding-window from 0.91 to 0.35 (2.58x), and causal with 1,000 tokens from 1.15 to 0.91 (1.28x). The other programs were 1.00x. `skipping` asks `possible` (moved here from `skip_masked`) whether the mask's formula needs any score of a team's 64 queries by 64 keys. If not, an inner loop runs zero times instead of twice. All lanes decide alike, because the loop has barriers.
+  - *0 times infinity must stay NaN.* A small extra kernel notes, per block of 64 keys, whether `v` holds an infinity or NaN, and those blocks still run. So the multiply with `v` is skipped too, not only `q @ k`. The table has one number per head and block, because I expected a single yes or no for all of `v` to be slow to reduce. That is a guess: neither that nor the extra kernel's own time was measured.
+  - *How to write it:* make the loop's length `needed.where(2, 0)` and use `pair * 2 + inner` as the step, so every read of keys and values depends on the inner loop and isn't done early. Give `KernelInfo` an empty `Estimates()`, because tinygrad can't count such a loop. It only skips from 256 keys up, in multiples of 64. That limit is untuned.
+  - *Not tried:* masks that are added (0 or -inf) or read from memory still compute everything. With an added mask, a NaN score stays NaN, so skipping needs a check of `q` and `k` too. Causal still computes 9/16 of its blocks at 1,024 tokens; smaller teams would skip more, but share fewer reads. `normal` is unchanged at about 0.8 ms. The move of `possible` out of `skip_masked` was not run on Intel.

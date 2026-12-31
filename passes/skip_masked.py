@@ -15,8 +15,7 @@ from pathlib import Path
 
 from tinygrad.dtype import dtypes
 from tinygrad.renderer import Estimates
-from tinygrad.uop.ops import AxisType, GroupOp, Ops, PatternMatcher, UOp, UPat, graph_rewrite
-from tinygrad.uop.symbolic import symbolic
+from tinygrad.uop.ops import AxisType, GroupOp, Ops, UOp
 
 from compiler import load
 
@@ -26,20 +25,8 @@ neighbours, matmul, one_kernel = (
     load(Path(__file__).with_name(f"{name}.py"))
     for name in ("neighbours", "intel_matmul", "one_kernel")
 )
-filled = one_kernel.filled
+filled, possible = one_kernel.filled, one_kernel.possible
 INF = float("inf")
-
-# Write a sum of loops out in full, so each loop has its own term.
-spread = PatternMatcher(
-    [
-        ((UPat.var("x") + UPat.var("y")) * UPat.cvar("c"), lambda x, y, c: x * c + y * c),
-        (
-            UPat(Ops.CAST, dtypes.ints, src=(UPat.var("x", dtypes.ints + (dtypes.weakint,)),)),
-            lambda x: x,
-        ),
-    ]
-)
-
 
 def note(x, needed):
     """Remember which numbers of x are needed. The division never reaches the finished code."""
@@ -149,45 +136,6 @@ def shorten(k, loop, needed):
     needed = needed.simplify()
     k.ast = k.ast.substitute({loop: loop.replace(src=(needed.where(loop.src[0], 0),))})
     return needed.op is not Ops.CONST
-
-
-def possible(u, want, block):
-    """Could u be `want` anywhere in the block? Says yes when it can't tell."""
-    if u.op is Ops.CAST:
-        return possible(u.src[0], want, block)
-    if u.op in (Ops.AND, Ops.OR):
-        a, b = (possible(s, want, block) for s in u.src)
-        return a & b if (u.op is Ops.AND) == want else a | b
-    if (
-        u.op in (Ops.CMPNE, Ops.CMPEQ)
-        and u.src[1].op is Ops.CONST
-        and u.src[0].dtype is dtypes.bool
-    ):
-        same = u.src[1].val == (u.op is Ops.CMPEQ)
-        return possible(u.src[0], want == same, block)
-    if u.op is Ops.WHERE and u.dtype is dtypes.bool:
-        c, a, b = u.src
-        return possible((c & a) | (c.logical_not() & b), want, block)
-    if any(i.op is Ops.INDEX and i.ranges for i in u.toposort()):
-        return UOp.const(True)  # what is in memory isn't known yet
-    if not any(r in block for r in u.ranges):
-        return u if want else u.logical_not()
-    if u.op is Ops.CMPLT and dtypes.is_int(u.src[0].dtype):
-        # a < b is possible if the smallest a and the largest b allow it. "Not a < b" is b < a + 1.
-        a, b = u.src if want else (u.src[1], u.src[0] + 1)
-        low, high = edge(a, block, "vmin"), edge(b, block, "vmax")
-        if low is not None and high is not None:
-            return low < high
-    return UOp.const(True)
-
-
-def edge(u, block, side):
-    """The smallest or largest value a sum takes in the block, as a formula of the other loops."""
-    steps = list(graph_rewrite(u, symbolic + spread).split_uop(Ops.ADD))
-    inside = [s for s in steps if any(r in block for r in s.ranges)]
-    if any(r not in block for s in inside for r in s.ranges):
-        return None
-    return UOp.usum(*(s.const_like(getattr(s, side)) if s in inside else s for s in steps))
 
 
 def code(sink, chip):

@@ -8,6 +8,10 @@ scores, turns them into weights and mixes the values straight away, all in regis
 Softmax needs each row's maximum, which isn't known until the end. So we use the largest score so
 far, and when a larger one turns up, we scale down what was summed already: exp(a - b) fixes it.
 Conveniently, matrix units hand out a block of scores just as the next multiply wants its input.
+
+A mask often hides whole blocks of scores. Their weights are 0, so they change nothing, and the
+mask's formula tells which blocks those are. The loop over such a block runs zero times. One catch:
+0 times infinity is NaN. So a small table notes where v has odd numbers, and those blocks still run.
 """
 
 from functools import reduce
@@ -24,6 +28,8 @@ from tinygrad.codegen.rangeify import (
 )
 from tinygrad.codegen.simplify import pm_reduce_simplify
 from tinygrad.dtype import AddrSpace, dtypes
+from tinygrad.helpers import all_int
+from tinygrad.renderer import Estimates
 from tinygrad.uop.ops import GroupOp, KernelInfo, Ops, PatternMatcher, UOp, UPat, graph_rewrite
 from tinygrad.uop.symbolic import symbolic
 
@@ -32,6 +38,17 @@ CHIPS = ["CUDA"]
 bare = PatternMatcher([(UPat(Ops.INDEX, src=(UPat.var("x"),)), lambda x: x)])
 PAIR = (0, 1)
 TILE = 16  # queries, keys and numbers per matrix instruction. It makes 8 columns.
+
+# Write a sum of loops out in full, so each loop has its own term.
+spread = PatternMatcher(
+    [
+        ((UPat.var("x") + UPat.var("y")) * UPat.cvar("c"), lambda x, y, c: x * c + y * c),
+        (
+            UPat(Ops.CAST, dtypes.ints, src=(UPat.var("x", dtypes.ints + (dtypes.weakint,)),)),
+            lambda x: x,
+        ),
+    ]
+)
 
 
 def graph(tensors):
@@ -53,7 +70,10 @@ def graph(tensors):
 
 
 def run(out, found):
-    return out.custom_kernel(*(x for x, _ in found["reads"]), fxn=lambda *b: kernel(found, *b))[0]
+    inputs = [x for x, _ in found["reads"]]
+    if skip := skipping(found):
+        inputs.append(skip["odd"])
+    return out.custom_kernel(*inputs, fxn=lambda *b: kernel(found, skip, *b))[0]
 
 
 # Recognise softmax(some function of q @ k) @ v, and note where each number is read.
@@ -176,13 +196,114 @@ def value(x, at, score, pairs):
     return x.substitute(others) if known else None
 
 
-def kernel(found, out, *inputs):
+# Find the blocks of scores that a mask hides completely.
+
+
+def team_shape(size):
+    """How many tiles of queries a team takes, and how many keys it does per step."""
+    warps = next(w for w in (4, 2, 1) if size["query"] % (TILE * w) == 0)
+    return warps, 32 if size["key"] % 32 == 0 else 16
+
+
+def skipping(found):
+    """When a team needs a block of keys (two steps), and a table of the blocks where v is odd."""
+    size, loops, (v, v_at) = found["size"], found["loops"], found["reads"][2]
+    warps, tall = team_shape(size)
+    rows, block, key = TILE * warps, 2 * tall, loops["key"]
+    allowed = unmasked(found["change"])
+    if allowed is None or size["key"] % block or size["key"] < 4 * block:
+        return None
+    if key not in v_at or not all_int(v.shape):
+        return None
+    axis = v_at.index(key)
+    before = reduce(lambda i, x: i * x[0] + x[1], zip(v.shape, v_at[:axis]), UOp.const(0))
+    if v.shape[axis] % block or {key, loops["column"]} & set(before.ranges):
+        return None
+    team, step = UOp.range(size["query"] // rows, 1000), UOp.range(size["key"] // block, 1001)
+    row, column = UOp.range(rows, 1002), UOp.range(block, 1003)
+    spot = {loops["query"]: team * rows + row, key: step * block + column}
+    needed = possible(allowed.substitute(spot), True, {row, column}).simplify()
+    if needed.op is Ops.CONST:
+        return None
+    if not v.has_buffer_identity(after_ok=True):  # work it out once, for the table and the kernel
+        v = table_of(v)
+        found["reads"][2] = v, v_at
+    blocks = v.shape[axis] // block
+    odd = v.reshape(prod(v.shape[:axis]) * blocks, -1).cast(dtypes.float).isfinite().logical_not()
+    odd = table_of(odd.cast(dtypes.int).max(-1))
+    return dict(needed=needed, team=team, step=step, odd=odd, odd_at=before * blocks + step)
+
+
+def table_of(x):
+    place = UOp.alloc(x.shape, x.dtype, device=x.device)
+    return place.after(place.store(x))
+
+
+def unmasked(x):
+    """Which scores a mask leaves alone, as a formula. All others are -inf. None if not masked."""
+    if x.op is Ops.CAST:
+        return unmasked(x.src[0])
+    if x.op is not Ops.WHERE:
+        return None
+    allowed, score, other = x.src
+    if is_minus_inf(score):
+        allowed, score, other = allowed.logical_not(), other, score
+    if not is_minus_inf(other):
+        return None
+    inner = unmasked(score)
+    return allowed if inner is None else allowed & inner
+
+
+def is_minus_inf(x):
+    x = x.src[0] if x.op is Ops.CAST else x
+    return x.op is Ops.CONST and x.val == -float("inf")
+
+
+def possible(u, want, block):
+    """Could u be `want` anywhere in the block? Says yes when it can't tell."""
+    if u.op is Ops.CAST:
+        return possible(u.src[0], want, block)
+    if u.op in (Ops.AND, Ops.OR):
+        a, b = (possible(s, want, block) for s in u.src)
+        return a & b if (u.op is Ops.AND) == want else a | b
+    if (
+        u.op in (Ops.CMPNE, Ops.CMPEQ)
+        and u.src[1].op is Ops.CONST
+        and u.src[0].dtype is dtypes.bool
+    ):
+        same = u.src[1].val == (u.op is Ops.CMPEQ)
+        return possible(u.src[0], want == same, block)
+    if u.op is Ops.WHERE and u.dtype is dtypes.bool:
+        c, a, b = u.src
+        return possible((c & a) | (c.logical_not() & b), want, block)
+    if any(i.op is Ops.INDEX and i.ranges for i in u.toposort()):
+        return UOp.const(True)  # what is in memory isn't known yet
+    if not any(r in block for r in u.ranges):
+        return u if want else u.logical_not()
+    if u.op is Ops.CMPLT and dtypes.is_int(u.src[0].dtype):
+        # a < b is possible if the smallest a and the largest b allow it. "Not a < b" is b < a + 1.
+        a, b = u.src if want else (u.src[1], u.src[0] + 1)
+        low, high = edge(a, block, "vmin"), edge(b, block, "vmax")
+        if low is not None and high is not None:
+            return low < high
+    return UOp.const(True)
+
+
+def edge(u, block, side):
+    """The smallest or largest value a sum takes in the block, as a formula of the other loops."""
+    steps = list(graph_rewrite(u, symbolic + spread).split_uop(Ops.ADD))
+    inside = [s for s in steps if any(r in block for r in s.ranges)]
+    if any(r not in block for s in inside for r in s.ranges):
+        return None
+    return UOp.usum(*(s.const_like(getattr(s, side)) if s in inside else s for s in steps))
+
+
+def kernel(found, skip, out, *inputs):
     size, loops, outer, reads = (found[x] for x in ("size", "loops", "outer", "reads"))
     # A mask or bias that has to be read from memory
     tables = {x: b for (x, at), b in zip(reads, inputs, strict=False) if not at}
     change = found["change"].substitute(tables)
-    warps = next(w for w in (4, 2, 1) if size["query"] % (TILE * w) == 0)
-    tall = 32 if size["key"] % 32 == 0 else 16  # keys per step
+    warps, tall = team_shape(size)
     groups, lanes = size["query"] // (TILE * warps), 32 * warps
     group = UOp.special(groups * prod(r.vmax + 1 for r in outer), "gidx0")
     lid, rest, where = UOp.special(lanes, "lidx0"), group // groups, {}
@@ -191,7 +312,16 @@ def kernel(found, out, *inputs):
     # A matrix instruction deals its tile out over 8 rows of 4 lanes. Each lane has 2 queries.
     four, eight = lid % 4, lid % 32 // 4
     row = [(group % groups * warps + lid // 32) * TILE + eight + 8 * m for m in PAIR]
-    start = UOp.range(size["key"] // tall, 0)
+    steps = size["key"] // tall
+    start = UOp.range(steps, 0)
+    turns = (start,)
+    if skip:  # an inner loop does two steps, or none if the mask hides them. All lanes agree on it.
+        pair = UOp.range(steps // 2, 0)
+        spot = {**tables, **where, skip["team"]: group % groups, skip["step"]: pair}
+        odd = inputs[-1].index(skip["odd_at"].substitute(spot)).load() > 0
+        needed = skip["needed"].substitute(spot) | odd
+        inner = UOp.range(needed.where(UOp.const(2), UOp.const(0)), 1)
+        start, turns = pair * 2 + inner, (pair, inner)
     tiles = range(size["column"] // 8)
     wide = next(w for w in (8, 4, 2) if len(tiles) % w == 0)  # columns a lane reads in one go
 
@@ -222,7 +352,7 @@ def kernel(found, out, *inputs):
 
     sums, weight, top = registers(0, len(tiles), 4), registers(1, 2), registers(2, 2)
     zero = UOp.group(sums.store(0.0), weight.store(0.0), top.store(-3e38))
-    sums_now, weight_now, top_now = (r.after(zero, start) for r in (sums, weight, top))
+    sums_now, weight_now, top_now = (r.after(zero, *turns) for r in (sums, weight, top))
 
     # Work out the scores, 8 keys at a time. A lane takes 4 neighbouring numbers of a row.
     numbers = [n * TILE + four * 4 for n in range(size["number"] // TILE)]
@@ -245,7 +375,7 @@ def kernel(found, out, *inputs):
     # Turn them into weights, and scale down what was summed already if the maximum went up.
     old = [top_now[m].load() for m in PAIR]
     best = [reduce(UOp.maximum, scores[m], old[m]) for m in PAIR]
-    best = join(best, Ops.MAX, zero, start)
+    best = join(best, Ops.MAX, zero, *turns)
     shrink = [((old[m] - best[m]) * log2(e)).exp2() for m in PAIR]
     parts = [[((s - best[m]) * log2(e)).exp2() for s in scores[m]] for m in PAIR]
     stores = [weight[m].store(UOp.usum(weight_now[m].load() * shrink[m], *parts[m])) for m in PAIR]
@@ -263,7 +393,7 @@ def kernel(found, out, *inputs):
             total = multiply([x.cast(dtypes.half) for x in left], right, total)
         stores.append(sums[t].store(total))
     stores = UOp.group(*stores)
-    end = UOp.group(stores, *(top.after(stores)[m].store(best[m]) for m in PAIR)).end(start)
+    end = UOp.group(stores, *(top.after(stores)[m].store(best[m]) for m in PAIR)).end(*turns)
 
     total = join([weight.after(end)[m].load() for m in PAIR], Ops.ADD, end)
     answer = [
@@ -274,4 +404,6 @@ def kernel(found, out, *inputs):
         for m in PAIR
         for a in PAIR
     ]
-    return UOp.group(*answer).sink(arg=KernelInfo("one_kernel", optimized=True))
+    # tinygrad can't count the steps of a loop whose length isn't known, so that count stays empty.
+    count = Estimates() if skip else None
+    return UOp.group(*answer).sink(arg=KernelInfo("one_kernel", optimized=True, estimates=count))

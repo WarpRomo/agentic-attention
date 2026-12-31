@@ -1,0 +1,95 @@
+{
+ "chip": "CUDA",
+ "agent": "harness",
+ "limits": {
+  "rounds": 1,
+  "max_tokens": 1000000,
+  "minutes": 90,
+  "patience": 2
+ },
+ "stopped": "1 rounds done",
+ "finished": "2026-12-30 16:07:06 -0800",
+ "total": {
+  "rounds": 1,
+  "rounds_accepted": 1,
+  "tries": 1,
+  "tries_accepted": 1,
+  "sent_back": {},
+  "tokens": 198296,
+  "cache_reads": 0,
+  "dollars_estimate": 0.0,
+  "tokens_exact": null
+ },
+ "what_tokens_include": "What the user's own coding agent reported for each subagent. How it counts isn't known. A round's transcript has a second count from the subagent's log, if there is one. Tokens spent outside the loop, for example on building it, are not included.",
+ "human_steps": [
+  {
+   "time": "2026-12-30 15:56:59 -0800",
+   "what": "started the run"
+  }
+ ],
+ "broken_at_start": {},
+ "speed_at_start": 3.9622,
+ "model": {
+  "model": null,
+  "default_speed": null,
+  "plain_speed": null,
+  "speed": null
+ },
+ "rounds": [
+  {
+   "round": 1,
+   "target": "normal",
+   "why": "one_kernel takes 0.78 ms, all of plain tinygrad 2.23",
+   "accepted": true,
+   "kind": "accepted",
+   "reason": "Accepted.\nCUDA normal                      0.81 ms -> 0.81 ms  1.000x\nCUDA normal-small-heads          0.87 ms -> 0.87 ms  1.000x\nCUDA causal                      0.92 ms -> 0.66 ms  1.399x\nCUDA sliding-window              0.91 ms -> 0.35 ms  2.580x\nCUDA grouped-query               0.82 ms -> 0.82 ms  1.000x\nCUDA linear                      0.54 ms -> 0.54 ms  1.000x\nCUDA gated-deltanet-token        0.24 ms -> 0.24 ms  1.000x\nCUDA causal-1000-tokens          1.15 ms -> 0.91 ms  1.275x",
+   "idea": "Skip score blocks that a mask hides, inside the one-kernel softmax.",
+   "kept": "handoff-01/try-1",
+   "over_plain": 4.7545,
+   "gain": 1.2102,
+   "model_result": null,
+   "tries": [
+    {
+     "number": 1,
+     "idea": "Skip score blocks that a mask hides, inside the one-kernel softmax.",
+     "accepted": true,
+     "kind": "accepted",
+     "reason": "Accepted.\nCUDA normal                      0.81 ms -> 0.81 ms  1.000x\nCUDA normal-small-heads          0.87 ms -> 0.87 ms  1.000x\nCUDA causal                      0.92 ms -> 0.66 ms  1.399x\nCUDA sliding-window              0.91 ms -> 0.35 ms  2.580x\nCUDA grouped-query               0.82 ms -> 0.82 ms  1.000x\nCUDA linear                      0.54 ms -> 0.54 ms  1.000x\nCUDA gated-deltanet-token        0.24 ms -> 0.24 ms  1.000x\nCUDA causal-1000-tokens          1.15 ms -> 0.91 ms  1.275x",
+     "speedup": {
+      "CUDA": 1.2102
+     },
+     "over_plain": {
+      "CUDA": 4.7545
+     },
+     "checks": {
+      "first_random_program": 266443,
+      "count": {
+       "CUDA": 301
+      }
+     },
+     "time": "2026-12-30 16:06:42 -0800"
+    }
+   ],
+   "sessions": 0,
+   "used": {
+    "tokens": 198296,
+    "cache_reads": 0,
+    "dollars_estimate": 0.0,
+    "known": true,
+    "exact": true,
+    "transcript": {
+     "tokens": 225718,
+     "cache_reads": 1335157,
+     "dollars_estimate": 0.0,
+     "known": true,
+     "exact": false
+    },
+    "looked": []
+   },
+   "began": "2026-12-30 16:00:06 -0800",
+   "ended": "2026-12-30 16:07:06 -0800",
+   "lesson": "- *Skip masked blocks inside `one_kernel`* (NVIDIA). Causal went from 0.92 to 0.66 ms (1.40x), sliding-window from 0.91 to 0.35 (2.58x), and causal with 1,000 tokens from 1.15 to 0.91 (1.28x). The other programs were 1.00x. `skipping` asks `possible` (moved here from `skip_masked`) whether the mask's formula needs any score of a team's 64 queries by 64 keys. If not, an inner loop runs zero times instead of twice. All lanes decide alike, because the loop has barriers.\n- *0 times infinity must stay NaN.* A small extra kernel notes, per block of 64 keys, whether `v` holds an infinity or NaN, and those blocks still run. So the multiply with `v` is skipped too, not only `q @ k`. The table has one number per head and block, because I expected a single yes or no for all of `v` to be slow to reduce. That is a guess: neither that nor the extra kernel's own time was measured.\n- *How to write it:* make the loop's length `needed.where(2, 0)` and use `pair * 2 + inner` as the step, so every read of keys and values depends on the inner loop and isn't done early. Give `KernelInfo` an empty `Estimates()`, because tinygrad can't count such a loop. It only skips from 256 keys up, in multiples of 64. That limit is untuned.\n- *Not tried:* masks that are added (0 or -inf) or read from memory still compute everything. With an added mask, a NaN score stays NaN, so skipping needs a check of `q` and `k` too. Causal still computes 9/16 of its blocks at 1,024 tokens; smaller teams would skip more, but share fewer reads. `normal` is unchanged at about 0.8 ms. The move of `possible` out of `skip_masked` was not run on Intel.",
+   "speed_after": 4.795
+  }
+ ]
+}

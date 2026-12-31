@@ -42,8 +42,8 @@ half4 a = as_half4(intel_sub_group_block_read_us4(scores + (group<<12) + (team<<
 | [intel_matmul](../passes/intel_matmul.py) | 81 | Intel | Matrix multiply for 16 lanes that share what they read | 2.56x * | |
 | [block_reads](../passes/block_reads.py) | 78 | Intel | One read serves 16 lanes | 1.17x | |
 | [shared_heads](../passes/shared_heads.py) | 34 | both | Don't compute repeated heads twice | 1.09x | 1.00x |
-| [one_kernel](../passes/one_kernel.py) | 277 | NVIDIA | Softmax attention in a single kernel | | 1.70x |
-| [skip_masked](../passes/skip_masked.py) | 201 | Intel | Skip blocks that the mask hides | 1.26x | |
+| [one_kernel](../passes/one_kernel.py) | 409 | NVIDIA | Softmax attention in a single kernel, without the blocks a mask hides | | 1.70x, before round 5 |
+| [skip_masked](../passes/skip_masked.py) | 149 | Intel | Skip blocks that the mask hides | 1.26x | |
 | [even_sizes](../passes/even_sizes.py) | 161 | both | Round awkward sizes up | 1.27x | 1.47x |
 
 The speedup is what you lose, on average over the 8 practice programs, by switching that one pass off. \*
@@ -75,7 +75,7 @@ hand-written [Flash Attention](https://arxiv.org/abs/2205.14135), so it isn't a 
 | Loop rules only | 282 | 2.73x | 2.20x | 1.94x | 1.48x |
 | All passes | 899 | 3.40x | 2.29x | 3.12x | 2.07x |
 
-This table and the first one come from the first run, before the ten starts and before the Qwen rounds.
+This table and the speedups in the first one come from the first run, before the ten starts, the Qwen rounds and round 5.
 
 On Intel the loop rules do nearly all the work on the new programs. On NVIDIA the big kernel matters.
 
@@ -87,7 +87,7 @@ On Intel the loop rules do nearly all the work on the new programs. On NVIDIA th
 | Undo repeated heads | No, only grouped-query | Yes on Intel (1.95x there). On NVIDIA `one_kernel` now covers the normal case |
 | 16-lane matrix multiply, block reads | Yes, nearly all | No, they need Intel's own instructions |
 | One kernel | Yes, all softmax types, even new ones | Not tried |
-| Skip masked blocks | Only masked types | Not yet: on NVIDIA, masked blocks are still computed |
+| Skip masked blocks | Only masked types | Yes. On NVIDIA `one_kernel` does it since round 5 |
 | Even sizes | Yes, but only at awkward sizes | Yes |
 | *Any of them* | One token of Gated DeltaNet: no (0.99x to 1.07x) | |
 

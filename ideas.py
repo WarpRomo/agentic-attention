@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-RUNS = ["long-run.json", "repair.json", "qwen.json"]  # in the order they ran
+RUNS = ["long-run.json", "repair.json", "qwen.json", "masks.json"]  # in the order they ran
 CHIPS = {"CL": "Intel", "CUDA": "NVIDIA", "NPU": "Intel NPU"}
 OPEN = re.compile(r"not tried|not done|still (open|slow)|also open|untested|nobody has tuned", re.I)
 GUESS = re.compile(

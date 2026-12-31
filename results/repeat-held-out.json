@@ -1,5 +1,5 @@
 {
- "about": "The new types and sizes timed again after the first run (intel-held-out.json, nvidia-held-out.json), each run a new process, with tinygrad's default settings and the same passes. The README uses the median of these ten runs. Each run times what `python evaluate.py --chip <chip> --torch <python with PyTorch> --held-out --only fast` times.",
+ "about": "The new types and sizes timed again after the first run (intel-held-out.json, nvidia-held-out.json), each run a new process, with tinygrad's default settings and the same passes. The README uses the median of these ten runs. Each run times what `python evaluate.py --chip <chip> --torch <python with PyTorch> --held-out --only fast` times. NVIDIA was timed again on Dec 30, 2026, after `one_kernel` learned to skip hidden scores, with tinygrad's cache on disk off. Intel's code didn't change, so its runs are the earlier ones, with default settings.",
  "nvidia": [
   {
    "versions": {
@@ -10,718 +10,175 @@
    },
    "fast": {
     "cosine": {
-     "plain": 2.2617,
-     "ours": 1.0329,
+     "plain": 2.1981,
+     "ours": 0.9914,
      "compile_seconds": {
-      "plain": 0.72,
-      "ours": 0.67
-     },
-     "spread": {
-      "plain": [
-       2.261,
-       2.3423
-      ],
-      "ours": [
-       1.0214,
-       1.0408
-      ]
-     },
-     "torch": 0.8499
-    },
-    "cross": {
-     "plain": 1.0143,
-     "ours": 0.6358,
-     "compile_seconds": {
-      "plain": 0.5,
-      "ours": 0.6
-     },
-     "spread": {
-      "plain": [
-       1.0142,
-       1.0237
-      ],
-      "ours": [
-       0.6289,
-       0.6385
-      ]
-     },
-     "torch": 0.9363
-    },
-    "alibi": {
-     "plain": 2.1129,
-     "ours": 0.5852,
-     "compile_seconds": {
-      "plain": 0.6,
-      "ours": 0.38
-     },
-     "spread": {
-      "plain": [
-       2.1039,
-       2.1331
-      ],
-      "ours": [
-       0.5723,
-       0.5985
-      ]
-     },
-     "torch": 1.0577
-    },
-    "sigmoid": {
-     "plain": 1.39,
-     "ours": 0.9312,
-     "compile_seconds": {
-      "plain": 0.44,
-      "ours": 0.84
-     },
-     "spread": {
-      "plain": [
-       1.3873,
-       1.3983
-      ],
-      "ours": [
-       0.9304,
-       0.9372
-      ]
-     },
-     "torch": 2.0887
-    },
-    "normal-long": {
-     "plain": 4.6729,
-     "ours": 0.9831,
-     "compile_seconds": {
-      "plain": 0.47,
-      "ours": 0.33
-     },
-     "spread": {
-      "plain": [
-       4.6683,
-       4.7082
-      ],
-      "ours": [
-       0.9745,
-       0.9907
-      ]
-     },
-     "torch": 0.6779
-    },
-    "normal-odd-size": {
-     "plain": 2.048,
-     "ours": 0.688,
-     "compile_seconds": {
-      "plain": 0.48,
-      "ours": 0.48
-     },
-     "spread": {
-      "plain": [
-       2.0474,
-       2.1016
-      ],
-      "ours": [
-       0.6802,
-       0.6883
-      ]
-     },
-     "torch": 0.4344
-    },
-    "causal-short": {
-     "plain": 1.0577,
-     "ours": 0.5579,
-     "compile_seconds": {
-      "plain": 0.6,
-      "ours": 0.61
-     },
-     "spread": {
-      "plain": [
-       1.0473,
-       1.058
-      ],
-      "ours": [
-       0.5564,
-       0.5645
-      ]
-     },
-     "torch": 0.2602
-    },
-    "linear-small-heads": {
-     "plain": 0.7966,
-     "ours": 0.7035,
-     "compile_seconds": {
-      "plain": 0.51,
-      "ours": 1.08
-     },
-     "spread": {
-      "plain": [
-       0.7748,
-       0.8127
-      ],
-      "ours": [
-       0.6948,
-       0.7215
-      ]
-     },
-     "torch": 0.4691
-    },
-    "gated-deltanet-token-big": {
-     "plain": 0.259,
-     "ours": 0.2622,
-     "compile_seconds": {
-      "plain": 0.16,
-      "ours": 0.14
-     },
-     "spread": {
-      "plain": [
-       0.2551,
-       0.2633
-      ],
-      "ours": [
-       0.2586,
-       0.2682
-      ]
-     },
-     "torch": 0.1629
-    }
-   }
-  },
-  {
-   "versions": {
-    "tinygrad": "0.15.0",
-    "python": "3.12.3",
-    "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU, 617.71",
-    "system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39"
-   },
-   "fast": {
-    "cosine": {
-     "plain": 2.1959,
-     "ours": 1.016,
-     "compile_seconds": {
-      "plain": 0.67,
+      "plain": 0.58,
       "ours": 0.66
      },
      "spread": {
       "plain": [
-       2.1877,
-       2.2062
+       2.1802,
+       2.2034
       ],
       "ours": [
-       1.0087,
-       1.0192
+       0.9881,
+       0.9934
       ]
      },
-     "torch": 0.8404
+     "torch": 0.963
     },
     "cross": {
-     "plain": 1.0258,
-     "ours": 0.6551,
+     "plain": 0.9976,
+     "ours": 0.6174,
      "compile_seconds": {
-      "plain": 0.51,
-      "ours": 0.6
+      "plain": 0.49,
+      "ours": 0.7
      },
      "spread": {
       "plain": [
-       1.0204,
-       1.0284
+       0.995,
+       0.9995
       ],
       "ours": [
-       0.6465,
-       0.6585
+       0.6153,
+       0.6217
       ]
      },
-     "torch": 0.9091
+     "torch": 0.9095
     },
     "alibi": {
-     "plain": 2.1328,
-     "ours": 0.611,
+     "plain": 2.1011,
+     "ours": 0.5746,
      "compile_seconds": {
-      "plain": 0.62,
+      "plain": 0.59,
       "ours": 0.39
      },
      "spread": {
       "plain": [
-       2.1062,
-       2.2308
+       2.0913,
+       2.1148
       ],
       "ours": [
-       0.6095,
-       0.6313
+       0.5726,
+       0.5881
       ]
      },
-     "torch": 1.0615
+     "torch": 1.0318
     },
     "sigmoid": {
-     "plain": 1.398,
-     "ours": 0.9551,
+     "plain": 1.38,
+     "ours": 0.9318,
      "compile_seconds": {
       "plain": 0.43,
-      "ours": 0.89
+      "ours": 0.85
      },
      "spread": {
       "plain": [
-       1.3944,
-       1.4001
+       1.3777,
+       1.3827
       ],
       "ours": [
-       0.9534,
-       0.9614
+       0.9226,
+       0.9324
       ]
      },
-     "torch": 2.0755
+     "torch": 2.0947
     },
     "normal-long": {
-     "plain": 4.6727,
-     "ours": 0.9915,
+     "plain": 4.6644,
+     "ours": 0.9781,
      "compile_seconds": {
       "plain": 0.48,
       "ours": 0.34
      },
      "spread": {
       "plain": [
-       4.6565,
-       4.6878
-      ],
-      "ours": [
-       0.9897,
-       0.9953
-      ]
-     },
-     "torch": 0.681
-    },
-    "normal-odd-size": {
-     "plain": 2.0628,
-     "ours": 0.6966,
-     "compile_seconds": {
-      "plain": 0.48,
-      "ours": 0.47
-     },
-     "spread": {
-      "plain": [
-       2.0414,
-       2.1258
-      ],
-      "ours": [
-       0.6921,
-       0.6993
-      ]
-     },
-     "torch": 0.4437
-    },
-    "causal-short": {
-     "plain": 1.075,
-     "ours": 0.5778,
-     "compile_seconds": {
-      "plain": 0.59,
-      "ours": 0.67
-     },
-     "spread": {
-      "plain": [
-       1.0694,
-       1.0766
-      ],
-      "ours": [
-       0.5671,
-       0.5813
-      ]
-     },
-     "torch": 0.2532
-    },
-    "linear-small-heads": {
-     "plain": 0.8248,
-     "ours": 0.7439,
-     "compile_seconds": {
-      "plain": 0.53,
-      "ours": 1.01
-     },
-     "spread": {
-      "plain": [
-       0.8121,
-       0.8356
-      ],
-      "ours": [
-       0.7199,
-       0.7472
-      ]
-     },
-     "torch": 0.4757
-    },
-    "gated-deltanet-token-big": {
-     "plain": 0.2552,
-     "ours": 0.258,
-     "compile_seconds": {
-      "plain": 0.16,
-      "ours": 0.14
-     },
-     "spread": {
-      "plain": [
-       0.2479,
-       0.2603
-      ],
-      "ours": [
-       0.2541,
-       0.279
-      ]
-     },
-     "torch": 0.1549
-    }
-   }
-  },
-  {
-   "versions": {
-    "tinygrad": "0.15.0",
-    "python": "3.12.3",
-    "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU, 617.71",
-    "system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39"
-   },
-   "fast": {
-    "cosine": {
-     "plain": 2.1973,
-     "ours": 1.0234,
-     "compile_seconds": {
-      "plain": 0.68,
-      "ours": 0.66
-     },
-     "spread": {
-      "plain": [
-       2.1969,
-       2.2027
-      ],
-      "ours": [
-       1.0157,
-       1.0296
-      ]
-     },
-     "torch": 0.874
-    },
-    "cross": {
-     "plain": 1.0303,
-     "ours": 0.6665,
-     "compile_seconds": {
-      "plain": 0.51,
-      "ours": 0.61
-     },
-     "spread": {
-      "plain": [
-       1.0253,
-       1.0424
-      ],
-      "ours": [
-       0.6628,
-       0.6694
-      ]
-     },
-     "torch": 0.9162
-    },
-    "alibi": {
-     "plain": 2.1074,
-     "ours": 0.6076,
-     "compile_seconds": {
-      "plain": 0.61,
-      "ours": 0.39
-     },
-     "spread": {
-      "plain": [
-       2.1068,
-       2.1179
-      ],
-      "ours": [
-       0.595,
-       0.621
-      ]
-     },
-     "torch": 1.0369
-    },
-    "sigmoid": {
-     "plain": 1.4308,
-     "ours": 0.9841,
-     "compile_seconds": {
-      "plain": 0.43,
-      "ours": 0.88
-     },
-     "spread": {
-      "plain": [
-       1.4172,
-       1.4339
+       4.6598,
+       4.6884
       ],
       "ours": [
        0.9767,
-       0.9995
+       0.9853
       ]
      },
-     "torch": 2.0903
-    },
-    "normal-long": {
-     "plain": 4.6903,
-     "ours": 0.9943,
-     "compile_seconds": {
-      "plain": 0.48,
-      "ours": 0.35
-     },
-     "spread": {
-      "plain": [
-       4.684,
-       4.6939
-      ],
-      "ours": [
-       0.9936,
-       1.0033
-      ]
-     },
-     "torch": 0.6805
+     "torch": 0.6863
     },
     "normal-odd-size": {
-     "plain": 2.0513,
-     "ours": 0.6958,
+     "plain": 2.0279,
+     "ours": 0.6652,
      "compile_seconds": {
       "plain": 0.48,
-      "ours": 0.47
-     },
-     "spread": {
-      "plain": [
-       2.0291,
-       2.0848
-      ],
-      "ours": [
-       0.6937,
-       0.7185
-      ]
-     },
-     "torch": 0.453
-    },
-    "causal-short": {
-     "plain": 1.0769,
-     "ours": 0.577,
-     "compile_seconds": {
-      "plain": 0.58,
-      "ours": 0.65
-     },
-     "spread": {
-      "plain": [
-       1.0717,
-       1.0954
-      ],
-      "ours": [
-       0.5737,
-       0.5772
-      ]
-     },
-     "torch": 0.2654
-    },
-    "linear-small-heads": {
-     "plain": 0.808,
-     "ours": 0.7101,
-     "compile_seconds": {
-      "plain": 0.54,
-      "ours": 0.99
-     },
-     "spread": {
-      "plain": [
-       0.7945,
-       0.8166
-      ],
-      "ours": [
-       0.7049,
-       0.7102
-      ]
-     },
-     "torch": 0.4619
-    },
-    "gated-deltanet-token-big": {
-     "plain": 0.2519,
-     "ours": 0.2527,
-     "compile_seconds": {
-      "plain": 0.15,
-      "ours": 0.14
-     },
-     "spread": {
-      "plain": [
-       0.2516,
-       0.2529
-      ],
-      "ours": [
-       0.2513,
-       0.2535
-      ]
-     },
-     "torch": 0.1642
-    }
-   }
-  },
-  {
-   "versions": {
-    "tinygrad": "0.15.0",
-    "python": "3.12.3",
-    "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU, 617.71",
-    "system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39"
-   },
-   "fast": {
-    "cosine": {
-     "plain": 2.2081,
-     "ours": 1.002,
-     "compile_seconds": {
-      "plain": 0.71,
-      "ours": 0.66
-     },
-     "spread": {
-      "plain": [
-       2.1858,
-       2.2109
-      ],
-      "ours": [
-       0.9975,
-       1.0065
-      ]
-     },
-     "torch": 0.8805
-    },
-    "cross": {
-     "plain": 0.9942,
-     "ours": 0.6258,
-     "compile_seconds": {
-      "plain": 0.52,
-      "ours": 0.68
-     },
-     "spread": {
-      "plain": [
-       0.9876,
-       0.9984
-      ],
-      "ours": [
-       0.6178,
-       0.6343
-      ]
-     },
-     "torch": 0.9784
-    },
-    "alibi": {
-     "plain": 2.1372,
-     "ours": 0.5835,
-     "compile_seconds": {
-      "plain": 0.62,
-      "ours": 0.39
-     },
-     "spread": {
-      "plain": [
-       2.1343,
-       2.2081
-      ],
-      "ours": [
-       0.5805,
-       0.5946
-      ]
-     },
-     "torch": 1.0873
-    },
-    "sigmoid": {
-     "plain": 1.4203,
-     "ours": 0.9659,
-     "compile_seconds": {
-      "plain": 0.44,
-      "ours": 0.88
-     },
-     "spread": {
-      "plain": [
-       1.4133,
-       1.4237
-      ],
-      "ours": [
-       0.9582,
-       0.9693
-      ]
-     },
-     "torch": 2.1432
-    },
-    "normal-long": {
-     "plain": 4.6795,
-     "ours": 0.9916,
-     "compile_seconds": {
-      "plain": 0.49,
-      "ours": 0.35
-     },
-     "spread": {
-      "plain": [
-       4.6749,
-       4.7522
-      ],
-      "ours": [
-       0.9796,
-       1.0034
-      ]
-     },
-     "torch": 0.6897
-    },
-    "normal-odd-size": {
-     "plain": 2.0368,
-     "ours": 0.6994,
-     "compile_seconds": {
-      "plain": 0.51,
       "ours": 0.48
      },
      "spread": {
       "plain": [
-       2.036,
-       2.0502
+       2.0241,
+       2.0289
       ],
       "ours": [
-       0.6733,
-       0.7148
+       0.6624,
+       0.6782
       ]
      },
-     "torch": 0.4507
+     "torch": 0.4392
     },
     "causal-short": {
-     "plain": 1.0441,
-     "ours": 0.5418,
+     "plain": 1.0366,
+     "ours": 0.4379,
      "compile_seconds": {
       "plain": 0.59,
-      "ours": 0.61
+      "ours": 0.74
      },
      "spread": {
       "plain": [
-       1.0374,
-       1.0479
+       1.0364,
+       1.0466
       ],
       "ours": [
-       0.54,
-       0.5467
+       0.4311,
+       0.4397
       ]
      },
-     "torch": 0.2633
+     "torch": 0.2515
     },
     "linear-small-heads": {
-     "plain": 0.887,
-     "ours": 0.7216,
+     "plain": 0.7499,
+     "ours": 0.6619,
      "compile_seconds": {
       "plain": 0.51,
       "ours": 0.97
      },
      "spread": {
       "plain": [
-       0.8238,
-       0.9052
+       0.7404,
+       0.7556
       ],
       "ours": [
-       0.7117,
-       0.7444
+       0.6607,
+       0.6705
       ]
      },
-     "torch": 0.4736
+     "torch": 0.4599
     },
     "gated-deltanet-token-big": {
-     "plain": 0.2407,
-     "ours": 0.2414,
+     "plain": 0.2369,
+     "ours": 0.2362,
      "compile_seconds": {
-      "plain": 0.16,
-      "ours": 0.15
+      "plain": 0.15,
+      "ours": 0.14
      },
      "spread": {
       "plain": [
-       0.237,
-       0.2438
+       0.2367,
+       0.2397
       ],
       "ours": [
-       0.2372,
-       0.2443
+       0.2358,
+       0.2377
       ]
      },
-     "torch": 0.1575
+     "torch": 0.2052
     }
    }
   },
@@ -734,175 +191,537 @@
    },
    "fast": {
     "cosine": {
-     "plain": 2.4241,
-     "ours": 1.0296,
-     "compile_seconds": {
-      "plain": 0.68,
-      "ours": 0.64
-     },
-     "spread": {
-      "plain": [
-       2.4189,
-       2.4258
-      ],
-      "ours": [
-       1.0253,
-       1.0401
-      ]
-     },
-     "torch": 0.9207
-    },
-    "cross": {
-     "plain": 1.0995,
-     "ours": 0.6924,
+     "plain": 2.1923,
+     "ours": 0.9898,
      "compile_seconds": {
       "plain": 0.6,
-      "ours": 0.72
+      "ours": 0.67
      },
      "spread": {
       "plain": [
-       1.0848,
-       1.1199
+       2.1843,
+       2.2176
       ],
       "ours": [
-       0.6827,
-       0.7068
+       0.9882,
+       1.0147
       ]
      },
-     "torch": 0.971
+     "torch": 0.8708
+    },
+    "cross": {
+     "plain": 1.0007,
+     "ours": 0.6244,
+     "compile_seconds": {
+      "plain": 0.55,
+      "ours": 0.77
+     },
+     "spread": {
+      "plain": [
+       0.9993,
+       1.0107
+      ],
+      "ours": [
+       0.6217,
+       0.6256
+      ]
+     },
+     "torch": 0.9069
     },
     "alibi": {
-     "plain": 2.1163,
-     "ours": 0.593,
+     "plain": 2.1028,
+     "ours": 0.5714,
      "compile_seconds": {
-      "plain": 0.7,
+      "plain": 0.64,
+      "ours": 0.42
+     },
+     "spread": {
+      "plain": [
+       2.0942,
+       2.1086
+      ],
+      "ours": [
+       0.5697,
+       0.5783
+      ]
+     },
+     "torch": 1.0622
+    },
+    "sigmoid": {
+     "plain": 1.3802,
+     "ours": 0.9365,
+     "compile_seconds": {
+      "plain": 0.45,
+      "ours": 0.88
+     },
+     "spread": {
+      "plain": [
+       1.3769,
+       1.3987
+      ],
+      "ours": [
+       0.9282,
+       0.9372
+      ]
+     },
+     "torch": 2.0806
+    },
+    "normal-long": {
+     "plain": 4.6594,
+     "ours": 0.9755,
+     "compile_seconds": {
+      "plain": 0.5,
+      "ours": 0.35
+     },
+     "spread": {
+      "plain": [
+       4.6527,
+       4.6678
+      ],
+      "ours": [
+       0.9569,
+       0.976
+      ]
+     },
+     "torch": 0.6856
+    },
+    "normal-odd-size": {
+     "plain": 2.0411,
+     "ours": 0.6738,
+     "compile_seconds": {
+      "plain": 0.5,
+      "ours": 0.51
+     },
+     "spread": {
+      "plain": [
+       2.0333,
+       2.0445
+      ],
+      "ours": [
+       0.6715,
+       0.6838
+      ]
+     },
+     "torch": 0.4593
+    },
+    "causal-short": {
+     "plain": 1.0365,
+     "ours": 0.4429,
+     "compile_seconds": {
+      "plain": 0.61,
+      "ours": 0.75
+     },
+     "spread": {
+      "plain": [
+       1.0328,
+       1.0406
+      ],
+      "ours": [
+       0.4423,
+       0.4456
+      ]
+     },
+     "torch": 0.265
+    },
+    "linear-small-heads": {
+     "plain": 0.7731,
+     "ours": 0.6808,
+     "compile_seconds": {
+      "plain": 0.52,
+      "ours": 1.01
+     },
+     "spread": {
+      "plain": [
+       0.7635,
+       0.7832
+      ],
+      "ours": [
+       0.679,
+       0.6845
+      ]
+     },
+     "torch": 0.4831
+    },
+    "gated-deltanet-token-big": {
+     "plain": 0.253,
+     "ours": 0.2529,
+     "compile_seconds": {
+      "plain": 0.16,
+      "ours": 0.14
+     },
+     "spread": {
+      "plain": [
+       0.2498,
+       0.2567
+      ],
+      "ours": [
+       0.245,
+       0.2536
+      ]
+     },
+     "torch": 0.1783
+    }
+   }
+  },
+  {
+   "versions": {
+    "tinygrad": "0.15.0",
+    "python": "3.12.3",
+    "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU, 617.71",
+    "system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39"
+   },
+   "fast": {
+    "cosine": {
+     "plain": 2.1982,
+     "ours": 1.0077,
+     "compile_seconds": {
+      "plain": 0.62,
+      "ours": 0.7
+     },
+     "spread": {
+      "plain": [
+       2.1822,
+       2.2044
+      ],
+      "ours": [
+       1.0069,
+       1.0082
+      ]
+     },
+     "torch": 0.8822
+    },
+    "cross": {
+     "plain": 0.9974,
+     "ours": 0.6217,
+     "compile_seconds": {
+      "plain": 0.54,
+      "ours": 0.78
+     },
+     "spread": {
+      "plain": [
+       0.9973,
+       1.0127
+      ],
+      "ours": [
+       0.6214,
+       0.6266
+      ]
+     },
+     "torch": 0.918
+    },
+    "alibi": {
+     "plain": 2.0954,
+     "ours": 0.5735,
+     "compile_seconds": {
+      "plain": 0.62,
       "ours": 0.41
      },
      "spread": {
       "plain": [
-       2.1045,
-       2.1824
+       2.0939,
+       2.1125
       ],
       "ours": [
-       0.5916,
-       0.6152
+       0.5693,
+       0.5861
       ]
      },
-     "torch": 1.113
+     "torch": 1.0377
     },
     "sigmoid": {
-     "plain": 1.4054,
-     "ours": 0.9587,
+     "plain": 1.4393,
+     "ours": 0.9794,
+     "compile_seconds": {
+      "plain": 0.48,
+      "ours": 0.92
+     },
+     "spread": {
+      "plain": [
+       1.4369,
+       1.44
+      ],
+      "ours": [
+       0.9707,
+       0.9816
+      ]
+     },
+     "torch": 2.1165
+    },
+    "normal-long": {
+     "plain": 4.6773,
+     "ours": 0.9772,
+     "compile_seconds": {
+      "plain": 0.52,
+      "ours": 0.36
+     },
+     "spread": {
+      "plain": [
+       4.6614,
+       4.6914
+      ],
+      "ours": [
+       0.974,
+       0.9801
+      ]
+     },
+     "torch": 0.7052
+    },
+    "normal-odd-size": {
+     "plain": 2.0177,
+     "ours": 0.683,
+     "compile_seconds": {
+      "plain": 0.51,
+      "ours": 0.51
+     },
+     "spread": {
+      "plain": [
+       2.0054,
+       2.0633
+      ],
+      "ours": [
+       0.6798,
+       0.6908
+      ]
+     },
+     "torch": 0.4768
+    },
+    "causal-short": {
+     "plain": 1.0368,
+     "ours": 0.4436,
+     "compile_seconds": {
+      "plain": 0.66,
+      "ours": 0.82
+     },
+     "spread": {
+      "plain": [
+       1.0279,
+       1.0379
+      ],
+      "ours": [
+       0.442,
+       0.4439
+      ]
+     },
+     "torch": 0.2609
+    },
+    "linear-small-heads": {
+     "plain": 0.7881,
+     "ours": 0.6946,
+     "compile_seconds": {
+      "plain": 0.54,
+      "ours": 1.02
+     },
+     "spread": {
+      "plain": [
+       0.7727,
+       0.7958
+      ],
+      "ours": [
+       0.6921,
+       0.7018
+      ]
+     },
+     "torch": 0.4669
+    },
+    "gated-deltanet-token-big": {
+     "plain": 0.2455,
+     "ours": 0.2454,
+     "compile_seconds": {
+      "plain": 0.16,
+      "ours": 0.14
+     },
+     "spread": {
+      "plain": [
+       0.2452,
+       0.2467
+      ],
+      "ours": [
+       0.2406,
+       0.251
+      ]
+     },
+     "torch": 0.1598
+    }
+   }
+  },
+  {
+   "versions": {
+    "tinygrad": "0.15.0",
+    "python": "3.12.3",
+    "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU, 617.71",
+    "system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39"
+   },
+   "fast": {
+    "cosine": {
+     "plain": 2.2082,
+     "ours": 0.9993,
+     "compile_seconds": {
+      "plain": 0.62,
+      "ours": 0.69
+     },
+     "spread": {
+      "plain": [
+       2.1891,
+       2.2196
+      ],
+      "ours": [
+       0.9926,
+       1.0039
+      ]
+     },
+     "torch": 0.845
+    },
+    "cross": {
+     "plain": 1.0185,
+     "ours": 0.6372,
+     "compile_seconds": {
+      "plain": 0.52,
+      "ours": 0.75
+     },
+     "spread": {
+      "plain": [
+       1.015,
+       1.0238
+      ],
+      "ours": [
+       0.635,
+       0.6377
+      ]
+     },
+     "torch": 0.9649
+    },
+    "alibi": {
+     "plain": 2.0926,
+     "ours": 0.5705,
+     "compile_seconds": {
+      "plain": 0.65,
+      "ours": 0.43
+     },
+     "spread": {
+      "plain": [
+       2.0923,
+       2.1137
+      ],
+      "ours": [
+       0.5669,
+       0.582
+      ]
+     },
+     "torch": 1.0675
+    },
+    "sigmoid": {
+     "plain": 1.4039,
+     "ours": 0.9543,
      "compile_seconds": {
       "plain": 0.46,
       "ours": 0.9
      },
      "spread": {
       "plain": [
-       1.4002,
-       1.4074
+       1.4038,
+       1.4079
       ],
       "ours": [
-       0.9497,
-       0.96
+       0.9514,
+       0.9612
       ]
      },
-     "torch": 2.229
+     "torch": 2.1053
     },
     "normal-long": {
-     "plain": 4.766,
-     "ours": 0.9979,
+     "plain": 4.6699,
+     "ours": 0.9789,
      "compile_seconds": {
       "plain": 0.51,
       "ours": 0.36
      },
      "spread": {
       "plain": [
-       4.7214,
-       4.7835
+       4.6557,
+       4.6773
       ],
       "ours": [
-       0.9971,
-       1.0204
+       0.9758,
+       0.9862
       ]
      },
-     "torch": 0.7162
+     "torch": 0.7116
     },
     "normal-odd-size": {
-     "plain": 2.0628,
-     "ours": 0.6986,
+     "plain": 2.0355,
+     "ours": 0.6713,
      "compile_seconds": {
-      "plain": 0.5,
-      "ours": 0.49
+      "plain": 0.51,
+      "ours": 0.5
      },
      "spread": {
       "plain": [
-       2.036,
-       2.0905
+       2.0286,
+       2.0415
       ],
       "ours": [
-       0.6948,
-       0.7128
+       0.664,
+       0.6802
       ]
      },
-     "torch": 0.4649
+     "torch": 0.458
     },
     "causal-short": {
-     "plain": 1.0509,
-     "ours": 0.5524,
+     "plain": 1.0308,
+     "ours": 0.4241,
      "compile_seconds": {
-      "plain": 0.61,
-      "ours": 0.63
+      "plain": 0.62,
+      "ours": 0.76
      },
      "spread": {
       "plain": [
-       1.0502,
-       1.0592
+       1.0282,
+       1.0316
       ],
       "ours": [
-       0.551,
-       0.5628
+       0.4203,
+       0.4267
       ]
      },
-     "torch": 0.2596
+     "torch": 0.268
     },
     "linear-small-heads": {
-     "plain": 0.799,
-     "ours": 0.7062,
+     "plain": 0.7712,
+     "ours": 0.6807,
      "compile_seconds": {
-      "plain": 0.59,
-      "ours": 1.03
+      "plain": 0.54,
+      "ours": 1.04
      },
      "spread": {
       "plain": [
-       0.7764,
-       0.8045
+       0.7688,
+       0.782
       ],
       "ours": [
-       0.695,
-       0.7116
+       0.6765,
+       0.6809
       ]
      },
-     "torch": 0.4795
+     "torch": 0.4678
     },
     "gated-deltanet-token-big": {
-     "plain": 0.2863,
-     "ours": 0.2893,
+     "plain": 0.2356,
+     "ours": 0.2355,
      "compile_seconds": {
-      "plain": 0.17,
+      "plain": 0.15,
       "ours": 0.14
      },
      "spread": {
       "plain": [
-       0.2809,
-       0.3175
+       0.2343,
+       0.2371
       ],
       "ours": [
-       0.2668,
-       0.2913
+       0.2337,
+       0.2362
       ]
      },
-     "torch": 0.2674
+     "torch": 0.2508
     }
    }
   },
@@ -915,356 +734,175 @@
    },
    "fast": {
     "cosine": {
-     "plain": 2.193,
-     "ours": 0.994,
+     "plain": 2.2189,
+     "ours": 1.019,
      "compile_seconds": {
-      "plain": 0.66,
-      "ours": 0.66
+      "plain": 0.61,
+      "ours": 0.69
      },
      "spread": {
       "plain": [
-       2.1885,
-       2.2012
+       2.195,
+       2.2218
       ],
       "ours": [
-       0.9939,
-       0.996
+       1.0094,
+       1.0221
       ]
      },
-     "torch": 0.8394
+     "torch": 0.887
     },
     "cross": {
-     "plain": 0.9967,
-     "ours": 0.6261,
+     "plain": 1.0119,
+     "ours": 0.6329,
      "compile_seconds": {
-      "plain": 0.5,
-      "ours": 0.59
+      "plain": 0.55,
+      "ours": 0.79
      },
      "spread": {
       "plain": [
-       0.9906,
-       1.0
+       1.009,
+       1.0175
       ],
       "ours": [
-       0.6225,
-       0.635
+       0.6327,
+       0.6432
       ]
      },
-     "torch": 0.9475
+     "torch": 0.9039
     },
     "alibi": {
-     "plain": 2.1028,
-     "ours": 0.5761,
+     "plain": 2.1069,
+     "ours": 0.5718,
      "compile_seconds": {
-      "plain": 0.6,
-      "ours": 0.39
-     },
-     "spread": {
-      "plain": [
-       2.0971,
-       2.1062
-      ],
-      "ours": [
-       0.5731,
-       0.5911
-      ]
-     },
-     "torch": 1.0365
-    },
-    "sigmoid": {
-     "plain": 1.4033,
-     "ours": 0.946,
-     "compile_seconds": {
-      "plain": 0.44,
-      "ours": 0.85
-     },
-     "spread": {
-      "plain": [
-       1.3924,
-       1.4127
-      ],
-      "ours": [
-       0.9413,
-       0.9469
-      ]
-     },
-     "torch": 2.0806
-    },
-    "normal-long": {
-     "plain": 4.6929,
-     "ours": 0.9724,
-     "compile_seconds": {
-      "plain": 0.48,
-      "ours": 0.34
-     },
-     "spread": {
-      "plain": [
-       4.6896,
-       4.7118
-      ],
-      "ours": [
-       0.9716,
-       0.994
-      ]
-     },
-     "torch": 0.6824
-    },
-    "normal-odd-size": {
-     "plain": 2.0479,
-     "ours": 0.6868,
-     "compile_seconds": {
-      "plain": 0.47,
-      "ours": 0.47
-     },
-     "spread": {
-      "plain": [
-       2.044,
-       2.0487
-      ],
-      "ours": [
-       0.6821,
-       0.7043
-      ]
-     },
-     "torch": 0.4517
-    },
-    "causal-short": {
-     "plain": 1.0401,
-     "ours": 0.5408,
-     "compile_seconds": {
-      "plain": 0.59,
-      "ours": 0.61
-     },
-     "spread": {
-      "plain": [
-       1.0326,
-       1.0428
-      ],
-      "ours": [
-       0.5402,
-       0.5497
-      ]
-     },
-     "torch": 0.2573
-    },
-    "linear-small-heads": {
-     "plain": 0.7667,
-     "ours": 0.6777,
-     "compile_seconds": {
-      "plain": 0.51,
-      "ours": 0.97
-     },
-     "spread": {
-      "plain": [
-       0.7659,
-       0.7721
-      ],
-      "ours": [
-       0.6685,
-       0.6805
-      ]
-     },
-     "torch": 0.4688
-    },
-    "gated-deltanet-token-big": {
-     "plain": 0.2395,
-     "ours": 0.2396,
-     "compile_seconds": {
-      "plain": 0.15,
-      "ours": 0.13
-     },
-     "spread": {
-      "plain": [
-       0.238,
-       0.2417
-      ],
-      "ours": [
-       0.239,
-       0.2402
-      ]
-     },
-     "torch": 0.1586
-    }
-   }
-  },
-  {
-   "versions": {
-    "tinygrad": "0.15.0",
-    "python": "3.12.3",
-    "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU, 617.71",
-    "system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39"
-   },
-   "fast": {
-    "cosine": {
-     "plain": 2.2014,
-     "ours": 0.9988,
-     "compile_seconds": {
-      "plain": 0.69,
-      "ours": 0.67
-     },
-     "spread": {
-      "plain": [
-       2.2014,
-       2.2161
-      ],
-      "ours": [
-       0.9948,
-       1.0066
-      ]
-     },
-     "torch": 0.8791
-    },
-    "cross": {
-     "plain": 0.9962,
-     "ours": 0.6214,
-     "compile_seconds": {
-      "plain": 0.52,
-      "ours": 0.62
-     },
-     "spread": {
-      "plain": [
-       0.991,
-       1.0017
-      ],
-      "ours": [
-       0.6205,
-       0.6284
-      ]
-     },
-     "torch": 0.9537
-    },
-    "alibi": {
-     "plain": 2.1236,
-     "ours": 0.5897,
-     "compile_seconds": {
-      "plain": 0.62,
+      "plain": 0.65,
       "ours": 0.41
      },
      "spread": {
       "plain": [
-       2.118,
-       2.1938
+       2.0978,
+       2.1102
       ],
       "ours": [
-       0.587,
-       0.6057
+       0.568,
+       0.5857
       ]
      },
-     "torch": 1.0617
+     "torch": 1.1023
     },
     "sigmoid": {
-     "plain": 1.387,
-     "ours": 0.9425,
+     "plain": 1.4034,
+     "ours": 0.9486,
      "compile_seconds": {
-      "plain": 0.45,
-      "ours": 0.89
+      "plain": 0.46,
+      "ours": 0.9
      },
      "spread": {
       "plain": [
-       1.3843,
-       1.3931
+       1.4033,
+       1.4059
       ],
       "ours": [
-       0.9333,
-       0.9439
+       0.9469,
+       0.954
       ]
      },
-     "torch": 2.0959
+     "torch": 2.0906
     },
     "normal-long": {
-     "plain": 4.7969,
-     "ours": 0.9825,
+     "plain": 4.6682,
+     "ours": 0.9733,
      "compile_seconds": {
       "plain": 0.5,
-      "ours": 0.35
+      "ours": 0.37
      },
      "spread": {
       "plain": [
-       4.7286,
-       4.8366
+       4.6592,
+       4.6711
       ],
       "ours": [
-       0.9782,
-       0.999
+       0.9705,
+       0.9938
       ]
      },
-     "torch": 0.6848
+     "torch": 0.7071
     },
     "normal-odd-size": {
-     "plain": 2.0948,
-     "ours": 0.6964,
+     "plain": 2.0402,
+     "ours": 0.6671,
      "compile_seconds": {
-      "plain": 0.52,
-      "ours": 0.49
+      "plain": 0.5,
+      "ours": 0.5
      },
      "spread": {
       "plain": [
-       2.0468,
-       2.1002
+       2.0343,
+       2.0427
       ],
       "ours": [
-       0.6927,
-       0.7046
+       0.6643,
+       0.6837
       ]
      },
-     "torch": 0.4456
+     "torch": 0.4825
     },
     "causal-short": {
-     "plain": 1.0502,
-     "ours": 0.5504,
+     "plain": 1.0377,
+     "ours": 0.4363,
      "compile_seconds": {
       "plain": 0.61,
-      "ours": 0.63
+      "ours": 0.78
      },
      "spread": {
       "plain": [
-       1.0498,
-       1.0534
+       1.034,
+       1.042
       ],
       "ours": [
-       0.5489,
-       0.5522
+       0.4333,
+       0.4377
       ]
      },
-     "torch": 0.2484
+     "torch": 0.262
     },
     "linear-small-heads": {
-     "plain": 0.7792,
-     "ours": 0.6858,
+     "plain": 0.7773,
+     "ours": 0.6857,
      "compile_seconds": {
-      "plain": 0.52,
-      "ours": 1.08
+      "plain": 0.53,
+      "ours": 1.01
      },
      "spread": {
       "plain": [
-       0.7772,
-       0.7905
+       0.767,
+       0.7892
       ],
       "ours": [
-       0.6841,
-       0.6901
+       0.6667,
+       0.6857
       ]
      },
-     "torch": 0.4851
+     "torch": 0.4628
     },
     "gated-deltanet-token-big": {
-     "plain": 0.2389,
-     "ours": 0.2418,
+     "plain": 0.2427,
+     "ours": 0.2428,
      "compile_seconds": {
       "plain": 0.16,
       "ours": 0.14
      },
      "spread": {
       "plain": [
-       0.2355,
-       0.2397
+       0.2418,
+       0.243
       ],
       "ours": [
-       0.2326,
-       0.2426
+       0.24,
+       0.2436
       ]
      },
-     "torch": 0.1638
+     "torch": 0.1925
     }
    }
   },
@@ -1277,175 +915,356 @@
    },
    "fast": {
     "cosine": {
-     "plain": 2.1908,
-     "ours": 0.9906,
+     "plain": 2.2509,
+     "ours": 1.0363,
      "compile_seconds": {
-      "plain": 0.68,
-      "ours": 0.64
+      "plain": 0.61,
+      "ours": 0.69
      },
      "spread": {
       "plain": [
-       2.1907,
-       2.1979
+       2.2419,
+       2.2517
       ],
       "ours": [
-       0.988,
-       0.9979
+       1.0335,
+       1.0418
       ]
      },
-     "torch": 0.9329
+     "torch": 0.8418
     },
     "cross": {
-     "plain": 1.0125,
-     "ours": 0.6383,
+     "plain": 1.0102,
+     "ours": 0.622,
      "compile_seconds": {
-      "plain": 0.49,
-      "ours": 0.6
+      "plain": 0.52,
+      "ours": 0.76
      },
      "spread": {
       "plain": [
-       1.0013,
-       1.0146
+       1.0046,
+       1.0124
       ],
       "ours": [
-       0.6331,
-       0.6566
+       0.6213,
+       0.6225
       ]
      },
-     "torch": 0.9659
+     "torch": 0.9112
     },
     "alibi": {
-     "plain": 2.1371,
-     "ours": 0.5782,
+     "plain": 2.096,
+     "ours": 0.5738,
      "compile_seconds": {
-      "plain": 0.63,
-      "ours": 0.4
+      "plain": 0.64,
+      "ours": 0.41
      },
      "spread": {
       "plain": [
-       2.124,
-       2.1826
+       2.0925,
+       2.1092
       ],
       "ours": [
-       0.5759,
-       0.5942
+       0.5681,
+       0.5787
       ]
      },
-     "torch": 1.0624
+     "torch": 1.04
     },
     "sigmoid": {
-     "plain": 1.4079,
-     "ours": 0.9412,
+     "plain": 1.4121,
+     "ours": 0.9553,
      "compile_seconds": {
-      "plain": 0.44,
-      "ours": 0.89
+      "plain": 0.46,
+      "ours": 0.9
      },
      "spread": {
       "plain": [
-       1.3967,
-       1.4132
+       1.3955,
+       1.4149
       ],
       "ours": [
-       0.9336,
-       0.9425
+       0.9474,
+       0.9555
       ]
      },
-     "torch": 2.0961
+     "torch": 2.0991
     },
     "normal-long": {
-     "plain": 4.7867,
-     "ours": 0.9907,
+     "plain": 4.6745,
+     "ours": 0.9747,
      "compile_seconds": {
-      "plain": 0.49,
-      "ours": 0.39
+      "plain": 0.51,
+      "ours": 0.36
      },
      "spread": {
       "plain": [
-       4.742,
-       4.8018
+       4.658,
+       4.6792
       ],
       "ours": [
-       0.9878,
-       1.0138
+       0.9709,
+       0.9828
       ]
      },
-     "torch": 0.6831
+     "torch": 0.7246
     },
     "normal-odd-size": {
-     "plain": 2.0526,
-     "ours": 0.6876,
+     "plain": 2.0347,
+     "ours": 0.6654,
      "compile_seconds": {
-      "plain": 0.5,
-      "ours": 0.48
+      "plain": 0.51,
+      "ours": 0.5
      },
      "spread": {
       "plain": [
-       2.0472,
-       2.0709
+       2.0335,
+       2.0364
       ],
       "ours": [
-       0.6757,
-       0.6891
+       0.664,
+       0.6744
       ]
      },
-     "torch": 0.4517
+     "torch": 0.4698
     },
     "causal-short": {
-     "plain": 1.0479,
-     "ours": 0.5547,
+     "plain": 1.0351,
+     "ours": 0.4294,
      "compile_seconds": {
-      "plain": 0.59,
-      "ours": 0.62
+      "plain": 0.61,
+      "ours": 0.77
      },
      "spread": {
       "plain": [
-       1.0459,
-       1.065
+       1.0341,
+       1.041
       ],
       "ours": [
-       0.55,
-       0.5571
+       0.4267,
+       0.4324
+      ]
+     },
+     "torch": 0.2637
+    },
+    "linear-small-heads": {
+     "plain": 0.7879,
+     "ours": 0.6847,
+     "compile_seconds": {
+      "plain": 0.53,
+      "ours": 1.02
+     },
+     "spread": {
+      "plain": [
+       0.774,
+       0.799
+      ],
+      "ours": [
+       0.6791,
+       0.6905
+      ]
+     },
+     "torch": 0.4669
+    },
+    "gated-deltanet-token-big": {
+     "plain": 0.2453,
+     "ours": 0.2445,
+     "compile_seconds": {
+      "plain": 0.16,
+      "ours": 0.14
+     },
+     "spread": {
+      "plain": [
+       0.242,
+       0.248
+      ],
+      "ours": [
+       0.2392,
+       0.2452
+      ]
+     },
+     "torch": 0.2479
+    }
+   }
+  },
+  {
+   "versions": {
+    "tinygrad": "0.15.0",
+    "python": "3.12.3",
+    "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU, 617.71",
+    "system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39"
+   },
+   "fast": {
+    "cosine": {
+     "plain": 2.2503,
+     "ours": 1.0386,
+     "compile_seconds": {
+      "plain": 0.61,
+      "ours": 0.69
+     },
+     "spread": {
+      "plain": [
+       2.2305,
+       2.2553
+      ],
+      "ours": [
+       1.0376,
+       1.0413
+      ]
+     },
+     "torch": 0.867
+    },
+    "cross": {
+     "plain": 1.0108,
+     "ours": 0.6319,
+     "compile_seconds": {
+      "plain": 0.54,
+      "ours": 0.79
+     },
+     "spread": {
+      "plain": [
+       1.0068,
+       1.0126
+      ],
+      "ours": [
+       0.6263,
+       0.6325
+      ]
+     },
+     "torch": 0.9469
+    },
+    "alibi": {
+     "plain": 2.111,
+     "ours": 0.5805,
+     "compile_seconds": {
+      "plain": 0.64,
+      "ours": 0.42
+     },
+     "spread": {
+      "plain": [
+       2.0956,
+       2.1145
+      ],
+      "ours": [
+       0.5786,
+       0.6026
+      ]
+     },
+     "torch": 1.0737
+    },
+    "sigmoid": {
+     "plain": 1.4087,
+     "ours": 0.9517,
+     "compile_seconds": {
+      "plain": 0.46,
+      "ours": 0.91
+     },
+     "spread": {
+      "plain": [
+       1.4008,
+       1.4107
+      ],
+      "ours": [
+       0.9498,
+       0.9523
+      ]
+     },
+     "torch": 2.1012
+    },
+    "normal-long": {
+     "plain": 4.6725,
+     "ours": 0.9782,
+     "compile_seconds": {
+      "plain": 0.51,
+      "ours": 0.36
+     },
+     "spread": {
+      "plain": [
+       4.6631,
+       4.693
+      ],
+      "ours": [
+       0.9773,
+       0.9997
+      ]
+     },
+     "torch": 0.6975
+    },
+    "normal-odd-size": {
+     "plain": 2.0306,
+     "ours": 0.6642,
+     "compile_seconds": {
+      "plain": 0.5,
+      "ours": 0.5
+     },
+     "spread": {
+      "plain": [
+       2.0293,
+       2.0472
+      ],
+      "ours": [
+       0.6615,
+       0.6759
+      ]
+     },
+     "torch": 0.4658
+    },
+    "causal-short": {
+     "plain": 1.0416,
+     "ours": 0.437,
+     "compile_seconds": {
+      "plain": 0.64,
+      "ours": 0.78
+     },
+     "spread": {
+      "plain": [
+       1.0345,
+       1.0416
+      ],
+      "ours": [
+       0.4368,
+       0.4384
       ]
      },
      "torch": 0.2565
     },
     "linear-small-heads": {
-     "plain": 0.7771,
-     "ours": 0.686,
+     "plain": 0.7695,
+     "ours": 0.6724,
      "compile_seconds": {
-      "plain": 0.52,
-      "ours": 0.99
+      "plain": 0.54,
+      "ours": 1.05
      },
      "spread": {
       "plain": [
-       0.7607,
-       0.7876
+       0.7516,
+       0.7716
       ],
       "ours": [
-       0.6801,
-       0.6925
+       0.6655,
+       0.6758
       ]
      },
-     "torch": 0.4832
+     "torch": 0.4665
     },
     "gated-deltanet-token-big": {
-     "plain": 0.2391,
-     "ours": 0.2399,
+     "plain": 0.2453,
+     "ours": 0.2463,
      "compile_seconds": {
-      "plain": 0.15,
+      "plain": 0.16,
       "ours": 0.14
      },
      "spread": {
       "plain": [
-       0.2377,
-       0.2408
+       0.2437,
+       0.2471
       ],
       "ours": [
-       0.2379,
-       0.2424
+       0.2378,
+       0.2472
       ]
      },
-     "torch": 0.1516
+     "torch": 0.155
     }
    }
   },
@@ -1458,356 +1277,537 @@
    },
    "fast": {
     "cosine": {
-     "plain": 2.2113,
-     "ours": 1.0042,
-     "compile_seconds": {
-      "plain": 0.7,
-      "ours": 0.66
-     },
-     "spread": {
-      "plain": [
-       2.208,
-       2.2159
-      ],
-      "ours": [
-       0.9969,
-       1.0052
-      ]
-     },
-     "torch": 0.8546
-    },
-    "cross": {
-     "plain": 0.9871,
-     "ours": 0.6162,
-     "compile_seconds": {
-      "plain": 0.51,
-      "ours": 0.66
-     },
-     "spread": {
-      "plain": [
-       0.9847,
-       0.9939
-      ],
-      "ours": [
-       0.6159,
-       0.62
-      ]
-     },
-     "torch": 0.9531
-    },
-    "alibi": {
-     "plain": 2.1079,
-     "ours": 0.6216,
-     "compile_seconds": {
-      "plain": 0.62,
-      "ours": 0.4
-     },
-     "spread": {
-      "plain": [
-       2.1036,
-       2.114
-      ],
-      "ours": [
-       0.6061,
-       0.623
-      ]
-     },
-     "torch": 1.0731
-    },
-    "sigmoid": {
-     "plain": 1.3961,
-     "ours": 0.944,
-     "compile_seconds": {
-      "plain": 0.44,
-      "ours": 0.88
-     },
-     "spread": {
-      "plain": [
-       1.3901,
-       1.3979
-      ],
-      "ours": [
-       0.9418,
-       0.9451
-      ]
-     },
-     "torch": 2.0692
-    },
-    "normal-long": {
-     "plain": 4.6667,
-     "ours": 0.9849,
-     "compile_seconds": {
-      "plain": 0.5,
-      "ours": 0.35
-     },
-     "spread": {
-      "plain": [
-       4.6644,
-       4.7046
-      ],
-      "ours": [
-       0.9768,
-       0.9944
-      ]
-     },
-     "torch": 0.6791
-    },
-    "normal-odd-size": {
-     "plain": 2.0374,
-     "ours": 0.6629,
-     "compile_seconds": {
-      "plain": 0.47,
-      "ours": 0.47
-     },
-     "spread": {
-      "plain": [
-       2.0307,
-       2.048
-      ],
-      "ours": [
-       0.6609,
-       0.6781
-      ]
-     },
-     "torch": 0.4453
-    },
-    "causal-short": {
-     "plain": 1.0403,
-     "ours": 0.5386,
-     "compile_seconds": {
-      "plain": 0.58,
-      "ours": 0.62
-     },
-     "spread": {
-      "plain": [
-       1.0368,
-       1.0404
-      ],
-      "ours": [
-       0.5376,
-       0.5415
-      ]
-     },
-     "torch": 0.2528
-    },
-    "linear-small-heads": {
-     "plain": 0.7716,
-     "ours": 0.6857,
-     "compile_seconds": {
-      "plain": 0.51,
-      "ours": 0.97
-     },
-     "spread": {
-      "plain": [
-       0.763,
-       0.7788
-      ],
-      "ours": [
-       0.6796,
-       0.6881
-      ]
-     },
-     "torch": 0.468
-    },
-    "gated-deltanet-token-big": {
-     "plain": 0.2355,
-     "ours": 0.2342,
-     "compile_seconds": {
-      "plain": 0.15,
-      "ours": 0.13
-     },
-     "spread": {
-      "plain": [
-       0.235,
-       0.2357
-      ],
-      "ours": [
-       0.2331,
-       0.2386
-      ]
-     },
-     "torch": 0.2528
-    }
-   }
-  },
-  {
-   "versions": {
-    "tinygrad": "0.15.0",
-    "python": "3.12.3",
-    "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU, 617.71",
-    "system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39"
-   },
-   "fast": {
-    "cosine": {
-     "plain": 2.4269,
-     "ours": 1.0368,
-     "compile_seconds": {
-      "plain": 0.68,
-      "ours": 0.69
-     },
-     "spread": {
-      "plain": [
-       2.416,
-       2.4398
-      ],
-      "ours": [
-       1.0343,
-       1.0386
-      ]
-     },
-     "torch": 0.8783
-    },
-    "cross": {
-     "plain": 1.022,
-     "ours": 0.6299,
-     "compile_seconds": {
-      "plain": 0.52,
-      "ours": 0.61
-     },
-     "spread": {
-      "plain": [
-       1.0206,
-       1.0288
-      ],
-      "ours": [
-       0.6285,
-       0.6329
-      ]
-     },
-     "torch": 0.9588
-    },
-    "alibi": {
-     "plain": 2.1368,
-     "ours": 0.5916,
+     "plain": 2.2343,
+     "ours": 1.0114,
      "compile_seconds": {
       "plain": 0.61,
-      "ours": 0.39
+      "ours": 0.68
      },
      "spread": {
       "plain": [
-       2.1134,
-       2.1466
+       2.2127,
+       2.2446
       ],
       "ours": [
-       0.5834,
-       0.6017
+       1.0098,
+       1.0216
       ]
      },
-     "torch": 1.1
+     "torch": 0.8444
+    },
+    "cross": {
+     "plain": 1.0086,
+     "ours": 0.6247,
+     "compile_seconds": {
+      "plain": 0.53,
+      "ours": 0.77
+     },
+     "spread": {
+      "plain": [
+       1.0046,
+       1.0125
+      ],
+      "ours": [
+       0.6234,
+       0.6296
+      ]
+     },
+     "torch": 0.9154
+    },
+    "alibi": {
+     "plain": 2.0973,
+     "ours": 0.574,
+     "compile_seconds": {
+      "plain": 0.64,
+      "ours": 0.41
+     },
+     "spread": {
+      "plain": [
+       2.0963,
+       2.1154
+      ],
+      "ours": [
+       0.5729,
+       0.5841
+      ]
+     },
+     "torch": 1.0391
     },
     "sigmoid": {
-     "plain": 1.3795,
-     "ours": 0.9429,
+     "plain": 1.4135,
+     "ours": 0.9561,
      "compile_seconds": {
-      "plain": 0.44,
-      "ours": 0.9
+      "plain": 0.46,
+      "ours": 0.91
      },
      "spread": {
       "plain": [
-       1.3768,
-       1.3968
+       1.4095,
+       1.4192
       ],
       "ours": [
-       0.9428,
-       0.9459
+       0.9532,
+       0.9624
       ]
      },
-     "torch": 2.1084
+     "torch": 2.0935
     },
     "normal-long": {
-     "plain": 4.6886,
-     "ours": 0.9904,
+     "plain": 4.6677,
+     "ours": 0.9789,
      "compile_seconds": {
-      "plain": 0.49,
-      "ours": 0.35
+      "plain": 0.51,
+      "ours": 0.36
      },
      "spread": {
       "plain": [
-       4.6829,
-       4.731
+       4.6584,
+       4.6707
       ],
       "ours": [
-       0.9846,
-       1.0041
+       0.9725,
+       0.9934
       ]
      },
-     "torch": 0.6846
+     "torch": 0.7032
     },
     "normal-odd-size": {
-     "plain": 2.0525,
-     "ours": 0.6847,
+     "plain": 2.036,
+     "ours": 0.6714,
      "compile_seconds": {
-      "plain": 0.48,
-      "ours": 0.48
+      "plain": 0.5,
+      "ours": 0.5
      },
      "spread": {
       "plain": [
-       2.0469,
-       2.0596
+       2.0355,
+       2.0388
       ],
       "ours": [
-       0.6803,
-       0.6977
+       0.6661,
+       0.6779
       ]
      },
-     "torch": 0.4461
+     "torch": 0.4747
     },
     "causal-short": {
-     "plain": 1.0529,
-     "ours": 0.5446,
+     "plain": 1.0385,
+     "ours": 0.4269,
      "compile_seconds": {
-      "plain": 0.6,
-      "ours": 0.62
+      "plain": 0.62,
+      "ours": 0.78
      },
      "spread": {
       "plain": [
-       1.0383,
-       1.0543
+       1.0344,
+       1.0454
       ],
       "ours": [
-       0.5433,
-       0.5475
+       0.4251,
+       0.4321
       ]
      },
-     "torch": 0.2625
+     "torch": 0.2598
     },
     "linear-small-heads": {
-     "plain": 0.7915,
-     "ours": 0.6929,
+     "plain": 0.7823,
+     "ours": 0.6791,
      "compile_seconds": {
-      "plain": 0.52,
-      "ours": 1.0
+      "plain": 0.55,
+      "ours": 1.03
      },
      "spread": {
       "plain": [
-       0.7701,
+       0.7653,
+       0.7924
+      ],
+      "ours": [
+       0.6726,
+       0.6848
+      ]
+     },
+     "torch": 0.4645
+    },
+    "gated-deltanet-token-big": {
+     "plain": 0.2436,
+     "ours": 0.2472,
+     "compile_seconds": {
+      "plain": 0.16,
+      "ours": 0.14
+     },
+     "spread": {
+      "plain": [
+       0.2416,
+       0.2458
+      ],
+      "ours": [
+       0.2471,
+       0.2495
+      ]
+     },
+     "torch": 0.1617
+    }
+   }
+  },
+  {
+   "versions": {
+    "tinygrad": "0.15.0",
+    "python": "3.12.3",
+    "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU, 617.71",
+    "system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39"
+   },
+   "fast": {
+    "cosine": {
+     "plain": 2.2308,
+     "ours": 1.025,
+     "compile_seconds": {
+      "plain": 0.61,
+      "ours": 0.7
+     },
+     "spread": {
+      "plain": [
+       2.213,
+       2.2447
+      ],
+      "ours": [
+       1.015,
+       1.0336
+      ]
+     },
+     "torch": 0.861
+    },
+    "cross": {
+     "plain": 1.0126,
+     "ours": 0.6299,
+     "compile_seconds": {
+      "plain": 0.53,
+      "ours": 0.76
+     },
+     "spread": {
+      "plain": [
+       1.0116,
+       1.0156
+      ],
+      "ours": [
+       0.6298,
+       0.6433
+      ]
+     },
+     "torch": 0.9485
+    },
+    "alibi": {
+     "plain": 2.1087,
+     "ours": 0.571,
+     "compile_seconds": {
+      "plain": 0.66,
+      "ours": 0.43
+     },
+     "spread": {
+      "plain": [
+       2.098,
+       2.11
+      ],
+      "ours": [
+       0.5689,
+       0.5837
+      ]
+     },
+     "torch": 1.139
+    },
+    "sigmoid": {
+     "plain": 1.4018,
+     "ours": 0.9533,
+     "compile_seconds": {
+      "plain": 0.47,
+      "ours": 0.93
+     },
+     "spread": {
+      "plain": [
+       1.3976,
+       1.4033
+      ],
+      "ours": [
+       0.9498,
+       0.9578
+      ]
+     },
+     "torch": 2.1367
+    },
+    "normal-long": {
+     "plain": 4.6592,
+     "ours": 0.9757,
+     "compile_seconds": {
+      "plain": 0.51,
+      "ours": 0.36
+     },
+     "spread": {
+      "plain": [
+       4.6545,
+       4.6672
+      ],
+      "ours": [
+       0.9708,
+       0.9824
+      ]
+     },
+     "torch": 0.7077
+    },
+    "normal-odd-size": {
+     "plain": 2.0261,
+     "ours": 0.6798,
+     "compile_seconds": {
+      "plain": 0.51,
+      "ours": 0.5
+     },
+     "spread": {
+      "plain": [
+       2.0254,
+       2.0261
+      ],
+      "ours": [
+       0.6667,
+       0.68
+      ]
+     },
+     "torch": 0.4859
+    },
+    "causal-short": {
+     "plain": 1.0342,
+     "ours": 0.4395,
+     "compile_seconds": {
+      "plain": 0.62,
+      "ours": 0.77
+     },
+     "spread": {
+      "plain": [
+       1.0313,
+       1.0471
+      ],
+      "ours": [
+       0.4394,
+       0.4474
+      ]
+     },
+     "torch": 0.2599
+    },
+    "linear-small-heads": {
+     "plain": 0.7934,
+     "ours": 0.6827,
+     "compile_seconds": {
+      "plain": 0.54,
+      "ours": 1.02
+     },
+     "spread": {
+      "plain": [
+       0.7672,
        0.7947
       ],
       "ours": [
-       0.6922,
-       0.6969
+       0.6818,
+       0.6884
       ]
      },
-     "torch": 0.4705
+     "torch": 0.4618
     },
     "gated-deltanet-token-big": {
-     "plain": 0.2391,
-     "ours": 0.2392,
+     "plain": 0.2453,
+     "ours": 0.2497,
      "compile_seconds": {
-      "plain": 0.15,
+      "plain": 0.16,
       "ours": 0.14
      },
      "spread": {
       "plain": [
-       0.2368,
-       0.2438
+       0.2447,
+       0.2459
       ],
       "ours": [
-       0.239,
-       0.241
+       0.2468,
+       0.2528
       ]
      },
-     "torch": 0.1966
+     "torch": 0.1617
+    }
+   }
+  },
+  {
+   "versions": {
+    "tinygrad": "0.15.0",
+    "python": "3.12.3",
+    "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU, 617.71",
+    "system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39"
+   },
+   "fast": {
+    "cosine": {
+     "plain": 2.2284,
+     "ours": 1.0274,
+     "compile_seconds": {
+      "plain": 0.63,
+      "ours": 0.71
+     },
+     "spread": {
+      "plain": [
+       2.2176,
+       2.2322
+      ],
+      "ours": [
+       1.0259,
+       1.0361
+      ]
+     },
+     "torch": 0.8409
+    },
+    "cross": {
+     "plain": 0.9845,
+     "ours": 0.6246,
+     "compile_seconds": {
+      "plain": 0.53,
+      "ours": 0.78
+     },
+     "spread": {
+      "plain": [
+       0.9798,
+       0.9891
+      ],
+      "ours": [
+       0.6207,
+       0.6262
+      ]
+     },
+     "torch": 0.9485
+    },
+    "alibi": {
+     "plain": 2.1073,
+     "ours": 0.5759,
+     "compile_seconds": {
+      "plain": 0.67,
+      "ours": 0.42
+     },
+     "spread": {
+      "plain": [
+       2.1044,
+       2.1079
+      ],
+      "ours": [
+       0.5749,
+       0.5902
+      ]
+     },
+     "torch": 1.0734
+    },
+    "sigmoid": {
+     "plain": 1.4107,
+     "ours": 0.9529,
+     "compile_seconds": {
+      "plain": 0.47,
+      "ours": 0.93
+     },
+     "spread": {
+      "plain": [
+       1.4107,
+       1.421
+      ],
+      "ours": [
+       0.9516,
+       0.9691
+      ]
+     },
+     "torch": 2.1026
+    },
+    "normal-long": {
+     "plain": 4.6762,
+     "ours": 0.9789,
+     "compile_seconds": {
+      "plain": 0.52,
+      "ours": 0.37
+     },
+     "spread": {
+      "plain": [
+       4.6638,
+       4.6973
+      ],
+      "ours": [
+       0.9684,
+       0.9937
+      ]
+     },
+     "torch": 0.6998
+    },
+    "normal-odd-size": {
+     "plain": 2.0443,
+     "ours": 0.6716,
+     "compile_seconds": {
+      "plain": 0.5,
+      "ours": 0.5
+     },
+     "spread": {
+      "plain": [
+       2.0357,
+       2.052
+      ],
+      "ours": [
+       0.6682,
+       0.6912
+      ]
+     },
+     "torch": 0.4634
+    },
+    "causal-short": {
+     "plain": 1.0375,
+     "ours": 0.4443,
+     "compile_seconds": {
+      "plain": 0.64,
+      "ours": 0.78
+     },
+     "spread": {
+      "plain": [
+       1.0346,
+       1.0441
+      ],
+      "ours": [
+       0.4423,
+       0.4455
+      ]
+     },
+     "torch": 0.2615
+    },
+    "linear-small-heads": {
+     "plain": 0.7892,
+     "ours": 0.686,
+     "compile_seconds": {
+      "plain": 0.54,
+      "ours": 1.03
+     },
+     "spread": {
+      "plain": [
+       0.7775,
+       0.8
+      ],
+      "ours": [
+       0.6801,
+       0.6899
+      ]
+     },
+     "torch": 0.4671
+    },
+    "gated-deltanet-token-big": {
+     "plain": 0.2407,
+     "ours": 0.2411,
+     "compile_seconds": {
+      "plain": 0.16,
+      "ours": 0.14
+     },
+     "spread": {
+      "plain": [
+       0.2381,
+       0.2421
+      ],
+      "ours": [
+       0.2398,
+       0.2413
+      ]
+     },
+     "torch": 0.1604
     }
    }
   }

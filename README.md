@@ -52,8 +52,8 @@ types and 5 new sizes:
 
 | Compared with | Intel | NVIDIA |
 |---|---|---|
-| tinygrad | 2.34x | 2.02x |
-| PyTorch | 1.30x | 0.93x |
+| tinygrad | 2.34x | 2.09x |
+| PyTorch | 1.30x | 0.97x |
 
 On NVIDIA, PyTorch is faster on 6 of the 9. These are medians of ten starts on the GPU built into a Core Ultra 7 255HX
 and on the RTX 5060. [Every number, and how it was measured](docs/EVALUATION.md)
@@ -168,7 +168,7 @@ flowchart TB
 
 ## Limitations
 
-- On NVIDIA it is slower than PyTorch on average, and only two laptop GPUs were tested.
+- On NVIDIA, PyTorch is faster on most attention programs. Only two laptop GPUs were tested.
 - The passes are tested, not proven correct.
 - The model speeds are for one model family, on one GPU.
 - The five passes from the Qwen rounds are for NVIDIA only. A new kind of GPU needs its own passes.
