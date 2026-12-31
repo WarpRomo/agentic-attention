@@ -188,6 +188,9 @@ flowchart TB
 
 ## Limitations
 
+- **A known fault on NVIDIA.** [two_halves](docs/PASSES.md#the-passes) can give wrong answers without a warning when a token
+  has enormous numbers that the weights multiply by 0, next to ordinary ones. At a million times larger the answer is still
+  right, at a trillion times it's about 52% off. That's very unlikely in a real model. A repair is underway.
 - On NVIDIA, PyTorch is faster on most attention programs. Only two laptop GPUs were tested.
 - The passes are tested, not proven correct.
 - The model speeds are for one model family, on one GPU.

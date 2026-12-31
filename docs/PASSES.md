@@ -64,6 +64,18 @@ each](EVALUATION.md#the-rounds-on-qwen)):
 | [two_halves](../passes/two_halves.py) | 182 | 6 | Splits 32-bit activations into two 16-bit parts, for the matrix units | reading 1.24x |
 | [one_token](../passes/one_token.py) | 101 | 7 | Fuses norms and gates into the next matmul, for fewer launches per written token | writing 1.09x |
 
+**A known fault in `two_halves`.** It scales each token by its largest number, to fit 32-bit numbers into two 16-bit halves.
+If that number is enormous and its weights are 0, the others are rounded away and nothing notices. Measured on the RTX 5060,
+with 1,024 numbers per token and the weights of the large one set to 0, as the typical error next to the typical answer:
+
+| The large number, next to numbers around 1 | Plain tinygrad | With `two_halves` |
+|---|---|---|
+| 1e6 | 2.9e-7 | 2.5e-6 |
+| 1e9 | 2.9e-7 | 5.2e-4 |
+| 1e12 | 2.9e-7 | 0.52 |
+
+That's very unlikely in a real model. The checks didn't cover it, and a repair is underway.
+
 **From the rounds on the Intel NPU.** It has no kernels to change, so these passes rewrite the graph before Intel's
 compiler gets it:
 
