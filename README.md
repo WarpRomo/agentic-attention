@@ -1,8 +1,13 @@
 # agentic-attention
 
 An agentic system that improves an ML compiler for attention. A coding agent writes compiler passes, and correctness
-checks and timing on a real GPU decide which ones stay. It is built on [tinygrad](https://github.com/tinygrad/tinygrad)
-and runs on Intel and NVIDIA GPUs.
+checks and timing on the real chip decide which ones stay. It is built on [tinygrad](https://github.com/tinygrad/tinygrad).
+
+| Chip | Where it stands |
+|---|---|
+| **GPU,** Intel and NVIDIA | The main target. The agents' passes are tuned, checked and timed here |
+| **NPU,** Intel | Optional and early. One pass from the agents, and whole language models don't run there yet |
+| **CPU** | Tried only: programs compile and run after a [small setup step](docs/SETUP.md), but no pass helps yet |
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 420}}}%%
