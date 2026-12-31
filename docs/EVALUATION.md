@@ -175,6 +175,43 @@ The loop now also times a prompt of 120 tokens in every round.
 
 GPU memory was 1.6 GB in every version, about the size of the weights.
 
+### Next to llama.cpp
+
+llama.cpp has its own hand-written kernels for this model. We ran v1.2.0 (build 13368, commit 7b923e60a, the official
+CUDA 13.5 build) on the same RTX 5060 with the same 16-bit weights file, and every layer on the GPU. Medians of five
+fresh starts per version, all in one random order. For llama.cpp this is the fastest of three settings at each length,
+and for ours the fastest chunk size:
+
+| Tokens per second, real weights | Plain tinygrad | Ours | llama.cpp | llama.cpp against ours |
+|---|---|---|---|---|
+| Reading 1,024 tokens | 233 | 3,246 | 11,557 | 3.6x |
+| Reading 1,000 tokens | 227 | 2,475 | 10,862 | 4.4x |
+| Reading 700 tokens | 221 | 1,989 | 9,729 | 4.9x |
+| Reading 500 tokens | 233 | 2,322 | 8,569 | 3.7x |
+| Reading 300 tokens | 212 | 1,454 | 6,296 | 4.3x |
+| Reading 100 tokens | 213 | 1,215 | 10,136 | 8.3x |
+| Reading 30 tokens | 91 | 213 | 4,152 | 19.5x |
+| Writing 32 tokens | 45 | 83 | 171 | 2.1x |
+
+- **The three settings:** its default of 512 tokens at once, 2,048 at once, and 512 without its fused softmax attention.
+  They are within 6% of each other at every length.
+- **Writing isn't quite the same work.** llama.cpp's own benchmark takes a random token where we pick the likeliest one,
+  which saves it a little.
+- **Our speeds are up to 9% lower here** than in the table above. That was another run, so compare within a table only.
+
+**Where our time goes,** from timing every kernel of one step, with random weights:
+
+- **Leftover tokens.** At 30 tokens we read 16 at once and then 14 one at a time. llama.cpp reads any number at once.
+- **Many small kernels.** Writing one token takes 366 of them. Alone they add up to 7.8 ms, but a token takes 12.1 ms, so
+  about a third of the time isn't spent in the kernels' own work.
+- **Reading 128 tokens** is mostly matrix multiplies and the recurrent memory: the kernels add up to 36.7 ms of about
+  39.4 ms per chunk. The recurrent kernel alone is 7.3 ms.
+
+```
+python evaluate.py --chip nvidia --model qwen3.5-0.8b --only prompts --weights Qwen3.5-0.8B-BF16.gguf \
+    --llama <folder with llama.cpp>
+```
+
 ## The rounds on an Intel NPU
 
 Seven rounds on the NPU of a Core Ultra 7 255HX, on [five programs](../npu.py) small enough for it. One pass stayed.

@@ -29,8 +29,8 @@ GPU:
 
 ![Tokens per second after each round, and what was sent back](results/qwen.svg)
 
-All speeds here are compared with plain tinygrad only, in tokens per second. No comparison with llama.cpp or another
-inference engine has been made.
+The table compares with plain tinygrad. **llama.cpp is still clearly faster** on the same GPU and weights file: 4.4x at
+reading 1,000 tokens, 8.3x at 100 and 2.1x at writing. [The comparison, and where our time goes](docs/EVALUATION.md#next-to-llamacpp)
 
 | Tokens per second, real weights | Plain tinygrad, 16 at once | With the passes, 128 at once | |
 |---|---|---|---|
