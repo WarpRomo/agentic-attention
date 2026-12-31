@@ -41,12 +41,19 @@ SLOWEST = 0.97  # as long as no single program gets slower than this.
 RANDOM = 40  # random programs to check, new ones for every hand-in
 NOISE = 0.02  # a result this close to a limit, on either side, is timed in more fresh starts
 MORE = 4  # this many more. All of them count.
+LOOKS = 15  # how often an agent can look at a program between hand-ins, see look()
+LOOK_LENGTH = 12000  # characters it gets to see
 EARLIER = """- `earlier/`: every repair that was sent back so far, each with a `sent-back.md` that \
 says why. One may have fixed what another broke. Use what you like from them, or nothing.
 """
 ALMOST = """- `almost/`: these passes with the best change that was sent back, and `almost.md` \
 says why. Use what you like from it, or nothing.
 """
+LOOK = """ You can also look first, up to {looks} times: `{command} look {inside} "cached 8 \
+heads"`. It takes words from the name of a check or a practice program (or `random program 123`), \
+checks that with your passes, and shows its kernels with their loops and code, or where it \
+crashed. What your passes print shows up too. It uses this chip, or another with `--chip CL` or \
+`--chip CUDA`. When something is wrong and you don't know why, look before you guess."""
 SETUPS = {  # how many times an agent can hand in, whether it hears back, whether it gets lessons
     "one-shot": (1, False, False),
     "handoffs": (3, True, False),
@@ -312,6 +319,8 @@ def hand_off(
         judged=f"{family} programs (`FAMILIES` in `programs.py`)" if family else "practice programs"
     )
     fill |= dict(minutes=30 if job.get("model") else 10)
+    can_look = LOOK.format(looks=LOOKS, **fill) if hears_back and chip != "NPU" else ""
+    fill |= dict(look=can_look)
     fill |= dict(repair=repair if job.get("broken") else "")
     (folder / "prompt.md").write_text(prompt.format(**fill), encoding="utf-8")
     return folder
@@ -611,6 +620,43 @@ def hand_in(folder):
     return reply(folder, record)
 
 
+def look(folder, words, chip=None):
+    """Show an agent one check or program with its passes, see look.py. It judges nothing."""
+    job, history = json.loads((folder / "job.json").read_text()), folder / "looks.jsonl"
+    if decision(folder):
+        return "This handoff is finished. Stop here."
+    chip = chip or job["chip"]
+    if chip == "NPU" or chip not in job.get("chips", list(CHIPS)):
+        return f"You can't look at a kernel on {chip}."
+    number = len(history.read_text(encoding="utf-8").splitlines()) + 1 if history.exists() else 1
+    if number > LOOKS:
+        return "No more looks. You can still hand in."
+    command = [sys.executable, str(HERE / "look.py"), str(folder / "passes"), words]
+    with gpu():
+        try:
+            done = subprocess.run(
+                command,
+                cwd=HERE,
+                env=os.environ | {"DEV": chip},
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                timeout=240,
+            )
+            text = done.stdout
+        except subprocess.TimeoutExpired as problem:
+            text = f"{(problem.stdout or b'').decode(errors='replace')}\nStopped after 4 minutes."
+    text = "\n".join(x for x in text.splitlines() if not x.startswith("compiling"))
+    if len(text) > LOOK_LENGTH:
+        half = LOOK_LENGTH // 2
+        text = (
+            f"{text[:half]}\n[... {len(text) - 2 * half} characters left out ...]\n{text[-half:]}"
+        )
+    with open(history, "a", encoding="utf-8") as file:
+        file.write(json.dumps(dict(number=number, chip=chip, words=words, saw=text)) + "\n")
+    return f"{text}\n\n{LOOKS - number} looks left. A look proves nothing: only a hand-in counts."
+
+
 def reply(folder, record):
     """What the agent hears. The round ends if the change was accepted or no tries are left."""
     job = json.loads((folder / "job.json").read_text())
@@ -635,12 +681,14 @@ def finish(folder, record):
         file.write(text + "\n")  # the first decision counts, also if a late hand-in comes after it
 
 
-def again(folder, why):
-    """Judge the last hand-in once more, if its times were disturbed. The first times are kept."""
+def again(folder, why, number=None):
+    """Judge a hand-in once more, if its times were disturbed or a check was wrong. The last one,
+    or an earlier one by its number. What was said the first time is kept."""
     if (folder / "round.json").exists():
         raise SystemExit("This round is closed. It's too late to judge it again.")
     path = folder / "tries.jsonl"
-    *before, last = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
+    before = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
+    last = before.pop((number or len(before)) - 1)
     with gpu():
         record = judge(folder, folder / f"try-{last['number']}")
     record |= {k: last[k] for k in ("number", "idea", "time")}
@@ -649,8 +697,8 @@ def again(folder, why):
     lines = "".join(json.dumps(x) + "\n" for x in [*before, record])
     path.write_text(lines, encoding="utf-8")
     (folder / "decision.json").unlink(missing_ok=True)
-    human(folder.parent, f"judged {folder.name} again: {why}")
-    return f"Your last hand-in was judged again: {why}.\n{reply(folder, record)}"
+    human(folder.parent, f"judged {folder.name}, hand-in {last['number']}, again: {why}")
+    return f"Hand-in {last['number']} was judged again: {why}.\n{reply(folder, record)}"
 
 
 def human(run, what, skip=None):
@@ -700,6 +748,10 @@ if __name__ == "__main__":
     )
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("hand-in").add_argument("folder", type=Path)
+    c = commands.add_parser("look", help="see one check or program with an agent's passes")
+    c.add_argument("folder", type=Path)
+    c.add_argument("words")
+    c.add_argument("--chip", choices=list(CHIPS))
     c = commands.add_parser("nothing")
     c.add_argument("folder", type=Path)
     c.add_argument("why")
@@ -708,9 +760,10 @@ if __name__ == "__main__":
     c.add_argument("tokens", type=int, help="what your harness reports for it. -1 if unknown")
     c.add_argument("--transcript", type=Path, help="the agent's own log, to check what it read")
     c.add_argument("--hidden", nargs="*", default=[], help="more names it shouldn't have read")
-    c = commands.add_parser("again", help="judge the last hand-in again, after disturbed times")
+    c = commands.add_parser("again", help="judge a hand-in again, after disturbed times")
     c.add_argument("folder", type=Path)
     c.add_argument("why")
+    c.add_argument("--number", type=int, help="which hand-in. Default: the last one")
     c = commands.add_parser("human", help="note something a person did during a run")
     c.add_argument("folder", type=Path)
     c.add_argument("what")
@@ -722,6 +775,8 @@ if __name__ == "__main__":
     a = parser.parse_args()
     if a.command == "hand-in":
         print(hand_in(a.folder.resolve()))
+    elif a.command == "look":
+        print(look(a.folder.resolve(), a.words, a.chip))
     elif a.command == "nothing":
         finish(
             a.folder.resolve(),
@@ -730,7 +785,7 @@ if __name__ == "__main__":
     elif a.command == "used":
         used(a.folder.resolve(), a.tokens, a.transcript, a.hidden)
     elif a.command == "again":
-        print(again(a.folder.resolve(), a.why))
+        print(again(a.folder.resolve(), a.why, a.number))
     elif a.command == "human":
         human(a.folder, a.what, a.skip)
     else:

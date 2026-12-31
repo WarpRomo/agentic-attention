@@ -23,7 +23,7 @@ import tempfile
 from pathlib import Path
 
 import numpy as np
-from tinygrad import dtypes
+from tinygrad import Tensor, dtypes
 from tinygrad.uop.ops import GroupOp, Ops, UOp
 
 import compiler
@@ -32,6 +32,7 @@ from checks import typical
 
 HERE = Path(__file__).resolve().parent
 TYPES = {dtypes.half: "f16", dtypes.float: "f32", dtypes.bool: "boolean", dtypes.int: "i32"}
+TYPES[dtypes.weakint] = "i32"
 FLOATS = (dtypes.half, dtypes.float)
 SAME = {Ops.STAGE, Ops.DETACH, Ops.CONTIGUOUS_BACKWARD}  # these change nothing about the numbers
 ONE_TO_ONE = {
@@ -49,8 +50,10 @@ ONE_TO_ONE = {
     Ops.SQRT: "sqrt",
     Ops.SIN: "sin",
     Ops.NEG: "negative",
+    Ops.MOD: "floor_mod",
 }
 FOR_BOOLS = {Ops.AND, Ops.OR, Ops.XOR}
+SAME_FOR_BOOLS = {Ops.MUL: Ops.AND, Ops.ADD: Ops.OR, Ops.MAX: Ops.OR}
 
 
 # ---- from tinygrad's graph to a list of operations
@@ -64,10 +67,12 @@ class Translation:
     a value really has, next to the shape that tinygrad thinks it has.
     """
 
-    def __init__(self, inputs):
+    def __init__(self, inputs, weights=None):
+        """weights: {name: node} of numbers that never change. The runner reads them from a file."""
         self.steps, self.known, self.whole = [], {}, {}
-        for u in inputs:
-            self.known[u] = self.add("parameter", [], [list(u.shape), TYPES[u.dtype]]), u.shape
+        named = [("weight", [name], u) for name, u in (weights or {}).items()]
+        for name, more, u in [("parameter", [], u) for u in inputs] + named:
+            self.known[u] = self.add(name, [], [*more, list(u.shape), TYPES[u.dtype]]), u.shape
             # An input is often memory with a shape on top. A pass may read the memory itself.
             memory = u
             while memory.op is Ops.RESHAPE:
@@ -160,8 +165,9 @@ class Translation:
             want = [dtypes.bool, u.dtype, u.dtype]
         elif u.op in FOR_BOOLS:
             want = [dtypes.bool] * 2
+        op = SAME_FOR_BOOLS.get(u.op, u.op) if u.dtype is dtypes.bool else u.op
         reads = [self.typed(*x) for x in zip(u.src, want, strict=True)]
-        return self.together(ONE_TO_ONE[u.op], reads, [self.known[s][1] for s in u.src])
+        return self.together(ONE_TO_ONE[op], reads, [self.known[s][1] for s in u.src])
 
     def together(self, name, reads, shapes):
         """An operation on every number, with as few dimensions as possible.
@@ -316,21 +322,124 @@ class Translation:
 
 
 def is_only_a_shape(u):
-    return u.op is Ops.STACK and u.dtype in (dtypes.weakint, dtypes.void)
+    whole = all(s.op is Ops.CONST for s in u.src)  # else it holds a position
+    return u.op is Ops.STACK and u.dtype in (dtypes.weakint, dtypes.void) and whole
 
 
 def is_only_rounding(u):
     return u.op is Ops.CAST and {u.dtype, u.src[0].dtype} <= set(FLOATS)
 
 
-def without_stores(graph):
-    """tinygrad fills new memory with a constant before it reads it. Read the constant instead."""
-    stored = {}
+def memory_of(u):
+    """The memory that this is a view of."""
+    while u.op in GroupOp.Movement or u.op is Ops.AFTER:
+        u = u.src[0]
+    return u
+
+
+def seen_through(view, memory):
+    """The same view, of other numbers."""
+    if view.op not in GroupOp.Movement and view.op is not Ops.AFTER:
+        return memory
+    inner = seen_through(view.src[0], memory)
+    return inner if view.op is Ops.AFTER else view.replace(src=(inner, *view.src[1:]))
+
+
+def after_writing(view, value, memory):
+    """What is in the memory after `value` was written into this view of it."""
+    if view.op is Ops.AFTER:
+        return after_writing(view.src[0], value, memory)
+    if view.op is Ops.RESHAPE:
+        return after_writing(view.src[0], value.reshape(view.src[0].shape), memory)
+    if view.op is Ops.PERMUTE:
+        back = tuple(sorted(range(len(view.marg)), key=view.marg.__getitem__))
+        return after_writing(view.src[0], value.permute(back), memory)
+    if view.op is not Ops.SHRINK:
+        if view.op in GroupOp.Movement:
+            raise NotImplementedError(f"writing through {view.op} isn't translated for the NPU yet")
+        return value
+    whole = view.src[0].shape
+    inside = None
+    for i, (begin, size) in enumerate(view.marg):
+        if size == whole[i]:
+            continue
+        if size != 1:
+            raise NotImplementedError("writing a part of a memory isn't translated for the NPU yet")
+        shape = [whole[i] if j == i else 1 for j in range(len(whole))]
+        here = Tensor.arange(whole[i]).reshape(shape) == Tensor(begin)
+        inside = here if inside is None else inside & here
+    if inside is not None:
+        old = Tensor(seen_through(view.src[0], memory))
+        value = inside.where(Tensor(value).expand(whole), old).uop
+    return after_writing(view.src[0], value, memory)
+
+
+def without_stores(graph, memories=()):
+    """The same graph as a plain function, which writes nothing: reading a memory after a write
+    becomes reading the new numbers. Also returns what is in each of `memories` at the end.
+
+    Slices that start at a variable become lookups, because an NPU wants to know every size."""
+    new, now = {}, {}
     for u in graph.toposort():
-        if u.op is Ops.AFTER and len(u.src) == 2 and u.src[1].op is Ops.STORE:
-            if u.src[1].src[0] is u.src[0]:
-                stored[u] = u.src[1].src[1]
-    return graph.substitute(stored) if stored else graph
+        same = u.replace(src=src) if (src := tuple(new[s] for s in u.src)) != u.src else u
+        if u.op is Ops.STORE:
+            memory = memory_of(u.src[0])
+            now[memory] = after_writing(u.src[0], src[1], now.get(memory, memory))
+        elif u.op is Ops.AFTER:
+            memory = memory_of(u.src[0])
+            written = any(d.op is Ops.STORE and memory_of(d.src[0]) is memory for d in u.src[1:])
+            same = seen_through(u.src[0], now[memory]) if written else src[0]
+        elif u.op is Ops.SHRINK and any(isinstance(begin, UOp) for begin, _ in u.marg):
+            same = looked_up(src[0], u.marg)
+        new[u] = same
+    return new[graph], [now.get(m, m) for m in memories]
+
+
+def sizes_in_16_bits(graph):
+    """Keep the size of a row, sqrt(mean(x * x) + tiny), within what 16 bits can hold.
+
+    The NPU works in 16 bits. There the square of anything under 0.0002 is 0, and over 255 it is
+    infinity. Then a model divides by 0, or its numbers vanish. So first divide the row by its
+    largest number, and multiply the result by it again."""
+    new = {}
+    for u in graph.toposort():
+        if u.op is not Ops.SQRT or u.src[0].op is not Ops.ADD:
+            continue
+        mean, tiny = u.src[0].src
+        path = [mean]
+        while path[-1].op in (Ops.MUL, Ops.RESHAPE, Ops.REDUCE, Ops.PERMUTE) and len(path) < 5:
+            path.append(path[-1].src[0])
+        kinds = [Ops.MUL, Ops.RESHAPE, Ops.REDUCE, Ops.PERMUTE, Ops.MUL]
+        if [x.op for x in path] != kinds or path[2].arg[0] is not Ops.ADD:
+            continue
+        row, same = path[4].src
+        rows_only = path[3].marg[0] == len(row.shape) - 1 and u.shape == (*row.shape[:-1], 1)
+        average = mean.src[1].op is Ops.RECIP and mean.src[1].src[0].op is Ops.CONST
+        if row is not same or tiny.op is not Ops.CONST or not rows_only or not average:
+            continue
+        if mean.src[1].src[0].arg != row.shape[-1]:
+            continue
+        x, least = Tensor(row), tiny.arg**0.5
+        top = x.abs().max(-1, keepdim=True).maximum(least)
+        # contiguous: else multiply_tables divides after the sum, and x * x is too small again.
+        small, least = (x / top).contiguous(), least / top
+        average = (small * small).mean(-1, keepdim=True)
+        new[u] = (top * (average + least * least).sqrt()).uop
+    return graph.substitute(new) if new else graph
+
+
+def looked_up(source, cuts):
+    for axis, (begin, size) in enumerate(cuts):
+        if isinstance(begin, UOp):
+            places = (Tensor.arange(size) + Tensor(begin)).cast(dtypes.int).uop
+            like = source.shrink(
+                tuple((0, size if i == axis else s) for i, s in enumerate(source.shape))
+            )
+            source = UOp(Ops.NATIVE, src=(like, source, places), arg=("gather", axis))
+        elif size != source.shape[axis]:
+            cut = [(begin, begin + size) if i == axis else None for i in range(len(cuts))]
+            source = Tensor(source).shrink(tuple(cut)).uop
+    return source
 
 
 def split(product):
@@ -373,7 +482,7 @@ def translate(fn, args, passes=(), used=None):
             graph = new
             if used is not None:
                 used.append(p.__name__)
-    graph = without_stores(graph)
+    graph = sizes_in_16_bits(without_stores(graph)[0])
     t = Translation([a.uop for a in args])
     return t.steps, [t.full(u) for u in graph.src]
 
@@ -388,6 +497,7 @@ class Runner:
         python = python or os.environ.get("NPU_PYTHON", sys.executable)
         self.folder = tempfile.TemporaryDirectory(dir=shared_folder(python), prefix="npu-")
         self.path, self.on_windows = Path(self.folder.name), str(python).endswith(".exe")
+        self.seen_folder, self.sent = self.seen(self.path), set()
         command = [python, self.seen(HERE / "npu_runner.py"), device]
         pipes = dict(stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         self.process = subprocess.Popen(command, **pipes)
@@ -399,12 +509,22 @@ class Runner:
         command = ["wslpath", "-w", str(path)]
         return subprocess.run(command, capture_output=True, text=True, check=True).stdout.strip()
 
-    def __call__(self, steps, outs, args, calls=0, profile=False):
+    def keep(self, weights):
+        """Numbers that never change, for the steps called `weight`."""
+        np.savez(self.path / "weights.npz", **weights)
+
+    def __call__(self, steps, outs, args, calls=0, profile=False, name=None):
         """Returns (answers, ms per call). It only times with calls > 0. After a call with
-        profile=True, `operations` has the time of every operation."""
+        profile=True, `operations` has the time of every operation. A program with a name is sent
+        once and then stays ready."""
         np.savez(self.path / "in.npz", *args)
-        job = dict(steps=steps, outs=outs, calls=calls, folder=self.seen(self.path))
+        job = dict(name=name, calls=calls, folder=self.seen_folder)
+        if name is None or name not in self.sent:
+            job |= dict(steps=steps, outs=outs)
+            self.sent.add(name)
         job["profile"] = profile
+        if (self.path / "weights.npz").exists():
+            job["weights"] = self.seen(self.path / "weights.npz")
         self.process.stdin.write(json.dumps(job) + "\n")
         self.process.stdin.flush()
         line = self.process.stdout.readline()

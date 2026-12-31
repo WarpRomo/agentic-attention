@@ -207,10 +207,49 @@ and for ours the fastest chunk size:
 - **Reading 128 tokens** is mostly matrix multiplies and the recurrent memory: the kernels add up to 36.7 ms of about
   39.4 ms per chunk. The recurrent kernel alone is 7.3 ms.
 
+**What llama.cpp's choices are worth to it.** Two of them can be switched off without changing its code. Medians of three
+fresh starts in ms, all with 512 tokens at once and fused attention ([all starts](../results/llama-cpp-choices.json)):
+
+| | As it is | Launches not recorded | Multiplies in 32 bits | Both |
+|---|---|---|---|---|
+| Reading 1 token | 5.6 | 7.0 | 5.6 | 7.1 |
+| Reading 30 tokens | 7.4 | 9.4 | 10.9 | 13.2 |
+| Reading 100 tokens | 9.5 | 12.7 | 17.3 | 19.7 |
+| Reading 128 tokens | 10.3 | 13.3 | 18.2 | 20.6 |
+| Reading 256 tokens | 43.8 | 48.1 | 58.3 | 60.2 |
+| Reading 1,024 tokens | 91.7 | 92.2 | 130.6 | 132.3 |
+| Writing one token | 5.8 | 6.5 | 5.8 | 6.8 |
+
+- **Multiplies in 16 bits (bf16)** matter for reading: without them 1,024 tokens take 1.42x as long. Writing doesn't change.
+- **Recorded launches** (CUDA graphs) save about 1.4 ms on one token. At 1,024 tokens there's no clear difference.
+- **Neither explains most of the gap.** With both off, llama.cpp still reads 1,024 tokens in 132 ms, and we take about 315 ms
+  (1,024 tokens at the speed in the table above, from another run).
+- **Not explained yet:** reading 256 tokens takes it 4.3x as long as 128.
+
 ```
 python evaluate.py --chip nvidia --model qwen3.5-0.8b --only prompts --weights Qwen3.5-0.8B-BF16.gguf \
     --llama <folder with llama.cpp>
 ```
+
+## A repair for programs with a cache
+
+Models that write text keep the keys and values of earlier tokens in a table. How much of it is filled is only known when
+the program runs. The checks had 21 such programs. We added 8 more, 5 of them crashed on NVIDIA, and a repair round started
+([its log](../results/cache-repair.json)).
+
+- **The cause of three crashes.** The code that launches a kernel works out how often to start it. It can't do
+  `filled * 4 + 16` in one step, and `shared_heads` could make tinygrad ask for that. The agent now moves loops of
+  unknown length to the front, where they aren't multiplied by others.
+- **The other two weren't a pass's fault.** Plain tinygrad 0.15.0 crashes on them too. Our checks blamed the passes, so the
+  first hand-in was sent back although it was right, and the agent spent two more on something no pass could fix. The
+  checks now skip a program that plain tinygrad can't run, and print its name. Then the first hand-in was judged again and
+  accepted. Both are in the log as steps by a person.
+- **Another check was too strict.** One random program gave NaN where plain tinygrad was off by more than the number
+  itself. That counted as wrong, also with the older passes. It no longer does.
+- **Cost:** three hand-ins, 233,650 tokens as reported and 452,884 new in the agent's log. No practice program got faster
+  or slower, and Qwen3.5-0.8B's kernels didn't change.
+- **What it changed in the loop.** The agent couldn't see the kernel that crashed and guessed wrong. Agents now have a
+  command for that, [look.py](../look.py). No round has used it yet.
 
 ## The rounds on an Intel NPU
 
@@ -267,6 +306,23 @@ repairs](../results/npu-repair.json).
   81 wrong with or without it, 73 of them with extreme numbers, and 20 can't be translated. A copy of
   the pass that uses none of OpenVINO's own operations was also checked on both GPUs, where the full checks can run:
   460 of 460 on each, held-out programs included.
+
+### A language model on the NPU
+
+[npu_lm.py](../npu_lm.py) runs a model one step at a time, each layer as its own program. Token vectors are looked up
+outside the NPU. We compare the scores of all possible next tokens with tinygrad's, at five points of one text:
+
+| | Typical error | Same likeliest next token |
+|---|---|---|
+| Tiny model, random weights, 27 tokens | 0.2% to 1.1% | 5 of 5 |
+| Qwen3.5-0.8B, real weights, 51 tokens | 6% to 28% | 5 of 5 |
+
+- **Qwen isn't right yet.** Through OpenVINO on the processor, the same programs are within 0.02%. On the NPU the six layers with
+  softmax attention go wrong, where part of each key is rotated to mark its position. Both halves of that step are right
+  alone, but not in one program. The cause isn't known yet.
+- **Small numbers.** The NPU works in 16 bits, where the square of anything under about 0.0002 is 0. Models divide rows by their size,
+  so some divided by 0. `sizes_in_16_bits` in npu.py divides a row by its largest number first. Before that the tiny model
+  was off by 6% to 30%.
 
 ## Over time
 

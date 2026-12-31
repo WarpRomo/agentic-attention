@@ -768,7 +768,7 @@ def one_round(run, waiting, command, max_tokens, minutes, setup, only, shapes):
 
 
 NEEDED = "build charts checks compiler ideas improve loop measure models programs npu".split()
-NEEDED += ["npu_runner"]
+NEEDED += ["npu_runner", "look"]
 
 
 def workspace(folder):

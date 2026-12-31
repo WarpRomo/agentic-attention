@@ -186,6 +186,28 @@ def test_what_counts_as_right(ours, plain, exact, right):
     assert (checks.wrong(*values) is None) is right
 
 
+def test_nan_is_only_as_bad_as_the_number_it_replaces():
+    import numpy as np
+
+    right = np.ones(1000, "f4")
+    ours, close, far = right.copy(), right.copy(), right.copy()
+    ours[3], close[3], far[3] = NAN, 1.1, 9
+    assert "nan" in checks.wrong(ours, close, right)
+    assert checks.wrong(ours, far, right) is None
+    ours[4] = NAN  # here plain tinygrad is right
+    assert "1 of 1000" in checks.wrong(ours, far, right)
+
+
+def test_a_crash_of_plain_tinygrad_is_nobodys_fault(monkeypatch, capsys):
+    def crashes(*_):
+        raise RuntimeError("no such kernel")
+
+    monkeypatch.setattr(checks, "answer", crashes)
+    monkeypatch.setattr(checks, "everything", lambda *_: [("one", None, lambda _: [], False)])
+    assert not list(checks.run({}, []))
+    assert "SKIPPED  one: plain tinygrad crashes too" in capsys.readouterr().out
+
+
 # ---- GPU
 
 
@@ -214,7 +236,10 @@ CHECKS = {name: check for name, *check in checks.everything(programs.SMALL, rand
 @pytest.mark.parametrize("name", CHECKS)
 def test_answers_are_right(name):
     fn, make, noisy = CHECKS[name]
-    assert checks.compare(fn, make, compiler.saved(), noisy) is None
+    try:
+        assert checks.compare(fn, make, compiler.saved(), noisy) is None
+    except checks.PlainCrashed as problem:
+        pytest.skip(f"plain tinygrad crashes too: {problem}")
 
 
 @needs_gpu

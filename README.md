@@ -6,7 +6,7 @@ checks and timing on the real chip decide which ones stay. It is built on [tinyg
 | Chip | Where it stands |
 |---|---|
 | **GPU,** Intel and NVIDIA | The main target. The agents' passes are tuned, checked and timed here |
-| **NPU,** Intel | Optional and early. One pass from the agents, and whole language models don't run there yet |
+| **NPU,** Intel | Optional and early. One pass from the agents. A tiny language model gives right answers, Qwen3.5-0.8B doesn't yet |
 | **CPU** | Tried only: programs compile and run after a [small setup step](docs/SETUP.md), but no pass helps yet |
 
 ```mermaid
@@ -72,7 +72,8 @@ NPU's own softmax loses accuracy with many keys. [What happened](docs/EVALUATION
 1. **Report.** The loop times every kernel of the target and lists them with their share of the time, the passes that
    changed them and the code of the slowest one. If the current passes fail a check, repairing that comes first.
 2. **Edit.** An agent gets the report, the passes, tinygrad's source and the lessons from earlier rounds. It can change
-   anything in `passes/`. It can't run code, except to hand in.
+   anything in `passes/`. It can only run two commands: one hands in, and one shows a kernel or a crash with its
+   current passes, up to 15 times.
 3. **Check.** Every answer is compared with plain tinygrad's and with a 32-bit one: all attention programs, odd sizes,
    masks, overflow, infinities, NaNs, a tiny Qwen, and 40 new random programs per hand-in.
 4. **Time.** Old and new passes take turns on the same GPU. A change stays if the practice programs get 1.03x faster on
@@ -169,10 +170,11 @@ flowchart TB
 | | |
 |---|---|
 | [loop.py](loop.py), [improve.py](improve.py) | The agent loop, and one round of it |
+| [look.py](look.py) | Shows an agent one kernel or crash |
 | [passes/](passes), [history/](history) | The passes, now and after each accepted round |
 | [compiler.py](compiler.py) | Hooks the passes into tinygrad |
 | [checks.py](checks.py), [measure.py](measure.py) | Correctness and timing |
-| [npu.py](npu.py) | Optional and early: the same programs on an Intel NPU |
+| [npu.py](npu.py), [npu_lm.py](npu_lm.py) | Optional and early: the same programs, and a language model, on an Intel NPU |
 | [programs.py](programs.py), [models.py](models.py) | Practice programs and whole models |
 | [held_out.py](held_out.py), [evaluate.py](evaluate.py) | Programs agents never get, and the final tests |
 

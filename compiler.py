@@ -19,6 +19,7 @@ A pass that crashes is skipped with a warning, so a program still compiles. With
 crash comes through. The checks use that, because a pass that crashes has to be fixed.
 """
 
+import collections
 import contextlib
 import importlib.util
 import warnings
@@ -34,6 +35,7 @@ from tinygrad.uop.ops import PatternMatcher
 
 HERE = Path(__file__).resolve().parent
 fired = {}  # kernel name: the passes that changed it
+latest = collections.deque(maxlen=4)  # what was compiled last, see look.py
 
 
 def open_chip(chip):
@@ -101,6 +103,7 @@ def use(passes, strict=False):
             if (new := attempt(p, "early", (ast, chip), strict)) is not None:
                 ast = new
                 now.append(p.__name__)
+        latest.append((ast, list(now)))
         return plain_opts(ast, chip, **kwargs)
 
     def plan(k):
@@ -120,6 +123,7 @@ def use(passes, strict=False):
             # A pass that writes a whole kernel in `graph` names the kernel after itself.
             now.extend(p.__name__ for p in passes if sink.arg.function_name.startswith(p.__name__))
             fired[sink.arg.function_name] = list(dict.fromkeys(now))
+        latest.append((sink, list(dict.fromkeys(now))))
         return sink
 
     def plug_in(graph, schedule, plan, code, opts, rules, render):

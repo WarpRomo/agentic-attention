@@ -16,12 +16,16 @@ from openvino import opset13
 NUMPY = {"f16": np.float16, "f32": np.float32, "boolean": np.bool_, "i32": np.int32}
 
 
-def build(steps, outs):
+def build(steps, outs, weights=None):
+    """weights: a file with the numbers that never change, by name."""
     made, parameters = [], []
+    kept = np.load(weights) if weights else {}
     for name, reads, more in steps:
         if name == "parameter":
             made.append(opset13.parameter(more[0], NUMPY[more[1]]))
             parameters.append(made[-1])
+        elif name == "weight":
+            made.append(opset13.constant(kept[more[0]]))
         elif name == "constant":
             made.append(opset13.constant(np.array(more[0], NUMPY[more[1]])))
         elif name == "convert":
@@ -52,11 +56,12 @@ def compiled(core, device, model, profile):
 
 def run(core, device, job, ready):
     profile = job.get("profile", False)
-    key = json.dumps([job["steps"], job["outs"], profile])
+    key = job["name"] or json.dumps([job["steps"], job["outs"], profile])
     if key not in ready:
-        if len(ready) >= KEPT:
-            del ready[next(iter(ready))]
-        model = build(job["steps"], job["outs"])
+        unnamed = [k for k in ready if k.startswith("[")]
+        if not job["name"] and len(unnamed) >= KEPT:
+            del ready[unnamed[0]]
+        model = build(job["steps"], job["outs"], job.get("weights"))
         ready[key] = compiled(core, device, model, profile).create_infer_request()
     request = ready[key]
     with np.load(os.path.join(job["folder"], "in.npz")) as file:
@@ -64,7 +69,7 @@ def run(core, device, job, ready):
     for i, x in enumerate(given):
         request.set_input_tensor(i, x)
     request.infer()
-    found = [request.get_output_tensor(i).data.copy() for i in range(len(job["outs"]))]
+    found = [request.get_output_tensor(i).data.copy() for i in range(len(request.model_outputs))]
     np.savez(os.path.join(job["folder"], "out.npz"), *found)
     times = []
     while len(times) < job["calls"] or (times and sum(times) < TURN):

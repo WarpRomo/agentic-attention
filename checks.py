@@ -49,10 +49,19 @@ def kinds(x):
     return np.select([np.isnan(x), np.isposinf(x), np.isneginf(x)], [1, 2, 3])
 
 
+class PlainCrashed(Exception):
+    """tinygrad can't run this program on this chip, even without passes. No pass is to blame."""
+
+
 def wrong(ours, plain, exact):
     """What is wrong with our answers, or None."""
     ours_kind, plain_kind, exact_kind = kinds(ours), kinds(plain), kinds(exact)
     bad = (ours_kind != plain_kind) & (ours_kind != exact_kind)
+    # Where plain tinygrad is off by more than the whole number, NaN is no worse.
+    ordinary = (plain_kind == 0) & (exact_kind == 0)
+    far = np.zeros(bad.shape, bool)
+    far[ordinary] = np.abs(plain[ordinary] - exact[ordinary]) > np.abs(exact[ordinary])
+    bad &= ~(far & np.isnan(ours))
     if bad.any():
         i = int(bad.argmax())
         return f"{bad.sum()} of {bad.size} values: {ours[i]}, not {plain[i]} (exact: {exact[i]})"
@@ -95,8 +104,11 @@ def judge(fn, make, passes, draws):
     for draw in draws:
         args = make(draw)
         wide = [a.cast(dtypes.float).realize() if a.dtype == dtypes.half else a for a in args]
-        plain.append(answer(fn, args))
-        exact.append(answer(fn, wide))
+        try:
+            plain.append(answer(fn, args))
+            exact.append(answer(fn, wide))
+        except Exception as problem:
+            raise PlainCrashed(f"{type(problem).__name__}: {str(problem)[-300:]}") from problem
         with compiler.use(passes, strict=True):
             ours.append(answer(fn, args))
     return wrong(*map(np.concatenate, (ours, plain, exact)))
@@ -214,6 +226,9 @@ TABLES = [((1, 4, 2, 1, 80, 32), now) for now in (0, 1, 15, 16, 17, 63, 64, 79)]
 TABLES += [((2, 3, 3, 1, 300, 24), now) for now in (0, 127, 128, 200, 299)]
 TABLES += [((1, 4, 1, 5, 90, 32), now) for now in (0, 11, 59, 85)]
 TABLES += [((1, 2, 2, 16, 528, 32), now) for now in (0, 16, 100, 512)]
+TABLES += [((2, 6, 3, 1, 48, 24), now) for now in (0, 16, 30)]  # several texts, shared keys
+TABLES += [((1, 8, 2, 3, 700, 32), now) for now in (0, 300, 697)]
+TABLES += [((3, 4, 1, 4, 200, 16), now) for now in (7, 128)]
 
 
 def some_queries(q, k, v, now):
@@ -474,6 +489,8 @@ def run(suite, passes, randoms=40, seed=0, part=1, parts=1):
             print(f"NOW    {name}", flush=True)  # so we know which one it was if this gets stuck
             try:
                 yield name, compare(fn, make, passes, noisy)
+            except PlainCrashed as problem:
+                print(f"SKIPPED  {name}: plain tinygrad crashes too: {problem}", flush=True)
             except Exception as problem:  # noqa: BLE001, a pass broke the compiler or the GPU code
                 text = f"{type(problem).__name__}{where(problem)}: {str(problem)[-300:]}"
                 yield name, f"it crashed with {text}"

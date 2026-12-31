@@ -99,9 +99,9 @@ def build(name, dtype=dtypes.half, **more):
     return ready(model)
 
 
-def real(path):
+def real(path, context=2048):
     """The model from a .gguf file, and what the file says about it."""
-    model, about = Transformer.from_gguf(path, max_context=2048, realize=True)
+    model, about = Transformer.from_gguf(path, max_context=context, realize=True)
     return ready(model), about
 
 
