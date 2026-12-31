@@ -86,3 +86,14 @@ def test_gated_deltanet_reads_its_memory_with_matrix_multiplies():
     steps, _ = npu.translate(fn, programs.inputs(shapes))
     # Two for each token, to compare and to read. Two more for the lengths of q and k.
     assert [s[0] for s in steps].count("matmul") == 2 * 3 + 2
+
+
+def test_every_chip_has_a_chart(tmp_path):
+    import charts
+    import improve
+
+    total = dict(tokens=0, tokens_exact=True, tries=0, tries_accepted=0, rounds=0)
+    for chip in improve.CHIPS:
+        run = dict(chip=chip, rounds=[], speed_at_start=1.0, model=dict(model=None), total=total)
+        charts.loop(run, tmp_path / f"{chip}.svg")
+        assert "<svg" in (tmp_path / f"{chip}.svg").read_text(encoding="utf-8")
