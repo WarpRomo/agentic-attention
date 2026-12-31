@@ -468,15 +468,23 @@ def test(runner, after, before):
     print("RESULT " + json.dumps(result))
 
 
+ABOUT_TIMES = """(The times are shares of the real time: operations overlap on the NPU.
+All steps, as npu.py translated them.)"""
+
+
 def profile(runner, passes, only=None):
-    """Time every operation. In the same form as loop.write_profile, so the report is the same."""
+    """Time every operation. In the same form as loop.write_profile, so the report is the same.
+
+    Operations overlap on the NPU, so their own times add up to far more than the program takes. So
+    here each kind gets its share of the program's real time."""
     found = {}
     for name, (fn, shapes) in PRACTICE.items():
         if only not in (None, name):
             continue
         args, used = programs.inputs(shapes), []
         given, (steps, outs) = [a.numpy() for a in args], translate(fn, args, passes, used)
-        plain = runner(*translate(fn, args), given, 20)[1]
+        plain, ours = (runner(*x, given, 20)[1] for x in (translate(fn, args), (steps, outs)))
+        plain = plain if used else ours  # the same program, so a difference is only noise
         runner(steps, outs, given, profile=True)
         code = "\n".join(
             f"{i}: {name} {reads} {more}" for i, (name, reads, more) in enumerate(steps)
@@ -485,8 +493,10 @@ def profile(runner, passes, only=None):
         for x in runner.operations:
             one = kinds.setdefault(x["kind"], dict(name=x["kind"], ms=0, count=0))
             one["ms"], one["count"] = one["ms"] + x["ms"], one["count"] + 1
+        all_together = sum(one["ms"] for one in kinds.values())
         for one in kinds.values():
-            one |= dict(passes=used, code=f"(all steps, as npu.py translated them)\n{code}")
+            one["ms"] *= ours / all_together
+            one |= dict(passes=used, code=f"{ABOUT_TIMES}\n{code}")
         found[name] = dict(plain=plain, steps=list(kinds.values()))
     return found
 
