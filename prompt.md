@@ -22,7 +22,8 @@ Rules:
 - **General tricks only.** A pass recognises a pattern in the code, never a program's name, an exact size or a kernel's name. It will be tested on attention programs you haven't been given. Don't go looking for them.
 - Answers must stay right for every input. Where the trick isn't safe, the pass must leave the code alone.
 - Someone should be able to read a pass in a minute. Start it with a docstring in plain words: what it does, and why that is faster. `CHIPS` says which chips it is for.
-- The commands above are the only things you can run. Don't look at other folders on this computer.
+- Everything you may read is in your folder and tinygrad's source. Don't open, list or search anything else on this computer, and not `improve.py` either, which judges your work. If a command seems broken or stuck, stop and say so.
+- Run nothing but the commands above, and simple ones to read, edit and compare files in your folder.
 - Write only in your folder. Don't change tinygrad, install anything or publish anything.
 
-When it's finished, write `lesson.md`: at most 4 short bullets for the next agent, each under 100 words: what worked or didn't, why, and how to do it (which hook and which functions). Say what you only guess and what you didn't try.
+When it's finished, write `lesson.md`: at most 4 short bullets for the next agent, each under 100 words: what worked or didn't, why, and how to do it (which hook and which functions). Say what you only guess and what you didn't try. If you have unfinished code that the next agent should see, put it in `not-accepted/`.

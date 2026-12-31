@@ -50,7 +50,7 @@ MEMORY = {"qwen3.5-0.8b": (16, 16, 128), "tiny": (2, 2, 32), "tiny-shared": (2, 
 VOCABULARY = {"tiny": 256, "tiny-shared": 256}  # the others: 248320
 
 
-def config(name, context=2048):
+def config(name, context=2048, **other):
     vocabulary = VOCABULARY.get(name, 248320)
     if name == "qwen3.5-4b-4-layers":
         from held_out import MODEL
@@ -59,10 +59,10 @@ def config(name, context=2048):
     else:
         sizes, (key_heads, value_heads, size) = MODELS[name], MEMORY[name]
     head = 32 if name in VOCABULARY else 256
+    sizes = sizes | dict(vocab_size=vocabulary) | other
     return TransformerConfig(
         **sizes,
         norm_eps=1e-6,
-        vocab_size=vocabulary,
         head_dim=head,
         rope_theta=1e7,
         rope_dim=head // 4,

@@ -15,7 +15,7 @@ rows. Rows have to be divided by their own size, because then they never hold an
 """
 
 from functools import reduce
-from math import inf, nan, prod
+from math import inf, isfinite, nan, prod
 from operator import mul
 
 from tinygrad.helpers import all_int
@@ -91,8 +91,17 @@ def follow(u):
     return states, changes, fades
 
 
+def is_number(x):
+    """Is x a number in the code, or 1 / one?"""
+    while x.op in MOVES | {Ops.RECIP}:
+        x = x.src[0]
+    return x.op is Ops.CONST and isfinite(x.arg) and x.arg != 0
+
+
 def divided_by_its_size(x):
-    """Is x = y / sqrt(sum(y * y) + ...)? Then an infinity in y has become NaN."""
+    """Is x = y / sqrt(sum(y * y) + ...)? Then an infinity in y has become NaN.
+
+    The sum may be a mean, and the result may be multiplied by numbers and moved around."""
     while x.op in MOVES:
         x = x.src[0]
     parts = factors(x)
@@ -101,11 +110,14 @@ def divided_by_its_size(x):
         square = y.alu(Ops.MUL, y)
         for size in parts:
             steps = size.toposort(gate=lambda u, s=square: u is not s)
-            inside = [u.op for u in steps]
+            scaled = [u for u in steps if u.op is Ops.MUL and any(map(positive, u.src))]
+            inside = [u.op for u in steps if u not in scaled]
+            turned = [u for u in steps if u.op is Ops.RECIP and not is_number(u)]
             sums = [u for u in steps if u.op is Ops.REDUCE and square in u.backward_slice]
-            if inside.count(Ops.RECIP) == 1 and sums and set(inside) <= fine:
+            if len(turned) == 1 and sums and set(inside) <= fine:
                 return True
-    return False
+    rest = [p for p in parts if not is_number(p)]
+    return len(rest) == 1 and rest[0] is not x and divided_by_its_size(rest[0])
 
 
 def positive(x):

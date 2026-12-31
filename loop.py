@@ -12,6 +12,7 @@ import collections
 import contextlib
 import fcntl
 import filecmp
+import hashlib
 import json
 import os
 import shlex
@@ -229,7 +230,10 @@ def show_tries(folder, seen):
 def profile(chip, passes, output, only=None, shapes=None, family=None):
     """Time every step of the practice programs. Runs in its own process, to let go of the GPU."""
     if chip == "NPU":
-        done = improve.on_npu([*([only] if only else []), "--passes", passes, "--profile", output])
+        done = improve.on_npu(
+            [*([only] if only else []), "--passes", passes, "--profile", output]
+            + (["--family", family] if family else [])
+        )
         if done.returncode:
             raise SystemExit(f"Timing the steps failed on the NPU:\n{done.stderr[-2000:]}")
         return json.loads(output.read_text(encoding="utf-8"))
@@ -288,6 +292,17 @@ def profile_model(chip, passes, output, name, chunk):
     if done.returncode:
         raise SystemExit(f"Timing the model's steps failed on {chip}:\n{done.stderr[-2000:]}")
     return json.loads(output.read_text(encoding="utf-8"))
+
+
+def checks_now():
+    """Changes when somebody changes the checks."""
+    files = [improve.HERE / f"{name}.py" for name in ("checks", "programs", "models", "npu")]
+    return hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()
+
+
+def in_vain(a_round):
+    """Whether a round made nothing faster. It may have been kept for making passes shorter."""
+    return not a_round["accepted"] or (a_round.get("gain") or 0) < improve.FASTER
 
 
 def choose(found, failed):
@@ -404,6 +419,21 @@ class Run:
             self.write("start.json", found)
         return found
 
+    def broken_now(self, start):
+        """Which checks the newest passes fail. Whatever is accepted passes every check, so that can
+        only be so at the start, or when somebody added a check since."""
+        kept, checks = sum(r["accepted"] for r in self.rounds()), checks_now()
+        last = self.read("checked.json") or dict(kept=0, checks=checks, broken=start["broken"])
+        if last["checks"] != checks:
+            print("The checks changed, so the newest passes are checked again.", flush=True)
+            with improve.gpu():
+                found = improve.check_all(start["chips"], self.newest_passes(), 0)
+            last = dict(broken={chip: wrong for chip, (_, wrong) in found.items() if wrong})
+        elif last["kept"] != kept:
+            last = dict(broken={})
+        self.write("checked.json", last | dict(kept=kept, checks=checks))
+        return last["broken"]
+
     def time_model(self, passes):
         """How fast the model is in plain tinygrad and with the passes we start with."""
         import models
@@ -477,8 +507,7 @@ class Run:
     def next_round(self, setup, only, shapes):
         """Pick a target and make the agent's folder."""
         start, rounds = self.state(), self.rounds()
-        # Whatever is accepted passes every check, so only the start can be broken.
-        broken = {} if any(r["accepted"] for r in rounds) else start["broken"]
+        broken = self.broken_now(start)
         if broken:
             name, text = "broken checks", improve.report_broken(broken)
             why = f"{sum(map(len, broken.values()))} checks fail"
@@ -490,9 +519,8 @@ class Run:
             with improve.gpu():
                 output = self.folder / "profile.json"
                 about = (self.chip, self.passes, output, only, shapes, self.family)
-                found = improve.undisturbed(lambda: profile(*about))
-            failed = collections.Counter(r["target"] for r in rounds if not r["accepted"])
-            name = choose(found, failed)
+                found = improve.undisturbed(lambda: profile(*about), self.chip)
+            name = choose(found, collections.Counter(r["target"] for r in rounds if in_vain(r)))
             plain, steps = found[name]["plain"], found[name]["steps"]
             slowest = max(steps, key=lambda s: s["ms"])
             why = (

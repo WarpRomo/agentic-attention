@@ -59,12 +59,14 @@ def fixed_sizes(model, chunk):
     return found
 
 
-def translated(answer, inputs, memories, weights, passes=()):
+def translated(answer, inputs, memories, weights, passes=(), used=None):
     """(steps, answers) for one part of the model. Its answers: `answer`, then the new memories."""
     graph = UOp.sink(answer.float().uop)
     for p in passes:
         if "NPU" in p.CHIPS:
-            graph = compiler.attempt(p, "graph", (graph,), True) or graph
+            new = compiler.attempt(p, "graph", (graph,), True)
+            graph = graph if new is None else new
+            graph = graph if new is None else new
     kept = [npu.memory_of(m.uop) for m in memories]
     graph, after = npu.without_stores(graph, kept)
     both = npu.sizes_in_16_bits(UOp.sink(*graph.src, *after))  # in one go, as they share a lot
@@ -79,7 +81,7 @@ def translated(answer, inputs, memories, weights, passes=()):
     return translation.steps, outs
 
 
-def translated_layer(model, i, memories, weights, count, passes=()):
+def translated_layer(model, i, memories, weights, count, passes=(), used=None):
     """Layer i for `count` tokens. Inputs: the numbers from the layer before, the position and this
     layer's memories."""
     size = model.token_embd.weight.shape[1]
@@ -88,7 +90,23 @@ def translated_layer(model, i, memories, weights, count, passes=()):
     at = UOp.variable("start_pos", 0, model.max_context - 1).bind(0)
     with one_graph():
         answer, *_ = model.blk[i](x, (at,), None, tokens, None)
-    return translated(answer, [x], memories, weights, passes)
+    return translated(answer, [x], memories, weights, passes, used)
+
+
+def one_layer(name, count, seed=0):
+    """The first layer of a model with random weights, as a program for the loop to work on: it
+    reads `count` tokens. Returns (a function from passes to steps, its inputs, its
+    weights)."""
+    model = models.build(name, context=256, num_blocks=1, vocab_size=256)
+    memories, weights = list(fixed_sizes(model, count).values()), weights_of(model)
+    rng, size = np.random.default_rng([seed, 1]), model.token_embd.weight.shape[1]
+    given = [rng.normal(size=(1, count, size)).astype("f4"), np.array(0, "i4")]
+    given += [rng.normal(size=m.shape).astype(m.numpy().dtype).ravel() for m in memories]
+
+    def job(passes=(), used=None):
+        return translated_layer(model, 0, memories, weights, count, passes, used)
+
+    return job, given, {k: Tensor(u).numpy() for k, u in weights.items()}
 
 
 def weights_of(model):
@@ -140,6 +158,13 @@ class OnNPU:
                 x, *self.state[i] = self.run((count, i), [x, at, *state])
             tokens, self.at = tokens[count:], self.at + count
         return self.run("scores", [x[:, -1:], at])[0][0, -1]
+
+    def on_chip(self, count, calls=20):
+        """ms for one step of `count` tokens: only the programs, not the files in between."""
+        x, at = self.vectors[[0] * count][None], np.array(self.at, "i4")
+        jobs = [((count, i), [x, at, *state]) for i, state in enumerate(self.state)]
+        jobs.append(("scores", [x[:, -1:], at]))
+        return sum(self.runner(*self.jobs[k], given, calls, name=str(k))[1] for k, given in jobs)
 
 
 def read_text(model, tokens, a):
@@ -210,6 +235,8 @@ def main():
         same = found.argmax() == exact.argmax()
         print(f"{end} tokens: typical error {off:.2%}, same next token: {same}", end="")
         print(f", {time.time() - begin:.1f} s")
+    for count in (a.chunk, 1):
+        print(f"The NPU's own time for a step of {count} tokens: {ours.on_chip(count):.1f} ms")
     runner.close()
 
 

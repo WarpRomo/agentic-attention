@@ -1,0 +1,229 @@
+{
+ "what": "Layers of Qwen3.5-0.8B with random weights, and all of it with its real weights, on the NPU of a Core Ultra 7 255HX, OpenVINO 2026.5.1. ms, medians per fresh start. The versions took turns.",
+ "layers": [
+  {
+   "qwen-layer-16-tokens": {
+    "plain": 13.004,
+    "small_changes": 9.031,
+    "whole_steps": 11.204,
+    "all": 6.79
+   },
+   "qwen-layer-1-token": {
+    "plain": 2.896,
+    "small_changes": 2.882,
+    "whole_steps": 2.596,
+    "all": 2.591
+   }
+  },
+  {
+   "qwen-layer-16-tokens": {
+    "plain": 12.981,
+    "small_changes": 9.021,
+    "whole_steps": 11.263,
+    "all": 6.77
+   },
+   "qwen-layer-1-token": {
+    "plain": 2.886,
+    "small_changes": 2.877,
+    "whole_steps": 2.589,
+    "all": 2.602
+   }
+  },
+  {
+   "qwen-layer-16-tokens": {
+    "plain": 13.143,
+    "small_changes": 8.992,
+    "whole_steps": 11.334,
+    "all": 6.842
+   },
+   "qwen-layer-1-token": {
+    "plain": 2.878,
+    "small_changes": 2.872,
+    "whole_steps": 2.596,
+    "all": 2.598
+   }
+  },
+  {
+   "qwen-layer-16-tokens": {
+    "plain": 13.135,
+    "small_changes": 9.052,
+    "whole_steps": 11.398,
+    "all": 6.771
+   },
+   "qwen-layer-1-token": {
+    "plain": 2.898,
+    "small_changes": 2.879,
+    "whole_steps": 2.592,
+    "all": 2.59
+   }
+  },
+  {
+   "qwen-layer-16-tokens": {
+    "plain": 13.012,
+    "small_changes": 8.935,
+    "whole_steps": 11.31,
+    "all": 6.752
+   },
+   "qwen-layer-1-token": {
+    "plain": 2.911,
+    "small_changes": 2.89,
+    "whole_steps": 2.611,
+    "all": 2.633
+   }
+  }
+ ],
+ "model": [
+  {
+   "16": {
+    "plain": 280.84,
+    "all": 162.36
+   },
+   "1": {
+    "plain": 84.36,
+    "all": 75.04
+   }
+  },
+  {
+   "16": {
+    "plain": 277.53,
+    "all": 161.53
+   },
+   "1": {
+    "plain": 75.26,
+    "all": 77.91
+   }
+  },
+  {
+   "16": {
+    "plain": 273.97,
+    "all": 155.2
+   },
+   "1": {
+    "plain": 81.9,
+    "all": 77.4
+   }
+  }
+ ],
+ "held_out": {
+  "what": "One start each. `off` is the typical error next to the typical answer. The exact answers are in 32 bits.",
+  "programs": {
+   "gated-deltanet-12": {
+    "off": {
+     "plain": 0.000702,
+     "ours": 0.000653
+    },
+    "plain": 15.708,
+    "ours": 9.646,
+    "gain": 1.6504
+   },
+   "gated-deltanet-16-small-heads": {
+    "off": {
+     "plain": 0.00072,
+     "ours": 0.000676
+    },
+    "plain": 28.15,
+    "ours": 16.926,
+    "gain": 1.6634
+   },
+   "gated-deltanet-24": {
+    "off": {
+     "plain": 0.00072,
+     "ours": 0.000623
+    },
+    "plain": 15.136,
+    "ours": 9.259,
+    "gain": 1.6366
+   },
+   "kimi-delta-16": {
+    "off": {
+     "plain": 0.000705,
+     "ours": 0.000661
+    },
+    "plain": 9.562,
+    "ours": 9.439,
+    "gain": 1.0115
+   },
+   "retention-16": {
+    "off": {
+     "plain": 0.000723,
+     "ours": 0.000723
+    },
+    "plain": 2.545,
+    "ours": 2.545,
+    "gain": 1.0
+   },
+   "qwen-layer-8-tokens": {
+    "off": {
+     "plain": 0.00126,
+     "ours": 0.00135
+    },
+    "plain": 7.534,
+    "ours": 4.709,
+    "gain": 1.6003
+   },
+   "qwen-layer-12-tokens": {
+    "off": {
+     "plain": 0.00115,
+     "ours": 0.00122
+    },
+    "plain": 10.187,
+    "ours": 5.709,
+    "gain": 1.7822
+   },
+   "qwen-layer-24-tokens": {
+    "off": {
+     "plain": 0.00102,
+     "ours": 0.001
+    },
+    "plain": 18.661,
+    "ours": 9.088,
+    "gain": 2.0404
+   },
+   "qwen4b-layer-16-tokens": {
+    "off": {
+     "plain": 0.00146,
+     "ours": 0.00114
+    },
+    "plain": 27.519,
+    "ours": 14.417,
+    "gain": 1.8944
+   },
+   "qwen4b-layer-1-token": {
+    "off": {
+     "plain": 0.00107,
+     "ours": 0.00108
+    },
+    "plain": 7.379,
+    "ours": 6.801,
+    "gain": 1.0914
+   },
+   "sigmoid": {
+    "off": {
+     "plain": 0.0007,
+     "ours": 0.000658
+    },
+    "plain": 23.692,
+    "ours": 4.643,
+    "gain": 5.11
+   },
+   "causal-short": {
+    "off": {
+     "plain": 0.000555,
+     "ours": 0.000555
+    },
+    "plain": 10.023,
+    "ours": 10.124,
+    "gain": 1.0
+   },
+   "gated-deltanet-token-big": {
+    "off": {
+     "plain": 0.00052,
+     "ours": 0.00052
+    },
+    "plain": 9.986,
+    "ours": 10.054,
+    "gain": 1.0
+   }
+  }
+ }
+}

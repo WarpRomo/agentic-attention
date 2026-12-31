@@ -68,8 +68,9 @@ answer is advice: the checks and the timing still decide. See [ask.py](../ask.py
 ## Intel NPU (optional, early)
 
 [npu.py](../npu.py) runs the same attention programs on the NPU in recent Intel laptops. It hands tinygrad's graph to
-Intel's own compiler, OpenVINO, so the passes that write kernels don't apply there. One pass
-is for the NPU, [small_changes](../passes/small_changes.py), and agents found it.
+Intel's own compiler, OpenVINO, so the passes that write kernels don't apply there. Two
+passes are for the NPU, and agents found both: [small_changes](../passes/small_changes.py) and
+[whole_steps](../passes/whole_steps.py).
 [Results](EVALUATION.md#the-rounds-on-an-intel-npu)
 
 ```
@@ -78,6 +79,7 @@ export NPU_PYTHON=/mnt/c/<that environment>/Scripts/python.exe     # only in WSL
 DEV=CL python npu.py                # check and time the programs, next to each other
 DEV=CL python npu.py --check        # the checks that can be translated
 python build.py --improve --chip npu --rounds 4        # let agents improve the graph
+python build.py --improve --chip npu --family qwen-gated-deltanet      # the same for a layer of Qwen3.5-0.8B
 ```
 
 - **Right answers.** All 15 small programs give right answers, tested with OpenVINO 2026.5.1 on a Core Ultra 7 255HX. The

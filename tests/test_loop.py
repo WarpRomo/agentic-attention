@@ -1,5 +1,7 @@
 """The loop, with a fake agent and made-up timings. Needs no GPU and no tokens."""
 
+import contextlib
+import fcntl
 import json
 import os
 import signal
@@ -325,6 +327,86 @@ def test_it_waits_while_a_game_uses_the_gpu(monkeypatch, capsys):
     monkeypatch.setattr(improve, "wait_for_quiet", lambda: None)
     assert improve.undisturbed(lambda: next(times)) == "good"
     assert "don't count" in capsys.readouterr().out
+
+
+def test_others_get_the_lock_while_it_waits_for_a_game(monkeypatch, tmp_path):
+    """And it has the lock again when the game is over."""
+    monkeypatch.setenv("GPU_LOCK", str(tmp_path / "lock"))
+    monkeypatch.setattr(improve, "last_quiet", 0.0)
+    free, uses = [], [5, 60, 60, 5, 5, 5, 60, 5, 5, 5, 5]
+
+    def is_free(_=None):
+        with open(tmp_path / "lock", "w") as other:
+            try:
+                fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return False
+            return True
+
+    monkeypatch.setattr(improve, "busy", lambda: uses.pop(0))
+    monkeypatch.setattr(improve.time, "sleep", lambda _: free.append(is_free()))
+    with improve.gpu():
+        improve.wait_for_quiet(looks=3)
+        assert not is_free() and not uses
+    assert free == [False] + [True] * 7 and is_free()
+    assert improve.undisturbed(lambda: "times", "NPU") == "times"  # without a look at the GPU
+
+
+def test_unfinished_work_goes_to_the_next_agent_only(tmp_path):
+    for name, code in (("handoff-01", "old"), ("handoff-02", "new")):
+        (tmp_path / name / "not-accepted").mkdir(parents=True)
+        (tmp_path / name / "not-accepted" / "idea.py").write_text(code)
+        (tmp_path / name / "lesson.md").write_text("Try idea.py.")
+    about = tmp_path, "CUDA", "causal", "report", "memory", improve.HERE / "passes"
+    third = improve.hand_off(*about)
+    assert (third / "not-accepted" / "idea.py").read_text() == "new"
+    assert "never passed the checks" in (third / "prompt.md").read_text()
+    (third / "lesson.md").write_text("Done.")
+    (third / "not-accepted" / "idea.py").unlink()
+    (third / "not-accepted").rmdir()
+    fourth = improve.hand_off(*about)
+    assert not (fourth / "not-accepted").exists()
+    assert "never passed the checks" not in (fourth / "prompt.md").read_text()
+
+
+def test_a_new_check_sends_the_passes_we_have_back_for_repair(tmp_path, monkeypatch):
+    run = loop.Run(tmp_path / "run", "CUDA", improve.HERE / "passes", tmp_path / "lessons.md")
+    kept, checked = [], []
+    monkeypatch.setattr(run, "rounds", lambda: [dict(accepted=True)] * len(kept))
+    monkeypatch.setattr(run, "newest_passes", lambda: tmp_path)
+    monkeypatch.setattr(improve, "gpu", contextlib.nullcontext)
+    monkeypatch.setattr(loop, "checks_now", lambda: "old")
+
+    def check_all(chips, *_):
+        checked.append(chips)
+        return {"CUDA": (9, ["causal: off by 3"]), "CL": (9, [])}
+
+    monkeypatch.setattr(improve, "check_all", check_all)
+    start = dict(chips=["CL", "CUDA"], broken={})
+    assert run.broken_now(start) == {} and not checked
+    monkeypatch.setattr(loop, "checks_now", lambda: "new")
+    for _ in range(2):  # until a repair is accepted, and it's checked only once
+        assert run.broken_now(start) == {"CUDA": ["causal: off by 3"]} and len(checked) == 1
+    kept.append("a repair")
+    assert run.broken_now(start) == {} and len(checked) == 1
+
+
+def test_the_loop_leaves_a_target_that_does_not_get_faster():
+    found = {
+        name: dict(plain=10, steps=[dict(ms=ms)]) for name, ms in (("linear", 6), ("causal", 5))
+    }
+    assert loop.choose(found, {"linear": 0, "causal": 0}) == "linear"
+    shorter = dict(target="linear", accepted=True, gain=1.0)
+    assert loop.in_vain(shorter) and loop.in_vain(dict(accepted=False))
+    assert not loop.in_vain(dict(accepted=True, gain=1.2))
+    assert loop.choose(found, {"linear": 1, "causal": 0}) == "causal"
+
+
+def test_the_program_that_changed_most_is_explained():
+    times = {"causal": dict(gain=1.0), "linear": dict(gain=0.9), "normal": dict(gain=1.05)}
+    assert improve.most_changed(times, "causal") == "linear"
+    assert improve.most_changed({"linear": dict(gain=1.0)}, "causal") == "causal"
+    assert improve.most_changed({}, "causal") == "causal"
 
 
 def test_long_lessons_keep_their_start_and_end():

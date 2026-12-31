@@ -253,6 +253,8 @@ the program runs. The checks had 21 such programs. We added 8 more, 5 of them cr
 
 ## The rounds on an Intel NPU
 
+### The first seven, on small programs
+
 Seven rounds on the NPU of a Core Ultra 7 255HX, on [five programs](../npu.py) small enough for it. One pass stayed.
 All times compare the NPU with itself, running plain tinygrad's graph through OpenVINO 2026.5.1. Medians of five fresh
 starts, in ms ([all starts](../results/npu-starts.json)):
@@ -307,22 +309,67 @@ repairs](../results/npu-repair.json).
   the pass that uses none of OpenVINO's own operations was also checked on both GPUs, where the full checks can run:
   460 of 460 on each, held-out programs included.
 
+### Four rounds on a layer of Qwen
+
+`small_changes` made our own Gated DeltaNet faster and did nothing in Qwen3.5-0.8B, because the model divides rows by their
+size in another way. So the next four rounds had one of its layers as their target, reading 16 tokens or 1. Medians of five
+fresh starts for the layers and three for the whole model, in ms ([all starts](../results/npu-qwen-starts.json)):
+
+| | Plain | Only `small_changes` | Only `whole_steps` | Both |
+|---|---|---|---|---|
+| One layer, 16 tokens | 13.01 | 9.02 (1.44x) | 11.31 (1.15x) | 6.77 (1.92x) |
+| One layer, 1 token | 2.90 | 2.88 | 2.60 (1.12x) | 2.60 (1.11x) |
+| All of Qwen, 16 tokens | 277.5 | | | 161.5 (1.72x) |
+| All of Qwen, 1 token | 81.9 | | | 77.4 (1.06x) |
+
+- **One token gains little.** The whole model's three starts for it range from 75.3 to 84.4 ms without the passes and from
+  75.0 to 77.9 with them, and in one start the passes were slower.
+- **Why it's faster.** `small_changes` now also recognizes rows divided the way language models do it. `whole_steps` finds
+  the size of a row in about 9 steps instead of 15. Part of that gain is over [npu.py](../npu.py) and not over tinygrad:
+  its translation wrote abs as six steps.
+- **Held out** (one start each). The same layer with 8, 12 and 24 tokens is 1.60x, 1.78x and 2.04x faster. With
+  Qwen3.5-4B's sizes it's 1.89x with 16 tokens and 1.09x with 1. Three other sizes of Gated DeltaNet are 1.64x to 1.66x.
+  Attention with a sigmoid in place of softmax is 5.1x, from `whole_steps`: 23.7 to 4.6 ms. Kimi Delta Attention, Retention,
+  a short causal program and a larger token of Gated DeltaNet stay the same.
+- **Right answers.** 289 checks: 261 right with the passes, 27 wrong with or without them, 26 of those with extreme numbers.
+  48 more can't be translated. The last one, a tiny layer with one token, failed at first: off by 0.028 at worst, against
+  0.004. With 8 new inputs the passes were typically a little closer than plain tinygrad, so that was luck with rounding.
+  A layer that fails by rounding alone is now judged on 16 new inputs together.
+- **That didn't excuse the rejected ones.** Two hand-ins had been sent back by the older, stricter rule. On 8 new inputs
+  each, both were 2 to 7 times further off at worst than plain tinygrad, every time.
+
+| Round | What came of it | Tries | Tokens: as reported | New in the agent's log |
+|---|---|---|---|---|
+| 1 | `small_changes` recognizes Qwen, and a pass for sigmoid | 1 | 202,867 | 550,563 |
+| 2 | A pass for the size of a row | 2 | 190,478 | 531,676 |
+| 3 | Nothing faster. Two passes merged, 23 lines shorter | 3 | 229,762 | 1,158,097 |
+| 4 | Nothing | 3 | 190,910 | 723,022 |
+
+[Log of the run](../results/npu-qwen.json). Three of nine hand-ins were accepted.
+
+- **Fewer steps didn't mean less time.** Round 3 removed over 100 small steps, by its own count, and gained nothing. With
+  fewer still it was 0.91x. Both agents of the last two rounds asked for a report on the layer with 16 tokens, and the loop
+  gave them the one with a single token.
+- **What the loop had wrong.** It crashed on a pass that changes a model's layer, and once more after a hand-in that wasn't
+  fast enough, which lost a verdict. Both hand-ins were judged again. It also picked the same target four times, because a
+  round that only made passes shorter counted as progress. All of that is fixed. No pass was written or fixed by hand.
+
 ### A language model on the NPU
 
 [npu_lm.py](../npu_lm.py) runs a model one step at a time, each layer as its own program. Token vectors are looked up
 outside the NPU. Qwen3.5-0.8B with its real weights read 200 tokens of text, one at a time. The
 reference is tinygrad on the RTX 5060:
 
-| | tinygrad | Intel NPU |
+| | tinygrad | Intel NPU, with the passes |
 |---|---|---|
-| Same likeliest next token | | 193 of 200 |
-| Loss | 2.5227 | 2.5367 |
-| Typical error of the scores | | 3.3% (median), 10.4% (worst) |
+| Same likeliest next token | | 195 of 200 |
+| Loss | 2.5227 | 2.5316 |
+| Typical error of the scores | | 3.3% (median), 10.6% (worst) |
 
-- **It's one text, and it's slow.** Reading takes about 0.8 s per 16 tokens, and preparing the programs a few minutes.
+- **It's one text, and it's slow.** Reading takes about 0.7 s per 16 tokens, and preparing the programs a few minutes.
   The memories go back and forth through files between steps. Nothing about that has been made faster yet.
-- **The agents' pass changes nothing here.** `small_changes` doesn't recognize Qwen's Gated DeltaNet, so the operations
-  are the same with and without it. Its speedup above is for our own small program only.
+- **The passes don't cost accuracy here.** Without them it's 193 of 200, a loss of 2.5367, and 3.3% and 10.4%. In a shorter
+  text read 16 tokens at a time, the typical error goes from 1.6% to 0.3% after 16 tokens and from 3.6% to 0.6% after 48.
 - **Most of the error is from Gated DeltaNet.** With the right input, a softmax attention layer is within 0.1% and a
   Gated DeltaNet layer 0.1% to 2.5% off. The likely reason is that many small numbers in its tables round to 0 in 16
   bits.
@@ -332,7 +379,7 @@ reference is tinygrad on the RTX 5060:
   in a shorter text. Keeping rows apart avoids that.
 
 ```
-python npu_lm.py qwen3.5-0.8b --weights Qwen3.5-0.8B-BF16.gguf --context 256 --text 200
+python npu_lm.py qwen3.5-0.8b --weights Qwen3.5-0.8B-BF16.gguf --context 256 --text 200 --passes
 ```
 
 ## Over time

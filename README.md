@@ -10,7 +10,7 @@ checks and proves optimizations in Lean.
 | Chip | Where it stands |
 |---|---|
 | **GPU,** Intel and NVIDIA | The main target. The agents' passes are tuned, checked and timed here |
-| **NPU,** Intel | Optional and early. Qwen3.5-0.8B runs, but slowly. One pass from the agents, which doesn't change Qwen yet |
+| **NPU,** Intel | Optional and early. Qwen3.5-0.8B runs, but slowly. Two passes from the agents |
 | **CPU** | Tried only: programs compile and run after a [small setup step](docs/SETUP.md), but no pass helps yet |
 
 ```mermaid
@@ -67,11 +67,12 @@ types and 5 new sizes:
 On NVIDIA, PyTorch is faster on 6 of the 9. These are medians of ten starts on the GPU built into a Core Ultra 7 255HX
 and on the RTX 5060. [Every number, and how it was measured](docs/EVALUATION.md)
 
-**On an Intel NPU,** which is optional and early, one pass from the agents makes Gated DeltaNet 1.63x faster than the
-same NPU running plain tinygrad's graph. That's for our own small program: the pass doesn't change anything in Qwen yet.
-Qwen3.5-0.8B itself runs, and on one text it picks the same next token as tinygrad 193 times out of 200. It takes about
-0.8 s per 16 tokens and a few minutes to prepare. Another pass made softmax attention 1.9x faster and was withdrawn, because the
-NPU's own softmax loses accuracy with many keys. [What happened](docs/EVALUATION.md#the-rounds-on-an-intel-npu)
+**On an Intel NPU,** which is optional and early, two passes from the agents cut Qwen3.5-0.8B's time for 16 tokens from
+278 to 162 ms, 1.72x faster than the same NPU running plain tinygrad's graph. A single token gains about 6%. On one text it
+picks the same next token as tinygrad on the RTX 5060 195 times out of 200. That is the time on the chip: copying the model's
+memory between steps makes it about 0.7 s per 16 tokens, and it takes a few minutes to prepare. Another pass made softmax
+attention 1.9x faster and was withdrawn, because the NPU's own softmax loses accuracy with many keys. [What
+happened](docs/EVALUATION.md#the-rounds-on-an-intel-npu)
 
 ## How a round works
 
@@ -149,12 +150,12 @@ loop](docs/SETUP.md)
 ## The compiler
 
 tinygrad lowers Python tensor code to GPU kernels in stages. The passes, in blue, hook in between them. There
-are 13, and one is only for the NPU:
+are 14, and two are only for the NPU:
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 420}}}%%
 flowchart TB
-    A[Attention in Python] -- "graph of the whole computation" --> P1["<b>Rewrite the graph</b><br/>one_kernel, skip_masked, even_sizes,<br/>shared_heads, recurrent, one_token,<br/>small_changes (NPU)"]
+    A[Attention in Python] -- "graph of the whole computation" --> P1["<b>Rewrite the graph</b><br/>one_kernel, skip_masked, even_sizes,<br/>shared_heads, recurrent, one_token,<br/>small_changes, whole_steps (NPU)"]
     P1 -- "kernels, as loops" --> P2["<b>Divide the loops across the GPU</b><br/>growing_length, two_halves, share_reads,<br/>neighbours, intel_matmul"]
     P2 -- "low-level code" --> P3["<b>Change how memory is read</b><br/>block_reads"]
     P3 --> O["GPU code: OpenCL for Intel, PTX for NVIDIA"]

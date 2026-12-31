@@ -91,10 +91,13 @@ def main():
 
 def improve(a):
     import loop
+    import npu
     import programs
 
-    if a.family and (a.family not in programs.FAMILIES or a.chip == "npu"):
-        raise SystemExit(f"--family can be {', '.join(programs.FAMILIES)}, and not on the NPU")
+    if a.family and a.family not in (
+        families := npu.FAMILIES if a.chip == "npu" else programs.FAMILIES
+    ):
+        raise SystemExit(f"On this chip, --family can be {', '.join(families)}")
     loop.refuse_surprise_bills(a.agent, a.allow_api_billing)
     folder = HERE / "work" / (a.run or f"loop-{a.chip}")
     run = loop.Run(

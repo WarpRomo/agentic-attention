@@ -142,6 +142,7 @@ def test_a_program_that_only_translates_without_the_passes_is_wrong(monkeypatch,
 
     one = "one", programs.normal, lambda _: programs.inputs(qkv(6, 2, 4)), False
     monkeypatch.setattr(checks, "everything", lambda *_: [one])
+    monkeypatch.setattr(npu, "LAYERS", [])
     npu.check(Runner(), [])
     assert "0 wrong" in capsys.readouterr().out
     npu.check(Runner(), [Bad])

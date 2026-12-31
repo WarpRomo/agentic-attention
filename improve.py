@@ -51,6 +51,9 @@ says why. One may have fixed what another broke. Use what you like from them, or
 ALMOST = """- `almost/`: these passes with the best change that was sent back, and `almost.md` \
 says why. Use what you like from it, or nothing.
 """
+LEFT = """- `not-accepted/`: unfinished work that the last agent left for you. It never passed the \
+checks. Its lesson says more. Use what you like from it, or nothing.
+"""
 LOOK = """ You can also look first, up to {looks} times: `{command} look {inside} "cached 8 \
 heads"`. It takes words from the name of a check or a practice program (or `random program 123`), \
 checks that with your passes, and shows its kernels with their loops and code, or where it \
@@ -90,14 +93,22 @@ def can_open(chip):
     return subprocess.run(command, capture_output=True).returncode == 0
 
 
+holding = None  # the lock, while we have it
+
+
 @contextlib.contextmanager
 def gpu():
     """One at a time on this computer, also across projects, or they'd slow each other down."""
     path = Path(os.environ.get("GPU_LOCK") or Path.home() / ".cache" / "gpu.lock")
+    global holding
     path.parent.mkdir(exist_ok=True)
     with open(path, "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        yield
+        holding = lock
+        try:
+            yield
+        finally:
+            holding = None
 
 
 MOST = 25  # percent of the GPU that may be in use before we time. An idle desktop shows about 10
@@ -119,13 +130,16 @@ last_quiet = 0.0  # when we last saw a quiet GPU
 def wait_for_quiet(looks=15, pause=2):
     """A game or another program on the same GPU makes every time wrong, so wait until it stops.
 
-    A game uses little for a few seconds now and then, so it has to stay quiet for a while.
+    A game uses little for a few seconds now and then, so it has to stay quiet for a while. That
+    can take hours, so others get the lock meanwhile, for work that a game doesn't disturb.
     """
     global last_quiet
-    seen, told = [], False
+    seen, told, let_go = [], False, False
     need = 1 if time.time() - last_quiet < 20 else looks  # 1 if we have been watching all along
     while len(seen) < need:
         if (use := busy()) is None:
+            if let_go:
+                fcntl.flock(holding, fcntl.LOCK_EX)
             return
         seen = [*seen, use] if use <= MOST else []
         if not seen and not told:
@@ -133,14 +147,23 @@ def wait_for_quiet(looks=15, pause=2):
             print(text + "times would be wrong.", flush=True)
             told = True
         need = need if seen else looks
+        if not seen and holding and not let_go:
+            fcntl.flock(holding, fcntl.LOCK_UN)
+            let_go = True
         if len(seen) < need:
             time.sleep(pause)
+        elif let_go:
+            fcntl.flock(holding, fcntl.LOCK_EX)
+            seen, need, let_go = [], 1, False  # it may have started again while we waited
     last_quiet = time.time()
 
 
-def undisturbed(timing, looks=8, pause=2):
-    """Run timing() on a quiet GPU, and again if another program turns up before it ends."""
+def undisturbed(timing, chip=None, looks=8, pause=2):
+    """Run timing() on a quiet GPU, and again if another program turns up before it ends. How busy
+    the GPU is says nothing about the NPU, so there it just runs."""
     global last_quiet
+    if chip == "NPU":
+        return timing()
     while True:
         wait_for_quiet()
         result, quiet = timing(), 0
@@ -273,6 +296,8 @@ def hand_off(
     """
     run.mkdir(parents=True, exist_ok=True)
     folder = run / f"handoff-{len(list(run.glob('handoff-*'))) + 1:02}"
+    left = sorted(run.glob("handoff-*/lesson.md"))
+    left = left[-1].with_name("not-accepted") if left else folder / "not-accepted"
     tries, hears_back, gets_lessons = SETUPS[setup]
     folder.mkdir()
     shutil.copytree(passes_from, folder / "passes")
@@ -287,6 +312,9 @@ def hand_off(
         said = f"{almost[1]['idea']}\n\n{almost[1]['reason']}\n{almost[1].get('kernels', '')}\n"
         (folder / "almost.md").write_text(said, encoding="utf-8")
         memory += ALMOST
+    if left.is_dir() and gets_lessons:
+        shutil.copytree(left, folder / "not-accepted")
+        memory += LEFT
     if earlier and gets_lessons:
         for i, (tried, record) in enumerate(earlier, 1):
             to = folder / "earlier" / f"{i}"
@@ -318,7 +346,9 @@ def hand_off(
     fill |= dict(or_model=or_model(job["model"]) if job.get("model") else "")
     family = job.get("family")
     fill |= dict(
-        judged=f"{family} programs (`FAMILIES` in `programs.py`)" if family else "practice programs"
+        judged=f"{family} programs (`FAMILIES` in `{'npu' if chip == 'NPU' else 'programs'}.py`)"
+        if family
+        else "practice programs"
     )
     fill |= dict(minutes=30 if job.get("model") else 10)
     can_look = LOOK.format(looks=LOOKS, **fill) if hears_back and chip != "NPU" else ""
@@ -399,7 +429,8 @@ def time_on(chip, after, before, family=None):
     try:
         if chip == "NPU":
             command = ["--passes", str(after), "--test", str(before)]
-            done = undisturbed(lambda: on_npu(command))
+            command += ["--family", family] if family else []
+            done = undisturbed(lambda: on_npu(command), chip)
         else:
             done = undisturbed(lambda: subprocess.run(command, **settings))
     except subprocess.TimeoutExpired:
@@ -571,6 +602,13 @@ def new_kernels(old, new, most=8):
     return "\n".join(text)
 
 
+def most_changed(times, otherwise):
+    """The program whose time changed most, or `otherwise` if no change is above the noise."""
+    by = {name: abs(math.log(x["gain"])) for name, x in times.items()}
+    most = max(by, key=by.get, default=otherwise)
+    return most if by.get(most) else otherwise
+
+
 def explain(folder, record):
     """Time the changed kernels one by one, so the agent can see what helped and what hurt."""
     import loop
@@ -590,8 +628,10 @@ def explain(folder, record):
         parts = {f"Reading {chunk} tokens at once": 0, "Writing a token": 1}
         found = {title: new_kernels(old[i], new[i]) for title, i in parts.items()}
     else:
-        name = job["program"]
-        old, new = (undisturbed(lambda p=p: loop.profile(chip, p, output, name)) for p in sides)
+        name = most_changed(record.get("chips", {}).get(chip, {}), job["program"])
+        old, new = (
+            undisturbed(lambda p=p: loop.profile(chip, p, output, name), chip) for p in sides
+        )
         found = {name: new_kernels(old[name]["steps"], new[name]["steps"])}
     output.unlink()
     return "\n".join(
@@ -615,8 +655,11 @@ def hand_in(folder):
     idea = (folder / "idea.txt").read_text(encoding="utf-8").strip().splitlines()[0]
     record |= dict(number=number, idea=idea, time=time.strftime("%Y-%m-%d %H:%M:%S %z"))
     if record["kind"] in ("slower", "too little gain") and job["tries"] > number:
-        with gpu(), contextlib.suppress(SystemExit):  # it's only extra help
-            record["kernels"] = explain(folder, record)
+        try:
+            with gpu():
+                record["kernels"] = explain(folder, record)
+        except (Exception, SystemExit) as problem:  # it's only extra help, so the verdict stays
+            print(f"The changed steps can't be shown: {problem!r}", file=sys.stderr)
     with open(history, "a", encoding="utf-8") as file:
         file.write(json.dumps(record) + "\n")
     return reply(folder, record)

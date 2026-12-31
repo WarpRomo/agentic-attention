@@ -581,19 +581,62 @@ PRACTICE = {
     "gated-deltanet-token": (programs.gated_deltanet_token, programs.token(1, 16, 128)),
     "gated-deltanet-16": (programs.gated_deltanet, programs.recurrent(1, 16, 16, 128, 128)),
 }
-EXTREME = ("large", "huge", "infinity", "nan", "zeros", "every size", "one large", "overflow")
+# Layers of a real model with random weights, for --family: (model, tokens it reads at once)
+FAMILIES = {
+    "qwen-gated-deltanet": {
+        "qwen-layer-16-tokens": ("qwen3.5-0.8b", 16),
+        "qwen-layer-1-token": ("qwen3.5-0.8b", 1),
+    }
+}
+LAYERS = [("tiny", 1), ("tiny", 8), ("tiny", 16), ("tiny-shared", 13), ("qwen3.5-0.8b", 16)]
+EXTREME = (
+    "large",
+    "huge",
+    "infinity",
+    "nan",
+    "zeros",
+    "every size",
+    "one large",
+    "one ignored",
+    "one enormous",
+    "overflow",
+)
 
 
-def measure(runner, fn, shapes, versions, rounds=15, calls=5):
+def program(runner, name):
+    """(a function from passes to steps, its inputs, the exact answer) for a program that counts."""
+    if name in PRACTICE:
+        fn, shapes = PRACTICE[name]
+        args = programs.inputs(shapes)
+        exact = as_row(tuple_of(fn(*(a.float() for a in args))))
+        return lambda *more: translate(fn, args, *more), [a.numpy() for a in args], exact
+    family = next(x for x in FAMILIES.values() if name in x)
+    return layer(runner, *family[name])
+
+
+def layer(runner, *about, seed=0):
+    """The same for a layer. The exact answer comes from OpenVINO on the CPU, in 32 bits."""
+    import npu_lm
+
+    job, given, weights = npu_lm.one_layer(*about, seed)
+    runner.keep(weights)
+    exact = Runner("CPU")
+    exact.keep(weights)
+    row = as_row(exact(*job(), given)[0])
+    exact.close()
+    return job, given, row
+
+
+def measure(runner, name, versions, rounds=15, calls=5):
     """Like measure.measure: versions take turns in a new order each round. Returns {name: ms} and
     {name: speedup over the first}. A version with a wrong answer isn't timed, it raises."""
-    args = programs.inputs(shapes)
-    given = [a.numpy() for a in args]
-    jobs = {name: translate(fn, args, passes) for name, passes in versions.items()}
-    exact = as_row(tuple_of(fn(*(a.float() for a in args))))
+    translated, given, exact = program(runner, name)
+    jobs = {name: translated(passes) for name, passes in versions.items()}
+    # A layer has a rounding error of its own in 16 bits. A pass may not make it much worse.
+    plain = typical(as_row(runner(*translated(), given)[0]) - exact)
     for name, job in jobs.items():
         found = as_row(runner(*job, given)[0])
-        if not typical(found - exact) < 0.01 * typical(exact):
+        if not typical(found - exact) < max(0.01 * typical(exact), 1.2 * plain):
             raise RuntimeError(f"wrong answers from the version `{name}`")
     times = np.zeros((rounds, len(jobs)))
     for turn in times:
@@ -605,13 +648,13 @@ def measure(runner, fn, shapes, versions, rounds=15, calls=5):
     return dict(zip(jobs, ms.tolist(), strict=True)), dict(zip(jobs, speedup, strict=True))
 
 
-def test(runner, after, before):
+def test(runner, after, before, family=None):
     """The same as improve.test, on the NPU."""
-    result = {}
-    for name, (fn, shapes) in PRACTICE.items():
-        ms, faster = measure(runner, fn, shapes, {"before": before, "after": after, "plain": []})
+    result, counts = {}, FAMILIES[family] if family else PRACTICE
+    for name in counts | PRACTICE:
+        ms, faster = measure(runner, name, {"before": before, "after": after, "plain": []})
         result[name] = {k: round(v, 4) for k, v in ms.items()}
-        result[name]["gain"] = round(faster["after"], 4)
+        result[name] |= dict(gain=round(faster["after"], 4), counts=name in counts)
     print("RESULT " + json.dumps(result))
 
 
@@ -619,18 +662,16 @@ ABOUT_TIMES = """(The times are shares of the real time: operations overlap on t
 All steps, as npu.py translated them.)"""
 
 
-def profile(runner, passes, only=None):
+def profile(runner, passes, only=None, family=None):
     """Time every operation. In the same form as loop.write_profile, so the report is the same.
 
     Operations overlap on the NPU, so their own times add up to far more than the program takes. So
     here each kind gets its share of the program's real time."""
     found = {}
-    for name, (fn, shapes) in PRACTICE.items():
-        if only not in (None, name):
-            continue
-        args, used = programs.inputs(shapes), []
-        given, (steps, outs) = [a.numpy() for a in args], translate(fn, args, passes, used)
-        plain, ours = (runner(*x, given, 20)[1] for x in (translate(fn, args), (steps, outs)))
+    for name in [only] if only else FAMILIES[family] if family else PRACTICE:
+        (translated, given, _), used = program(runner, name), []
+        steps, outs = translated(passes, used)
+        plain, ours = (runner(*x, given, 20)[1] for x in (translated(), (steps, outs)))
         plain = plain if used else ours  # the same program, so a difference is only noise
         runner(steps, outs, given, profile=True)
         code = "\n".join(
@@ -646,6 +687,25 @@ def profile(runner, passes, only=None):
             one |= dict(passes=used, code=f"{ABOUT_TIMES}\n{code}")
         found[name] = dict(plain=plain, steps=list(kinds.values()))
     return found
+
+
+def check_layer(runner, passes, about, seed=0, again=16):
+    """What is wrong with a layer's answers with these passes, or None. How far off a layer is in 16
+    bits is partly luck. So if one input fails by that alone, new ones are judged together."""
+    import checks
+
+    def draw(seed):
+        translated, given, exact = layer(runner, *about, seed=seed)
+        return [as_row(runner(*translated(p), given)[0]) for p in (passes, ())] + [exact]
+
+    try:
+        problem = checks.wrong(*draw(seed))
+        if problem and "off by" in problem:
+            rows = [draw(seed + 1 + i) for i in range(again)]
+            problem = checks.wrong(*(np.concatenate(x) for x in zip(*rows, strict=True)))
+    except (NotImplementedError, KeyError, RuntimeError) as failed:
+        problem = str(failed)[:600]
+    return problem
 
 
 def check(runner, passes, randoms=40, seed=0, part=1, parts=1):
@@ -696,6 +756,14 @@ def check(runner, passes, randoms=40, seed=0, part=1, parts=1):
         else:
             without["extreme" if any(x in name for x in EXTREME) else "ordinary"] += 1
             print(f"NPU    {name}: {problems[-1]}", flush=True)
+    for i, about in enumerate(LAYERS):
+        if i % parts != part - 1:
+            continue
+        name = f"a Gated DeltaNet layer of {about[0]} with {about[1]} tokens"
+        problem = check_layer(runner, passes, about, seed)
+        right, wrong = right + (problem is None), wrong + (problem is not None)
+        if problem:
+            print(f"WRONG  {name}: {problem}", flush=True)
     print(f"CHECKED {right + wrong + sum(without.values())} on the NPU, {wrong} wrong")
     print(f"{right} right. Also wrong without passes: {without['ordinary']} with ordinary numbers,")
     print(f"{without['extreme']} with extreme ones. Not translated: {skipped}")
@@ -714,15 +782,17 @@ def main():
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--part", default="1/1", help="with --check: 2/4 does the second quarter")
     parser.add_argument("--test", type=Path, help="for the loop: time against these passes")
+    parser.add_argument("--family", choices=list(FAMILIES), help="for the loop: what counts")
     parser.add_argument("--profile", type=Path, help="for the loop: a file for the times")
     a = parser.parse_args()
     runner, passes = Runner(a.device), compiler.saved(a.passes)
     if a.check:
         check(runner, passes, a.random, a.seed, *map(int, a.part.split("/")))
     elif a.test:
-        test(runner, passes, compiler.saved(a.test))
+        test(runner, passes, compiler.saved(a.test), a.family)
     elif a.profile:
-        a.profile.write_text(json.dumps(profile(runner, passes, *a.programs)), encoding="utf-8")
+        found = profile(runner, passes, *a.programs, family=a.family)
+        a.profile.write_text(json.dumps(found), encoding="utf-8")
     else:
         show(runner, passes, a.programs, a.calls)
     runner.close()

@@ -1,0 +1,365 @@
+{
+ "chip": "NPU",
+ "family": "qwen-gated-deltanet",
+ "agent": "harness",
+ "limits": {
+  "rounds": 4,
+  "max_tokens": 2000000,
+  "minutes": 180.0,
+  "patience": 2
+ },
+ "stopped": "4 rounds done",
+ "finished": "2026-12-31 11:03:12 -0800",
+ "total": {
+  "rounds": 4,
+  "rounds_accepted": 3,
+  "tries": 9,
+  "tries_accepted": 3,
+  "sent_back": {
+   "wrong answers": 2,
+   "too little gain": 2,
+   "slower": 2
+  },
+  "tokens": 814017,
+  "cache_reads": 0,
+  "dollars_estimate": 0.0,
+  "tokens_exact": null
+ },
+ "what_tokens_include": "What the user's own coding agent reported for each subagent. How it counts isn't known. A round's transcript has a second count from the subagent's log, if there is one. Tokens spent outside the loop, for example on building it, are not included.",
+ "human_steps": [
+  {
+   "time": "2026-12-31 05:50:23 -0800",
+   "what": "started the run"
+  },
+  {
+   "time": "2026-12-31 06:45:04 -0800",
+   "what": "judged handoff-01, hand-in 1, again: npu_lm.py crashed on any pass that changes a model layer, which wasn't the agent's fault"
+  },
+  {
+   "time": "2026-12-31 09:17:35 -0800",
+   "what": "fixed the loop: showing changed steps crashed for a family on the NPU, and hand-in 1 of handoff-03 lost its verdict. It is handed in again, not counted twice"
+  },
+  {
+   "time": "2026-12-31 10:18:36 -0800",
+   "what": "a hand-in that is sent back for speed now shows the steps of the program that changed most, not always of the target. The agent of handoff-03 pointed this out"
+  }
+ ],
+ "broken_at_start": {},
+ "speed_at_start": 0.9971,
+ "model": {
+  "model": null,
+  "default_speed": null,
+  "plain_speed": null,
+  "speed": null
+ },
+ "rounds": [
+  {
+   "round": 1,
+   "target": "qwen-layer-1-token",
+   "why": "Multiply takes 2.00 ms, all of plain tinygrad 3.50",
+   "accepted": true,
+   "kind": "accepted",
+   "reason": "Accepted.\nNPU  qwen-layer-16-tokens       12.98 ms -> 8.44 ms  1.535x\nNPU  qwen-layer-1-token          2.97 ms -> 2.93 ms  1.014x\nNPU  normal                     17.26 ms -> 17.25 ms  1.000x\nNPU  causal                     20.31 ms -> 20.39 ms  1.000x\nNPU  linear                      2.68 ms -> 2.67 ms  1.000x\nNPU  gated-deltanet-token        0.64 ms -> 0.65 ms  1.000x\nNPU  gated-deltanet-16           6.33 ms -> 6.32 ms  1.002x",
+   "idea": "Recognise model-style norms in recurrent memory; sigmoid as one native operation",
+   "kept": "handoff-01/try-1",
+   "over_plain": 1.248,
+   "gain": 1.248,
+   "model_result": null,
+   "tries": [
+    {
+     "number": 1,
+     "idea": "Recognise model-style norms in recurrent memory; sigmoid as one native operation",
+     "accepted": true,
+     "kind": "accepted",
+     "reason": "Accepted.\nNPU  qwen-layer-16-tokens       12.98 ms -> 8.44 ms  1.535x\nNPU  qwen-layer-1-token          2.97 ms -> 2.93 ms  1.014x\nNPU  normal                     17.26 ms -> 17.25 ms  1.000x\nNPU  causal                     20.31 ms -> 20.39 ms  1.000x\nNPU  linear                      2.68 ms -> 2.67 ms  1.000x\nNPU  gated-deltanet-token        0.64 ms -> 0.65 ms  1.000x\nNPU  gated-deltanet-16           6.33 ms -> 6.32 ms  1.002x",
+     "speedup": {
+      "NPU": 1.248
+     },
+     "over_plain": {
+      "NPU": 1.248
+     },
+     "checks": {
+      "first_random_program": 916505,
+      "count": {
+       "NPU": 288
+      }
+     },
+     "time": "2026-12-31 06:32:09 -0800"
+    }
+   ],
+   "sessions": 0,
+   "used": {
+    "tokens": 202867,
+    "cache_reads": 0,
+    "dollars_estimate": 0.0,
+    "known": true,
+    "exact": true,
+    "transcript": {
+     "tokens": 550563,
+     "cache_reads": 2760559,
+     "dollars_estimate": 0.0,
+     "known": true,
+     "exact": false
+    },
+    "looked": []
+   },
+   "began": "2026-12-31 06:16:26 -0800",
+   "ended": "2026-12-31 06:45:40 -0800",
+   "lesson": "- *Recognise norms as language models write them* (`small_changes`, NPU, `graph`). `qwen-layer-16-tokens` went from 12.98 to 8.44 ms (1.535x). `divided_by_its_size` rejected Qwen's rows: their norm uses a mean (a multiply and a second `RECIP`), and numbers and reshapes come after it. It now allows multiplies by positive numbers inside, ignores `RECIP` of a number, and looks through constant factors. Both changes were handed in together, once. I credit this one because the 1-token layer, which only `whole_sigmoid` can change, hardly moved, but that split is a guess.\n- *Sigmoid as one native operation* (`whole_sigmoid`, NPU, `graph`) is right, but its gain is unproven. `inside` finds `1 / (1 + 2 ** (x * -1 / log(2)))` and `Ops.NATIVE` \"sigmoid\" replaces it. `qwen-layer-1-token` went from 2.97 to 2.93 ms (1.014x), which may be noise, and `gated-deltanet-16` got 1.002x. So removing small steps barely helps, as an earlier lesson found. If lines matter, test removing this pass. Its name must sort after `small_changes`, whose `positive` looks for the plain steps.\n- *One token is still open* (2.93 ms). `small_changes` needs 2 or more changes. Not tried: allowing 1, reading the old table for `k` and `q` in one multiply, and handling both reads in the `waiting` loop. I expected little: the similar `gated-deltanet-token` takes only 0.65 ms in total. My guess is that most of the time goes to fetching about 43 MB of 16-bit weights (counted from their sizes, not measured), which a pass can't shrink without changing answers. The report's 57% for `Multiply` didn't point to savings.\n- *Check first whether an existing pass really fires on the model's layer.* The practice program and the model write the same maths differently, and the report's \"left it alone\" shows it. Compare each condition with `llm/model.py` and `mixin/op.py` in tinygrad's source. Not tried: native operations for softplus or the norms, and a new profile of the 16-token layer, so what limits its 8.44 ms is unknown. The first hand-in crashed because of a bug in `npu_lm.py`, now fixed, not because of the passes.",
+   "speed_after": 1.244
+  },
+  {
+   "round": 2,
+   "target": "qwen-layer-1-token",
+   "why": "Multiply takes 2.31 ms, all of plain tinygrad 4.97",
+   "accepted": true,
+   "kind": "accepted",
+   "reason": "Accepted.\nNPU  qwen-layer-16-tokens        8.61 ms -> 6.83 ms  1.259x\nNPU  qwen-layer-1-token          2.87 ms -> 2.61 ms  1.099x\nNPU  normal                     17.87 ms -> 17.93 ms  1.000x\nNPU  causal                     21.12 ms -> 21.13 ms  1.000x\nNPU  linear                      2.66 ms -> 2.66 ms  1.000x\nNPU  gated-deltanet-token        0.60 ms -> 0.64 ms  1.000x\nNPU  gated-deltanet-16           6.34 ms -> 6.34 ms  1.000x",
+   "idea": "Find norm sizes with the chip's own abs and divide, fewer dependent steps",
+   "kept": "handoff-02/try-2",
+   "over_plain": 1.4808,
+   "gain": 1.1764,
+   "model_result": null,
+   "tries": [
+    {
+     "number": 1,
+     "idea": "Write norms and softplus with the chip's own operations, fewer dependent steps",
+     "accepted": false,
+     "kind": "wrong answers",
+     "reason": "Wrong on NPU in 1 checks (see checks.py):\na Gated DeltaNet layer of qwen3.5-0.8b with 16 tokens: at worst off by 0.0437, and plain tinygrad by 0.0102",
+     "checks": {
+      "first_random_program": 751173,
+      "count": {
+       "NPU": 288
+      }
+     },
+     "time": "2026-12-31 07:43:43 -0800"
+    },
+    {
+     "number": 2,
+     "idea": "Find norm sizes with the chip's own abs and divide, fewer dependent steps",
+     "accepted": true,
+     "kind": "accepted",
+     "reason": "Accepted.\nNPU  qwen-layer-16-tokens        8.61 ms -> 6.83 ms  1.259x\nNPU  qwen-layer-1-token          2.87 ms -> 2.61 ms  1.099x\nNPU  normal                     17.87 ms -> 17.93 ms  1.000x\nNPU  causal                     21.12 ms -> 21.13 ms  1.000x\nNPU  linear                      2.66 ms -> 2.66 ms  1.000x\nNPU  gated-deltanet-token        0.60 ms -> 0.64 ms  1.000x\nNPU  gated-deltanet-16           6.34 ms -> 6.34 ms  1.000x",
+     "speedup": {
+      "NPU": 1.1764
+     },
+     "over_plain": {
+      "NPU": 1.4808
+     },
+     "checks": {
+      "first_random_program": 413639,
+      "count": {
+       "NPU": 288
+      }
+     },
+     "time": "2026-12-31 08:19:34 -0800"
+    }
+   ],
+   "sessions": 0,
+   "used": {
+    "tokens": 190478,
+    "cache_reads": 0,
+    "dollars_estimate": 0.0,
+    "known": true,
+    "exact": true,
+    "transcript": {
+     "tokens": 531676,
+     "cache_reads": 1863598,
+     "dollars_estimate": 0.0,
+     "known": true,
+     "exact": false
+    },
+    "looked": []
+   },
+   "began": "2026-12-31 07:33:08 -0800",
+   "ended": "2026-12-31 08:20:02 -0800",
+   "lesson": "- *Norm sizes with the NPU's own abs and divide* (`whole_norm`, NPU, `graph`, accepted). `qwen-layer-16-tokens` went from 8.61 to 6.83 ms (1.26x), `qwen-layer-1-token` from 2.87 to 2.61 (1.10x). `npu.py`'s `sizes_in_16_bits` rewrites each `sqrt(mean(x * x) + tiny)` after all passes, with abs as six steps. The pass writes that size first, with `Ops.NATIVE` \"abs\" and \"divide\", so `npu.py` no longer matches it. So also look at what `npu.py` adds after the passes. Why it helps is a guess: fewer steps waiting for each other. Abs and divide weren't timed apart.\n- *A first version failed one check*: the 16-token Qwen layer was at worst off by 0.0437 (plain 0.0102). It had two more changes: softplus as `max(x, 0) + softplus(-abs(x))` with the native operation, and answers as `small / sqrt(...)` instead of `x * (1 / size)`. I dropped both together, so which one broke it is unknown. I suspect Intel's softplus, because its error would grow with every fade of the memory. No speed was measured. The code is in `try-1`; try one change at a time.\n- *Not tried: a lighter `waiting` loop in `small_changes`* (`rewrite`). Each token does abs, a comparison and a `where` only for infinite columns. Adding `parts * column` directly and putting NaN in once, after the loop, would save about 45 steps for 16 tokens. By reasoning only: if each token reads the row it writes, and subtracts what it read, everything two or more tokens after an infinite column is NaN. With adding instead of subtracting that isn't true, so check the sign first.\n- *Also open*: norms without a mean (`x / sqrt(sum(x * x) + tiny)`, as in `gated-deltanet-16`) aren't touched. `npu.py` doesn't scale those, so this pass would add steps there. `exp` is still written as two multiplies and an exp; a native one is untested. The report's `Multiply` (64%) again didn't say where the time was. Counting steps per norm did.",
+   "speed_after": 1.464
+  },
+  {
+   "round": 3,
+   "target": "qwen-layer-1-token",
+   "why": "Multiply takes 2.13 ms, all of plain tinygrad 5.12",
+   "accepted": true,
+   "kind": "accepted",
+   "reason": "Accepted.\nNPU  qwen-layer-16-tokens        6.85 ms -> 6.84 ms  1.000x\nNPU  qwen-layer-1-token          2.59 ms -> 2.60 ms  1.000x\nNPU  normal                     17.53 ms -> 17.41 ms  1.000x\nNPU  causal                     20.54 ms -> 20.57 ms  1.000x\nNPU  linear                      2.63 ms -> 2.64 ms  1.000x\nNPU  gated-deltanet-token        0.62 ms -> 0.64 ms  1.000x\nNPU  gated-deltanet-16           6.32 ms -> 6.33 ms  1.000x",
+   "idea": "Merge whole_norm and whole_sigmoid into one pass, same program, fewer lines",
+   "kept": "handoff-03/try-3",
+   "over_plain": 1.4496,
+   "gain": 1.0,
+   "model_result": null,
+   "tries": [
+    {
+     "number": 1,
+     "idea": "Invert the small table between tokens, not a step per token; shorter softplus",
+     "accepted": false,
+     "kind": "too little gain",
+     "reason": "Not enough gain: 0.995x on average, and it needs 1.03x.\nNPU  qwen-layer-16-tokens        6.79 ms -> 6.86 ms  0.986x\nNPU  qwen-layer-1-token          2.60 ms -> 2.60 ms  1.004x\nNPU  normal                     17.33 ms -> 17.28 ms  1.000x\nNPU  causal                     20.42 ms -> 20.34 ms  1.000x\nNPU  linear                      2.60 ms -> 2.61 ms  1.000x\nNPU  gated-deltanet-token        0.62 ms -> 0.62 ms  1.000x\nNPU  gated-deltanet-16           6.33 ms -> 6.40 ms  0.987x",
+     "speedup": {
+      "NPU": 0.995
+     },
+     "over_plain": {
+      "NPU": 1.4516
+     },
+     "checks": {
+      "first_random_program": 982726,
+      "count": {
+       "NPU": 288
+      }
+     },
+     "time": "2026-12-31 09:29:48 -0800"
+    },
+    {
+     "number": 2,
+     "idea": "Solve all recurrent columns together, with far fewer full-table steps for infinities",
+     "accepted": false,
+     "kind": "slower",
+     "reason": "Something got slower: qwen-layer-16-tokens on NPU: 0.907x, and the limit is 0.97x, gated-deltanet-16 on NPU: 0.916x, and the limit is 0.97x.\nNPU  qwen-layer-16-tokens        6.82 ms -> 7.50 ms  0.907x\nNPU  qwen-layer-1-token          2.58 ms -> 2.58 ms  1.000x\nNPU  normal                     17.34 ms -> 17.27 ms  1.000x\nNPU  causal                     20.37 ms -> 20.32 ms  1.000x\nNPU  linear                      2.60 ms -> 2.59 ms  1.000x\nNPU  gated-deltanet-token        0.61 ms -> 0.61 ms  1.000x\nNPU  gated-deltanet-16           6.33 ms -> 6.93 ms  0.916x",
+     "speedup": {
+      "NPU": 0.9525
+     },
+     "over_plain": {
+      "NPU": 1.3893
+     },
+     "checks": {
+      "first_random_program": 372524,
+      "count": {
+       "NPU": 288
+      }
+     },
+     "time": "2026-12-31 09:42:22 -0800"
+    },
+    {
+     "number": 3,
+     "idea": "Merge whole_norm and whole_sigmoid into one pass, same program, fewer lines",
+     "accepted": true,
+     "kind": "accepted",
+     "reason": "Accepted.\nNPU  qwen-layer-16-tokens        6.85 ms -> 6.84 ms  1.000x\nNPU  qwen-layer-1-token          2.59 ms -> 2.60 ms  1.000x\nNPU  normal                     17.53 ms -> 17.41 ms  1.000x\nNPU  causal                     20.54 ms -> 20.57 ms  1.000x\nNPU  linear                      2.63 ms -> 2.64 ms  1.000x\nNPU  gated-deltanet-token        0.62 ms -> 0.64 ms  1.000x\nNPU  gated-deltanet-16           6.32 ms -> 6.33 ms  1.000x",
+     "speedup": {
+      "NPU": 1.0
+     },
+     "over_plain": {
+      "NPU": 1.4496
+     },
+     "checks": {
+      "first_random_program": 800585,
+      "count": {
+       "NPU": 288
+      }
+     },
+     "time": "2026-12-31 10:17:09 -0800"
+    }
+   ],
+   "sessions": 0,
+   "used": {
+    "tokens": 229762,
+    "cache_reads": 0,
+    "dollars_estimate": 0.0,
+    "known": true,
+    "exact": true,
+    "transcript": {
+     "tokens": 1158097,
+     "cache_reads": 4288797,
+     "dollars_estimate": 0.0,
+     "known": true,
+     "exact": false
+    },
+    "looked": []
+   },
+   "began": "2026-12-31 08:24:11 -0800",
+   "ended": "2026-12-31 10:18:37 -0800",
+   "lesson": "- *Accepted: only a merge, no speedup* (`whole_steps`, NPU, `graph`): `whole_norm` and `whole_sigmoid` in one walk over the graph, 23 lines fewer. It was meant to build the same program, not a faster one. `small_changes` is unchanged. Every program stayed at 1.000x.\n- *Replacing the loop over tokens in `small_changes` gained nothing* (`try-1`, right answers): `qwen-layer-16-tokens` 6.79 -> 6.86 ms, `gated-deltanet-16` 6.33 -> 6.40. All columns are `inverse(1 + L) @ start`, with L tokens x tokens, inverted by joining blocks of 1, 2, 4, 8 (`solve`). It removes over 100 small dependent steps (my count) but adds about 8 small matrix multiplies. Either both cost the same, or neither is the main cost. The same try wrote softplus as `max(x, 0) - log(sigmoid(abs(x)))`: right, but `qwen-layer-1-token` stayed at 2.60 ms.\n- *Fewer steps for infinities was slower* (`try-2`): 7.50 ms against 6.82 (0.907x), and 0.916x on `gated-deltanet-16`. After an infinite column everything later is NaN, so three matrix multiplies and many comparisons can go. It kept the inversion and added a clamp and a sum over `sign(q) * sign(k)`. Which of these cost the time is unknown. It also only fits memories that correct their own row, so other recurrent programs would lose their speedup.\n- *Get a profile of `gated-deltanet-16` or the 16-token layer before touching `small_changes` again.* Counting steps misled me twice, and the report and hand-ins only list steps of the 1-token layer. Not tried: the infinity rule of `try-2` with the old loop, joining `old @ asked` and `asked @ keys` in one multiply, cheaper `faded` tables, or allowing one token.",
+   "speed_after": 1.464
+  },
+  {
+   "round": 4,
+   "target": "qwen-layer-1-token",
+   "why": "Multiply takes 2.08 ms, all of plain tinygrad 5.21",
+   "accepted": false,
+   "kind": "too little gain",
+   "reason": "Not enough gain: 0.989x on average, and it needs 1.03x.\nNPU  qwen-layer-16-tokens        6.79 ms -> 6.95 ms  0.979x\nNPU  qwen-layer-1-token          2.58 ms -> 2.59 ms  1.000x\nNPU  normal                     17.28 ms -> 17.35 ms  1.000x\nNPU  causal                     20.59 ms -> 20.55 ms  1.000x\nNPU  linear                      2.61 ms -> 2.61 ms  1.000x\nNPU  gated-deltanet-token        0.63 ms -> 0.64 ms  1.000x\nNPU  gated-deltanet-16           6.32 ms -> 6.31 ms  1.003x",
+   "idea": "Prepare all memory readings in one go: one fades table, fewer steps",
+   "kept": null,
+   "over_plain": 1.4466,
+   "gain": 0.9894,
+   "model_result": null,
+   "tries": [
+    {
+     "number": 1,
+     "idea": "Read the old memory once for one token; repair infinities in one multiply",
+     "accepted": false,
+     "kind": "slower",
+     "reason": "Something got slower: qwen-layer-1-token on NPU: 0.948x, and the limit is 0.97x.\nNPU  qwen-layer-16-tokens        6.72 ms -> 6.71 ms  1.000x\nNPU  qwen-layer-1-token          2.59 ms -> 2.74 ms  0.948x\nNPU  normal                     17.22 ms -> 17.23 ms  1.000x\nNPU  causal                     20.43 ms -> 20.54 ms  1.000x\nNPU  linear                      2.65 ms -> 2.65 ms  1.000x\nNPU  gated-deltanet-token        0.62 ms -> 0.62 ms  1.000x\nNPU  gated-deltanet-16           6.32 ms -> 6.31 ms  1.000x",
+     "speedup": {
+      "NPU": 0.974
+     },
+     "over_plain": {
+      "NPU": 1.4309
+     },
+     "checks": {
+      "first_random_program": 112996,
+      "count": {
+       "NPU": 288
+      }
+     },
+     "time": "2026-12-31 10:30:34 -0800"
+    },
+    {
+     "number": 2,
+     "idea": "Add each new column to all later readings; no separate infinity repair",
+     "accepted": false,
+     "kind": "wrong answers",
+     "reason": "Wrong on NPU in 2 checks (see checks.py):\na Gated DeltaNet layer of tiny-shared with 13 tokens: RuntimeError: Exception from src\\inference\\src\\cpp\\core.cpp:120:\na Gated DeltaNet layer of qwen3.5-0.8b with 16 tokens: at worst off by 0.0551, and plain tinygrad by 0.00853",
+     "checks": {
+      "first_random_program": 232990,
+      "count": {
+       "NPU": 288
+      }
+     },
+     "time": "2026-12-31 10:38:06 -0800"
+    },
+    {
+     "number": 3,
+     "idea": "Prepare all memory readings in one go: one fades table, fewer steps",
+     "accepted": false,
+     "kind": "too little gain",
+     "reason": "Not enough gain: 0.989x on average, and it needs 1.03x.\nNPU  qwen-layer-16-tokens        6.79 ms -> 6.95 ms  0.979x\nNPU  qwen-layer-1-token          2.58 ms -> 2.59 ms  1.000x\nNPU  normal                     17.28 ms -> 17.35 ms  1.000x\nNPU  causal                     20.59 ms -> 20.55 ms  1.000x\nNPU  linear                      2.61 ms -> 2.61 ms  1.000x\nNPU  gated-deltanet-token        0.63 ms -> 0.64 ms  1.000x\nNPU  gated-deltanet-16           6.32 ms -> 6.31 ms  1.003x",
+     "speedup": {
+      "NPU": 0.9894
+     },
+     "over_plain": {
+      "NPU": 1.4466
+     },
+     "checks": {
+      "first_random_program": 775565,
+      "count": {
+       "NPU": 288
+      }
+     },
+     "time": "2026-12-31 11:02:13 -0800"
+    }
+   ],
+   "sessions": 0,
+   "used": {
+    "tokens": 190910,
+    "cache_reads": 0,
+    "dollars_estimate": 0.0,
+    "known": true,
+    "exact": true,
+    "transcript": {
+     "tokens": 723022,
+     "cache_reads": 2916716,
+     "dollars_estimate": 0.0,
+     "known": true,
+     "exact": false
+    },
+    "looked": []
+   },
+   "began": "2026-12-31 10:21:33 -0800",
+   "ended": "2026-12-31 11:03:12 -0800",
+   "lesson": "- *Nothing accepted; three rewrites of `small_changes` (`rewrite`, NPU, `graph`) gained nothing.* One token (`try-1`): allowing `count == 1`, reading the old table for `k` and `q` in one multiply, with both reads in the `waiting` loop, was slower: `qwen-layer-1-token` 2.59 -> 2.74 ms (0.948x). It saves one full-table multiply and the wait for the new table, but adds fades, sign and infinity steps. My guess is that those cost more. Not tried: one token without the generic fade tables.\n- *Merging small matrix multiplies is worth nothing* (`try-1`, `multiply_at_once`). The three for infinities in the `later` part became one, with the left tables on the diagonal of a larger one. Answers were right; `qwen-layer-16-tokens` stayed at 6.72 ms (1.000x) and `gated-deltanet-16` at 6.32 (1.001x). One `faded` table for all readings instead of three (`try-3`, 11 lines fewer, right answers) gave 0.979x and 1.003x, so it wasn't accepted. I don't know why the layer lost 2%. `try-3` also changed `same_sign`, and these weren't timed apart.\n- *Putting the answers in the `waiting` loop too was wrong* (`try-2`, not timed). It removes the `later` part (17 lines). All rows were sorted by time with a native `gather`, and each new column was added to all later rows. The 16-token Qwen layer was at worst off by 0.0551 (plain 0.0085), and `tiny-shared` with 13 tokens stopped with an OpenVINO exception, whose text was cut off. Adding up 16 times in 16 bits, instead of in one matrix multiply, is my guess for the error. The `gather` is my guess for the exception. Neither was tested.\n- *Stop changing `small_changes` without a profile.* `gated-deltanet-16` stayed at 6.31 ms in both timed tries, as it nearly did when an earlier agent replaced the token loop. So the time is probably in something none of us changed: maybe reading the old table (`old @ asked`), making the new one, or cutting and stacking rows. That is a guess. The hand-in only lists steps for `qwen-layer-1-token`; a report made for `gated-deltanet-16` or `qwen-layer-16-tokens` would settle it. Also not tried: timing `whole_steps` without its sigmoid half, to save lines.",
+   "speed_after": 1.464
+  }
+ ]
+}
