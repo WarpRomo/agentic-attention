@@ -61,6 +61,13 @@ each](EVALUATION.md#the-rounds-on-qwen)):
 | [two_halves](../passes/two_halves.py) | 182 | 6 | Splits 32-bit activations into two 16-bit parts, for the matrix units | reading 1.24x |
 | [one_token](../passes/one_token.py) | 101 | 7 | Fuses norms and gates into the next matmul, for fewer launches per written token | writing 1.09x |
 
+**From the rounds on the Intel NPU.** It has no kernels to change, so this pass rewrites the graph before Intel's
+compiler gets it:
+
+| Pass | Lines | What it does | Gain |
+|---|---|---|---|
+| [small_changes](../passes/small_changes.py) | 294 | Gated DeltaNet: keeps the old state and a short list of changes, in place of rewriting the state for every token | 1.63x on 16 tokens, nothing elsewhere |
+
 **Why `recurrent` helped so much.** For every few tokens, tinygrad started a new kernel that worked out the state again
 from the first token. That made the work grow with the square of the chunk size, and chunks of 32 or more didn't compile
 in two minutes. One kernel that walks through the tokens does each update once. About 1.8x of its gain is at 16 tokens at

@@ -1,0 +1,277 @@
+{
+ "chip": "NPU",
+ "agent": "harness",
+ "limits": {
+  "rounds": 3,
+  "max_tokens": 800000,
+  "minutes": 90,
+  "patience": 2
+ },
+ "stopped": "3 rounds done",
+ "finished": "2026-12-30 21:30:48 -0800",
+ "total": {
+  "rounds": 3,
+  "rounds_accepted": 1,
+  "tries": 7,
+  "tries_accepted": 1,
+  "sent_back": {
+   "wrong answers": 5,
+   "slower": 1
+  },
+  "tokens": 514221,
+  "cache_reads": 0,
+  "dollars_estimate": 0.0,
+  "tokens_exact": null
+ },
+ "what_tokens_include": "What the user's own coding agent reported for each subagent. How it counts isn't known. A round's transcript has a second count from the subagent's log, if there is one. Tokens spent outside the loop, for example on building it, are not included.",
+ "human_steps": [
+  {
+   "time": "2026-12-30 20:18:29 -0800",
+   "what": "started the run"
+  },
+  {
+   "time": "2026-12-30 20:44:46 -0800",
+   "what": "after round 1, changed the loop: a repair round now passes on every repair that was sent back, errors from OpenVINO are no longer cut off, and a check was added for an infinity in the same place of k and v, a gap the agent reported"
+  },
+  {
+   "time": "2026-12-30 21:12:21 -0800",
+   "what": "after round 2, changed the loop: a repair may now cost speed, as long as no program gets slower than plain tinygrad. Before, it was compared with the passes that give wrong answers. Added a check for the gap in sliding windows that round 2 reported, so the start is checked again. One last repair round"
+  },
+  {
+   "time": "2026-12-30 21:12:28 -0800",
+   "what": "round 2 isn't counted as a round without a gain, because its answers were right and the loop compared its speed with passes that give wrong answers",
+   "skip": 2
+  },
+  {
+   "time": "2026-12-30 22:28:03 -0800",
+   "what": "after round 3, found that a program which only translates without the passes was skipped, not counted as wrong. That hid 44 programs from the wider check of the accepted passes, and some from round 3's own check. It counts as wrong now, and the translation knows the memory under an input. With both, the same passes get every check right: 0 of 741 wrong. No pass was touched"
+  }
+ ],
+ "broken_at_start": {
+  "NPU": 3
+ },
+ "speed_at_start": 1.4718,
+ "model": {
+  "model": null,
+  "default_speed": null,
+  "plain_speed": null,
+  "speed": null
+ },
+ "rounds": [
+  {
+   "round": 1,
+   "target": "broken checks",
+   "why": "2 checks fail",
+   "accepted": false,
+   "kind": "wrong answers",
+   "reason": "Wrong on NPU in 2 checks (see checks.py):\nprefix, batch 1, 16 queries, 16 keys: it stopped with RuntimeError: Exception from src\\inference\\src\\cpp\\core.cpp:120:\nrandom program 418159 (prefix, queries (2, 4, 16, 16), keys (2, 4, 16, 16), 16 bits, large): it stopped with RuntimeError: Exception from src\\inference\\src\\cpp\\core.cpp:120:",
+   "idea": "Infinite values stay infinite when weights round to 0 or signs agree",
+   "kept": null,
+   "over_plain": null,
+   "gain": null,
+   "model_result": null,
+   "tries": [
+    {
+     "number": 1,
+     "idea": "Infinite values stay infinite when weights round to 0 or signs agree",
+     "accepted": false,
+     "kind": "wrong answers",
+     "reason": "Wrong on NPU in 1 checks (see checks.py):\nrecurrent memory read with one sign, infinity in v: 1 of 2560 values: 65504.0, not inf (exact: inf)",
+     "checks": {
+      "first_random_program": 470137,
+      "count": {
+       "NPU": 255
+      }
+     },
+     "time": "2026-12-30 20:32:49 -0800"
+    },
+    {
+     "number": 2,
+     "idea": "Infinite values stay infinite when weights round to 0 or signs agree",
+     "accepted": false,
+     "kind": "wrong answers",
+     "reason": "Wrong on NPU in 3 checks (see checks.py):\ngated-deltanet-8, infinity in v: 5 of 2560 values: 0.05615234375, not nan (exact: nan)\ngated-deltanet-8, nan in v: 5 of 2560 values: 0.05615234375, not nan (exact: nan)\nrecurrent memory read with one sign, infinity in v: 5 of 2560 values: 10000.0, not inf (exact: inf)",
+     "checks": {
+      "first_random_program": 422106,
+      "count": {
+       "NPU": 250
+      }
+     },
+     "time": "2026-12-30 20:35:36 -0800"
+    },
+    {
+     "number": 3,
+     "idea": "Infinite values stay infinite when weights round to 0 or signs agree",
+     "accepted": false,
+     "kind": "wrong answers",
+     "reason": "Wrong on NPU in 2 checks (see checks.py):\nprefix, batch 1, 16 queries, 16 keys: it stopped with RuntimeError: Exception from src\\inference\\src\\cpp\\core.cpp:120:\nrandom program 418159 (prefix, queries (2, 4, 16, 16), keys (2, 4, 16, 16), 16 bits, large): it stopped with RuntimeError: Exception from src\\inference\\src\\cpp\\core.cpp:120:",
+     "checks": {
+      "first_random_program": 418138,
+      "count": {
+       "NPU": 255
+      }
+     },
+     "time": "2026-12-30 20:41:55 -0800"
+    }
+   ],
+   "sessions": 0,
+   "used": {
+    "tokens": 193915,
+    "cache_reads": 0,
+    "dollars_estimate": 0.0,
+    "known": true,
+    "exact": true,
+    "transcript": {
+     "tokens": 259691,
+     "cache_reads": 2796236,
+     "dollars_estimate": 0.0,
+     "known": true,
+     "exact": false
+    },
+    "looked": []
+   },
+   "began": "2026-12-30 20:22:58 -0800",
+   "ended": "2026-12-30 20:44:47 -0800",
+   "lesson": "- *Not accepted, but both broken checks are fixed; start from this mix.* `native_softmax.py` from `try-1` (same in `try-2`) had no failures in either run, and `small_changes.py` from `try-3` had none in its run. The two were never handed in together, and nothing was ever timed, so speed is unknown. Try 3 failed only because I rewrote `native_softmax` to save time.\n- *Tiny softmax weights* (`native_softmax`, `graph`). Weights below 2 ** -14 become 0, and 0 * infinity is NaN. Fix: also sum `v` with equal weights for all keys the mask shows (`visible` reads that from the formula), and use that where it's infinite. `try-1` does a second matrix multiply with the mask, which may slow `causal` (a guess). Gap: a key and its `v` both infinite should give NaN.\n- *Infinite columns with one sign* (`small_changes`, `graph`). `sign(a) @ sign(b).T` equals the row length only if all products are positive. Intel's compiler turned a 32-bit constant infinity into 65504, and 1 / 0 into 10000. So `rewrite` takes the infinity from the column itself (`top`). NaN as a constant worked. OpenVINO's `sign` and `abs` work through `Ops.NATIVE`.\n- *What broke try 3:* `prefix` with 16 queries and keys stopped with an OpenVINO exception. That mask hides nothing at this size. My guess: its table becomes a constant, and multiplying it with one number per key (`shown * keys` in `repaired`) can't be compiled. The message was cut off, so this isn't confirmed. Not tried: treating such a mask as no mask, or timing the cheaper version.",
+   "speed_after": 1.472
+  },
+  {
+   "round": 2,
+   "target": "broken checks",
+   "why": "2 checks fail",
+   "accepted": false,
+   "kind": "slower",
+   "reason": "Something got slower: normal on NPU: 0.895x, and the limit is 0.97x, causal on NPU: 0.894x, and the limit is 0.97x, gated-deltanet-16 on NPU: 0.966x, and the limit is 0.97x.\nNPU  normal                      9.01 ms -> 10.08 ms  0.895x\nNPU  causal                     12.48 ms -> 13.94 ms  0.894x\nNPU  linear                      2.21 ms -> 2.21 ms  1.000x\nNPU  gated-deltanet-token        0.60 ms -> 0.61 ms  1.000x\nNPU  gated-deltanet-16           6.10 ms -> 6.31 ms  0.966x",
+   "idea": "Infinite values stay infinite when weights round to 0 or signs agree",
+   "kept": null,
+   "over_plain": 1.3954,
+   "gain": 0.9498,
+   "model_result": null,
+   "tries": [
+    {
+     "number": 1,
+     "idea": "Infinite values stay infinite when weights round to 0 or signs agree",
+     "accepted": false,
+     "kind": "wrong answers",
+     "reason": "Wrong on NPU in 1 checks (see checks.py):\ninfinity in the same place of k and v: 64 of 4096 values: inf, not nan (exact: nan)",
+     "checks": {
+      "first_random_program": 135264,
+      "count": {
+       "NPU": 254
+      }
+     },
+     "time": "2026-12-30 20:47:47 -0800"
+    },
+    {
+     "number": 2,
+     "idea": "Infinite values stay infinite when weights round to 0 or signs agree",
+     "accepted": false,
+     "kind": "wrong answers",
+     "reason": "Wrong on NPU in 2 checks (see checks.py):\ntwo-tokens-causal, huge: at worst off by 366, and plain tinygrad by 0\nrandom program 166953 (sliding_window, queries (1, 1, 128, 48), keys (1, 1, 132, 48), 16 bits, large): at worst off by 2.78, and plain tinygrad by 1.72",
+     "checks": {
+      "first_random_program": 166940,
+      "count": {
+       "NPU": 273
+      }
+     },
+     "time": "2026-12-30 20:55:34 -0800"
+    },
+    {
+     "number": 3,
+     "idea": "Infinite values stay infinite when weights round to 0 or signs agree",
+     "accepted": false,
+     "kind": "slower",
+     "reason": "Something got slower: normal on NPU: 0.895x, and the limit is 0.97x, causal on NPU: 0.894x, and the limit is 0.97x, gated-deltanet-16 on NPU: 0.966x, and the limit is 0.97x.\nNPU  normal                      9.01 ms -> 10.08 ms  0.895x\nNPU  causal                     12.48 ms -> 13.94 ms  0.894x\nNPU  linear                      2.21 ms -> 2.21 ms  1.000x\nNPU  gated-deltanet-token        0.60 ms -> 0.61 ms  1.000x\nNPU  gated-deltanet-16           6.10 ms -> 6.31 ms  0.966x",
+     "speedup": {
+      "NPU": 0.9498
+     },
+     "over_plain": {
+      "NPU": 1.3954
+     },
+     "checks": {
+      "first_random_program": 943986,
+      "count": {
+       "NPU": 271
+      }
+     },
+     "time": "2026-12-30 21:09:10 -0800"
+    }
+   ],
+   "sessions": 0,
+   "used": {
+    "tokens": 178283,
+    "cache_reads": 0,
+    "dollars_estimate": 0.0,
+    "known": true,
+    "exact": true,
+    "transcript": {
+     "tokens": 190174,
+     "cache_reads": 2982515,
+     "dollars_estimate": 0.0,
+     "known": true,
+     "exact": false
+    },
+    "looked": []
+   },
+   "began": "2026-12-30 20:44:47 -0800",
+   "ended": "2026-12-30 21:12:22 -0800",
+   "lesson": "- *Not accepted: right but too slow.* The final `passes/` is the first version with no wrong answers in a full check run (one run, 40 random programs). Timed: `normal` 9.01 -> 10.08 ms (0.895x), `causal` 12.48 -> 13.94 (0.894x), `gated-deltanet-16` 6.10 -> 6.31 (0.966x, limit 0.97x). `linear` and `gated-deltanet-token` are unchanged. Start from these files and only make them cheaper. `small_changes.py` is `earlier/3`'s, and needs just a little.\n- *What `native_softmax` adds* (`repaired`, `finite_keys`, `hides_none`): a sum of `v` with equal weights, a flag per key from the first and last 8 rows of the scores, and for masks a small multiply with one number per key. `normal` has no mask and still loses 1.07 ms, `causal` 1.46, so masks aren't the main cost. The rest is a guess: slicing the score table gives it another reader, or the comparisons and `where` on the answer. `earlier/1`'s softmax, without the flag, was never timed. It fails \"infinity in the same place of k and v\".\n- *Don't let anything read `q @ k` before it's scaled.* My second hand-in did, by accident, for the flag. `two-tokens-causal, huge` was off by 366 (plain 0), the same number as in an older lesson. Reading rows of the scaled, masked scores was fine. Reading `k` itself for the flag is cheaper on paper and was never really tested: `max(abs(k))` per key is a much smaller table than the scores.\n- *Two traps.* tinygrad now broadcasts without `EXPAND`: a repeated factor just has size 1 there, so check `f.shape[axis] == 1` (`varies`). And `prefix` with 16 keys, which stopped OpenVINO in an earlier try, compiled with `never_uniform` (1 for the first key, 0.5 for others). That fits the guess that a table of one repeated number is the problem, but doesn't prove it. Known gap: in long sliding windows, keys that neither the first nor last 8 rows see aren't repaired.",
+   "speed_after": 1.472
+  },
+  {
+   "round": 3,
+   "target": "broken checks",
+   "why": "3 checks fail",
+   "accepted": true,
+   "kind": "accepted",
+   "reason": "Accepted: every check passes now.\nNPU  normal                      9.47 ms -> 9.77 ms  0.971x\nNPU  causal                     12.59 ms -> 14.29 ms  0.880x\nNPU  linear                      2.24 ms -> 2.23 ms  1.000x\nNPU  gated-deltanet-token        0.61 ms -> 0.62 ms  1.000x\nNPU  gated-deltanet-16           6.10 ms -> 6.31 ms  0.962x",
+   "idea": "Repair infinite values cheaply: check keys themselves, not the score table",
+   "kept": "handoff-03/try-1",
+   "over_plain": 1.4037,
+   "gain": 0.9617,
+   "model_result": null,
+   "tries": [
+    {
+     "number": 1,
+     "idea": "Repair infinite values cheaply: check keys themselves, not the score table",
+     "accepted": true,
+     "kind": "accepted",
+     "reason": "Accepted: every check passes now.\nNPU  normal                      9.47 ms -> 9.77 ms  0.971x\nNPU  causal                     12.59 ms -> 14.29 ms  0.880x\nNPU  linear                      2.24 ms -> 2.23 ms  1.000x\nNPU  gated-deltanet-token        0.61 ms -> 0.62 ms  1.000x\nNPU  gated-deltanet-16           6.10 ms -> 6.31 ms  0.962x",
+     "speedup": {
+      "NPU": 0.9617
+     },
+     "over_plain": {
+      "NPU": 1.4037
+     },
+     "checks": {
+      "first_random_program": 420144,
+      "count": {
+       "NPU": 271
+      }
+     },
+     "time": "2026-12-30 21:30:16 -0800"
+    }
+   ],
+   "sessions": 0,
+   "used": {
+    "tokens": 142023,
+    "cache_reads": 0,
+    "dollars_estimate": 0.0,
+    "known": true,
+    "exact": true,
+    "transcript": {
+     "tokens": 295316,
+     "cache_reads": 1434325,
+     "dollars_estimate": 0.0,
+     "known": true,
+     "exact": false
+    },
+    "looked": []
+   },
+   "began": "2026-12-30 21:16:57 -0800",
+   "ended": "2026-12-30 21:30:48 -0800",
+   "lesson": "- *Accepted: every check passes (one run, 40 random programs), at some cost in speed.* Against the broken passes: `normal` 9.47 -> 9.77 ms (0.971x), `causal` 12.59 -> 14.29 (0.880x), `gated-deltanet-16` 6.10 -> 6.31 (0.962x), others unchanged. `small_changes.py` is `earlier/6`'s, untouched. Only `native_softmax.py` is new, also built from `earlier/6`.\n- *Look at the keys, not the scores* (`finite_keys`, `graph` hook). A key counts as finite if the sum of `abs` of its numbers is below 65504 (`Ops.NATIVE` \"abs\", then `q @ k`'s own sum with the product substituted). `earlier/6` read rows of the score table instead. `repaired` also multiplies by `fine` once, last, not twice. `normal` lost 0.30 ms instead of 1.07, but in different runs. Both changes went in together, so which one helped is unknown. It also covers keys that only the middle rows of a sliding window see.\n- *Masks are now the main cost*: `causal` loses 1.7 ms, no better than `earlier/6` (1.46, another run). What only masks add is `hides_none`: a sum per key, a multiply of the mask with one number per key, and an `&` as large as the answer. Which of these is slow is a guess; nothing was profiled. Not tried: dropping the `&` by putting NaN into `same`, or merging the `sign` and `odd` multiplies in `small_changes`.\n- *Known gaps, from reasoning, not tested.* If scores differ by more than about 100, a weight is 0 even in 32 bits, so plain gives NaN and we give infinity. If a masked row hides any infinite `v`, or one key has both infinities, a rounded weight still gives NaN. Above 8,192 keys, or if the scores aren't recognised as `q @ k`, nothing is repaired. Hand-ins take about 11 minutes: don't put a 10-minute limit on them.",
+   "speed_after": 1.415
+  }
+ ]
+}

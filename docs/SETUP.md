@@ -63,8 +63,9 @@ change is judged on a long prompt, a short one and writing.
 ## Intel NPU (optional, early)
 
 [npu.py](../npu.py) runs the same attention programs on the NPU in recent Intel laptops. It hands tinygrad's graph to
-Intel's own compiler, OpenVINO, so the passes that write kernels don't apply there. None of our
-passes targets the NPU yet, and no agent round has run there.
+Intel's own compiler, OpenVINO, so the passes that write kernels don't apply there. One pass
+is for the NPU, [small_changes](../passes/small_changes.py), and agents found it.
+[Results](EVALUATION.md#the-rounds-on-an-intel-npu)
 
 ```
 pip install openvino numpy          # in Python on Windows if you use WSL, which can't see the NPU

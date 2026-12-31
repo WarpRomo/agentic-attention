@@ -172,6 +172,62 @@ The loop now also times a prompt of 120 tokens in every round.
 
 GPU memory was 1.6 GB in every version, about the size of the weights.
 
+## The rounds on an Intel NPU
+
+Seven rounds on the NPU of a Core Ultra 7 255HX, on [five programs](../npu.py) small enough for it. One pass stayed.
+All times compare the NPU with itself, running plain tinygrad's graph through OpenVINO 2026.5.1. Medians of five fresh
+starts, in ms ([all starts](../results/npu-starts.json)):
+
+| | Plain | With `small_changes`, kept | Also with `native_softmax`, withdrawn |
+|---|---|---|---|
+| Gated DeltaNet, 16 tokens | 10.32 | 6.32 (1.63x) | 6.32 |
+| Gated DeltaNet, one token | 0.60 | 0.60 | 0.60 |
+| Softmax attention, 1,024 tokens | 18.15 | 18.13 | 9.70 |
+| The same, causal | 21.55 | 21.53 | 14.19 |
+| Linear attention, 1,024 tokens | 2.71 | 2.70 | 2.22 |
+| *Average speedup* | | *1.10x* | *1.41x* |
+
+- **Why `small_changes` is faster.** The memory is a table that each token fades and adds a column times a row to. Plain
+  tinygrad goes through the whole table several times per token. The pass keeps the old table and a short list of
+  changes, reads the old table for all tokens in one matrix multiply, and writes the new one once.
+- **Held out.** On three other sizes of Gated DeltaNet it is 1.66x to 1.68x faster (one start each). Kimi Delta
+  Attention and Retention don't match and stay the same.
+- **On the GPUs.** The same trick makes four sizes of Gated DeltaNet 1.8x to 2.3x faster on the Intel GPU, where no pass
+  did that yet. It adds little on NVIDIA, where `recurrent` already does the work. This is one start with the copy
+  described below. The pass isn't switched on for the GPUs.
+- **Why `native_softmax` was withdrawn.** It gave each softmax to OpenVINO as one operation in place of seven. But the
+  NPU's softmax returns 0 for every weight below 6.1e-5 (2 ** -14, the smallest normal 16-bit number), and tinygrad's
+  seven steps keep them. With an infinity in `v` that gave NaN where infinity is right. After three repair rounds every
+  check passed. Then a test on held-out programs found an error of 1.2% with 2,048 keys, against 0.07% without the pass.
+  Most weights are small when there are many keys. There is a check for that now, and the pass fails it.
+
+| Round | What came of it | Tries | Minutes | Tokens: as reported | New in the agent's log |
+|---|---|---|---|---|---|
+| 1 | `small_changes` accepted | 1 | 11 | 192,659 | 233,889 |
+| 2 | Nothing | 3 | 105 | 160,680 | 164,157 |
+| 3 | `native_softmax` accepted, later withdrawn | 2 | 29 | 137,690 | 151,781 |
+| 4 | Nothing | 2 | 17 | 178,243 | 221,469 |
+| Repair 1 | Nothing: wrong answers | 3 | 22 | 193,915 | 259,691 |
+| Repair 2 | Nothing: right, but judged too slow | 3 | 28 | 178,283 | 190,174 |
+| Repair 3 | Both passes repaired and accepted | 1 | 14 | 142,023 | 295,316 |
+
+Minutes include waiting between steps. Logs: [the four rounds](../results/npu.json), [the
+repairs](../results/npu-repair.json).
+
+- **What the loop had wrong.** These rounds found more faults in the loop than in the passes. A program that a pass made
+  untranslatable was skipped, not counted as wrong, which hid part of repair 3 from its checks. Repairs were compared
+  with the speed of the wrong passes they replaced. And a repair's agent didn't get earlier repairs. All three are fixed.
+- **Rounds left out of the stopping rule.** Round 2, because its agent couldn't use OpenVINO's own operations yet, and
+  repair 2, because of the speed comparison above.
+- **An agent reported the fault.** Round 4's agent stopped after a random check failed, because new random programs might have
+  passed by luck, and wrote that the pass from round 3 probably had the same fault. It did.
+- **Steps by a person.** The logs list them: ten, on the loop and its checks. No pass was written or fixed by hand.
+  Withdrawing `native_softmax` was a person's decision.
+- **Right answers.** 742 checks on the NPU, 500 of them random programs: none is wrong because of the pass. The NPU gets
+  81 wrong with or without it, 73 of them with extreme numbers, and 20 can't be translated. A copy of
+  the pass that uses none of OpenVINO's own operations was also checked on both GPUs, where the full checks can run:
+  460 of 460 on each, held-out programs included.
+
 ## Over time
 
 ![Speed and lines per version](../results/rounds.svg)

@@ -1,0 +1,328 @@
+{
+ "what": "Five fresh starts on the NPU of a Core Ultra 7 255HX, OpenVINO 2026.5.1, ms. before and after are the same passes.",
+ "command": "DEV=CL python npu.py --passes passes --test passes",
+ "passes": [
+  {
+   "normal": {
+    "before": 18.1236,
+    "after": 17.9409,
+    "plain": 18.0466,
+    "gain": 1.0
+   },
+   "causal": {
+    "before": 21.4752,
+    "after": 21.5282,
+    "plain": 21.4451,
+    "gain": 1.0
+   },
+   "linear": {
+    "before": 2.6995,
+    "after": 2.6936,
+    "plain": 2.7164,
+    "gain": 1.0
+   },
+   "gated-deltanet-token": {
+    "before": 0.5975,
+    "after": 0.5972,
+    "plain": 0.592,
+    "gain": 1.0
+   },
+   "gated-deltanet-16": {
+    "before": 6.3334,
+    "after": 6.3367,
+    "plain": 10.1634,
+    "gain": 1.0
+   }
+  },
+  {
+   "normal": {
+    "before": 18.2943,
+    "after": 18.125,
+    "plain": 18.1593,
+    "gain": 1.0
+   },
+   "causal": {
+    "before": 21.4976,
+    "after": 21.4897,
+    "plain": 21.5916,
+    "gain": 1.0
+   },
+   "linear": {
+    "before": 2.7083,
+    "after": 2.7027,
+    "plain": 2.6929,
+    "gain": 1.0
+   },
+   "gated-deltanet-token": {
+    "before": 0.5982,
+    "after": 0.6165,
+    "plain": 0.5894,
+    "gain": 1.0
+   },
+   "gated-deltanet-16": {
+    "before": 6.315,
+    "after": 6.3151,
+    "plain": 10.3303,
+    "gain": 1.0
+   }
+  },
+  {
+   "normal": {
+    "before": 18.0957,
+    "after": 18.0363,
+    "plain": 17.9857,
+    "gain": 1.0
+   },
+   "causal": {
+    "before": 21.4909,
+    "after": 21.5805,
+    "plain": 21.5465,
+    "gain": 1.0
+   },
+   "linear": {
+    "before": 2.6937,
+    "after": 2.7046,
+    "plain": 2.6957,
+    "gain": 1.0
+   },
+   "gated-deltanet-token": {
+    "before": 0.6068,
+    "after": 0.5994,
+    "plain": 0.6145,
+    "gain": 1.0
+   },
+   "gated-deltanet-16": {
+    "before": 6.327,
+    "after": 6.331,
+    "plain": 10.3195,
+    "gain": 1.0
+   }
+  },
+  {
+   "normal": {
+    "before": 18.2788,
+    "after": 18.1487,
+    "plain": 18.1547,
+    "gain": 1.0
+   },
+   "causal": {
+    "before": 21.6314,
+    "after": 21.3988,
+    "plain": 21.6031,
+    "gain": 1.0
+   },
+   "linear": {
+    "before": 2.7191,
+    "after": 2.7062,
+    "plain": 2.7078,
+    "gain": 1.0
+   },
+   "gated-deltanet-token": {
+    "before": 0.6229,
+    "after": 0.5986,
+    "plain": 0.6258,
+    "gain": 1.0
+   },
+   "gated-deltanet-16": {
+    "before": 6.3083,
+    "after": 6.3173,
+    "plain": 10.2463,
+    "gain": 1.0
+   }
+  },
+  {
+   "normal": {
+    "before": 18.2002,
+    "after": 18.1846,
+    "plain": 18.1955,
+    "gain": 1.0
+   },
+   "causal": {
+    "before": 21.4959,
+    "after": 21.684,
+    "plain": 21.4928,
+    "gain": 1.0
+   },
+   "linear": {
+    "before": 2.7344,
+    "after": 2.7221,
+    "plain": 2.7085,
+    "gain": 1.0
+   },
+   "gated-deltanet-token": {
+    "before": 0.6377,
+    "after": 0.6278,
+    "plain": 0.6031,
+    "gain": 1.0
+   },
+   "gated-deltanet-16": {
+    "before": 6.3169,
+    "after": 6.3128,
+    "plain": 10.3301,
+    "gain": 1.0
+   }
+  }
+ ],
+ "with_native_softmax": [
+  {
+   "normal": {
+    "before": 9.8971,
+    "after": 9.8474,
+    "plain": 18.0539,
+    "gain": 1.0
+   },
+   "causal": {
+    "before": 14.2207,
+    "after": 14.2356,
+    "plain": 21.5335,
+    "gain": 1.0
+   },
+   "linear": {
+    "before": 2.2074,
+    "after": 2.2138,
+    "plain": 2.6421,
+    "gain": 1.0
+   },
+   "gated-deltanet-token": {
+    "before": 0.5901,
+    "after": 0.6189,
+    "plain": 0.5841,
+    "gain": 1.0
+   },
+   "gated-deltanet-16": {
+    "before": 6.3196,
+    "after": 6.3242,
+    "plain": 10.3037,
+    "gain": 1.0
+   }
+  },
+  {
+   "normal": {
+    "before": 9.7707,
+    "after": 9.7391,
+    "plain": 18.2191,
+    "gain": 1.0
+   },
+   "causal": {
+    "before": 14.1439,
+    "after": 14.1665,
+    "plain": 21.4651,
+    "gain": 1.0
+   },
+   "linear": {
+    "before": 2.215,
+    "after": 2.2146,
+    "plain": 2.6765,
+    "gain": 1.0
+   },
+   "gated-deltanet-token": {
+    "before": 0.6003,
+    "after": 0.6028,
+    "plain": 0.6129,
+    "gain": 1.0
+   },
+   "gated-deltanet-16": {
+    "before": 6.305,
+    "after": 6.3247,
+    "plain": 10.35,
+    "gain": 1.0
+   }
+  },
+  {
+   "normal": {
+    "before": 9.653,
+    "after": 9.6102,
+    "plain": 18.2042,
+    "gain": 1.0
+   },
+   "causal": {
+    "before": 14.1433,
+    "after": 14.0778,
+    "plain": 21.5605,
+    "gain": 1.0
+   },
+   "linear": {
+    "before": 2.215,
+    "after": 2.2179,
+    "plain": 2.6553,
+    "gain": 1.0
+   },
+   "gated-deltanet-token": {
+    "before": 0.6258,
+    "after": 0.8152,
+    "plain": 0.808,
+    "gain": 1.0
+   },
+   "gated-deltanet-16": {
+    "before": 6.3499,
+    "after": 6.3122,
+    "plain": 10.4065,
+    "gain": 1.0
+   }
+  },
+  {
+   "normal": {
+    "before": 9.7506,
+    "after": 9.7035,
+    "plain": 18.0562,
+    "gain": 1.0
+   },
+   "causal": {
+    "before": 14.3128,
+    "after": 14.2675,
+    "plain": 21.7306,
+    "gain": 1.0
+   },
+   "linear": {
+    "before": 2.2295,
+    "after": 2.2317,
+    "plain": 2.6463,
+    "gain": 1.0
+   },
+   "gated-deltanet-token": {
+    "before": 0.6008,
+    "after": 0.5927,
+    "plain": 0.5923,
+    "gain": 1.0
+   },
+   "gated-deltanet-16": {
+    "before": 6.3224,
+    "after": 6.3328,
+    "plain": 10.283,
+    "gain": 1.0
+   }
+  },
+  {
+   "normal": {
+    "before": 9.7394,
+    "after": 9.6993,
+    "plain": 18.2105,
+    "gain": 1.0
+   },
+   "causal": {
+    "before": 14.0669,
+    "after": 14.1896,
+    "plain": 21.6244,
+    "gain": 1.0
+   },
+   "linear": {
+    "before": 2.2125,
+    "after": 2.2264,
+    "plain": 2.6562,
+    "gain": 1.0
+   },
+   "gated-deltanet-token": {
+    "before": 0.5908,
+    "after": 0.5985,
+    "plain": 0.5965,
+    "gain": 1.0
+   },
+   "gated-deltanet-16": {
+    "before": 6.3098,
+    "after": 6.3137,
+    "plain": 10.3339,
+    "gain": 1.0
+   }
+  }
+ ]
+}
