@@ -47,6 +47,9 @@ def work_out(steps, outs, args):
             made.append(np.where(*x))
         elif name == "concat":
             made.append(np.concatenate(x))
+        elif name == "softmax":
+            up = np.exp(x[0] - x[0].max(more[0], keepdims=True))
+            made.append(up / up.sum(more[0], keepdims=True))
         elif name == "matmul":
             made.append(x[0] @ x[1])
         elif name == "pad":
@@ -86,6 +89,21 @@ def test_gated_deltanet_reads_its_memory_with_matrix_multiplies():
     steps, _ = npu.translate(fn, programs.inputs(shapes))
     # Two for each token, to compare and to read. Two more for the lengths of q and k.
     assert [s[0] for s in steps].count("matmul") == 2 * 3 + 2
+
+
+def test_a_pass_can_ask_for_an_operation_of_openvino():
+    from tinygrad import Tensor
+    from tinygrad.uop.ops import Ops, UOp
+
+    def fn(x):
+        half = (x * 0.5).uop
+        return Tensor(UOp(Ops.NATIVE, src=(half, half), arg=("softmax", 1))) + 1
+
+    args = programs.inputs([(5, 7)])
+    steps, outs = npu.translate(fn, args)
+    assert [s[0] for s in steps].count("softmax") == 1
+    exact = (args[0].float() * 0.5).softmax(1) + 1
+    assert np.abs(work_out(steps, outs, [args[0].numpy()])[0] - exact.numpy()).max() < 0.01
 
 
 def test_every_chip_has_a_chart(tmp_path):

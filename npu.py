@@ -105,6 +105,8 @@ class Translation:
             return self.typed(u.src[0], u.dtype), self.known[u.src[0]][1]
         if u.op in GroupOp.Movement:
             return self.move(u)
+        if u.op is Ops.NATIVE:
+            return self.native(u)
         if u.op is Ops.REDUCE:
             return self.reduce(u)
         if u.op is Ops.STACK:
@@ -122,6 +124,17 @@ class Translation:
         if u.op in ONE_TO_ONE and (u.op not in FOR_BOOLS or u.dtype is dtypes.bool):
             return self.elementwise(u)
         raise NotImplementedError(f"{u.op} with {u.dtype} isn't translated for the NPU yet")
+
+    def native(self, u):
+        """An OpenVINO operation that a pass asks for by name, if tinygrad has nothing like it:
+
+            UOp(Ops.NATIVE, src=(like, *reads), arg=(name, *more))
+
+        becomes opset13.<name>(*reads, *more). The answer has the shape and type of `like`, which
+        isn't used for anything else. For example, arg=("softmax", 2) with x as both sources."""
+        name, *more = u.arg
+        reads = [self.typed(s, u.dtype) if s.op is Ops.CONST else self.full(s) for s in u.src[1:]]
+        return self.add(name, reads, more), u.shape
 
     def typed(self, u, dtype):
         """The value as this type."""

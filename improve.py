@@ -32,7 +32,8 @@ CHIPS = {
     "CUDA": "an NVIDIA RTX 5060 laptop GPU (Blackwell, 32 lanes, 8 GB), through CUDA",
     "NPU": "an Intel NPU (in a Core Ultra 7 255HX), through OpenVINO. It has no kernels: `npu.py` \
 translates tinygrad's graph into OpenVINO operations, and Intel's compiler does the rest. So only \
-the `graph` function of a pass is used, and `npu.py`, not `measure.py`, checks and times programs",
+the `graph` function of a pass is used, and `npu.py`, not `measure.py`, checks and times programs. \
+A pass can also ask for any of OpenVINO's own operations (see `native` in `npu.py`)",
 }
 FASTER = 1.03  # accept a change that makes the practice programs this much faster on average,
 FEWER = 10  # or saves this many lines without making them slower,
