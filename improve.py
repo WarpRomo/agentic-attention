@@ -611,9 +611,12 @@ def again(folder, why):
     return f"Your last hand-in was judged again: {why}.\n{reply(folder, record)}"
 
 
-def human(run, what):
+def human(run, what, skip=None):
+    note = dict(time=time.strftime("%Y-%m-%d %H:%M:%S %z"), what=what)
+    if skip:
+        note["skip"] = skip  # see should_stop in loop.py
     with open(run / "human.jsonl", "a", encoding="utf-8") as file:
-        file.write(json.dumps(dict(time=time.strftime("%Y-%m-%d %H:%M:%S %z"), what=what)) + "\n")
+        file.write(json.dumps(note) + "\n")
 
 
 HIDDEN = ("held_out", "held-out", "llm/kernels", ".uir")  # agents aren't meant to read these
@@ -669,6 +672,7 @@ if __name__ == "__main__":
     c = commands.add_parser("human", help="note something a person did during a run")
     c.add_argument("folder", type=Path)
     c.add_argument("what")
+    c.add_argument("--skip", type=int, help="a round that shouldn't count as one without a gain")
     c = commands.add_parser("test")
     c.add_argument("passes")
     c.add_argument("before")
@@ -685,6 +689,6 @@ if __name__ == "__main__":
     elif a.command == "again":
         print(again(a.folder.resolve(), a.why))
     elif a.command == "human":
-        human(a.folder, a.what)
+        human(a.folder, a.what, a.skip)
     else:
         test(a.passes, a.before)

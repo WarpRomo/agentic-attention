@@ -24,7 +24,8 @@ keeps the passes if they're accepted, and adds the agent's lessons to `lessons.m
 that it's the step that still takes the most time.
 
 - **Stopping.** It stops after `--rounds` (4), at `--max-tokens` (1 million), or after 2 rounds in a row without a gain.
-  An agent gets `--minutes` (90) per round.
+  If a round failed because of the loop itself, `python improve.py human <run> "why" --skip <round>` leaves it out of
+  that count, and out of nothing else. An agent gets `--minutes` (90) per round.
 - **Interruptions.** Run the same command again and it carries on, also in the middle of a round.
 - **Results.** `work/loop-nvidia/` has every hand-in, `results.json` and `chart.svg`. `--run <name>` starts a new run.
 - **Tokens.** The count is what agents read for the first time plus what they wrote. Text read again from the cache is

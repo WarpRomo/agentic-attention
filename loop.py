@@ -575,7 +575,10 @@ class Run:
 
     def should_stop(self, rounds, max_tokens, can_count):
         done = self.rounds()
-        streak = [r["accepted"] for r in done[-PATIENCE:]]
+        notes = (self.folder / "human.jsonl").read_text(encoding="utf-8").splitlines()
+        skipped = [json.loads(x).get("skip") for x in notes]  # say if the loop itself was at fault
+        counted = [r["accepted"] for i, r in enumerate(done, 1) if i not in skipped]
+        streak = counted[-PATIENCE:]
         if len(streak) == PATIENCE and not any(streak):
             return f"{PATIENCE} rounds in a row brought nothing"
         if len(done) >= rounds:

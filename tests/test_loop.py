@@ -397,3 +397,17 @@ def test_a_workspace_has_no_held_out_programs(tmp_path):
     names = [p.name for p in (tmp_path / "copy").rglob("*")]
     assert "build.py" in names and "one_kernel.py" in names and "model.py" in names
     assert not [n for n in names if "held" in n or n.endswith(".uir")]
+
+
+def test_a_round_can_be_left_out_of_the_stopping_rule(tmp_path):
+    run = loop.Run(tmp_path / "run", "CUDA", tmp_path, tmp_path / "lessons.md")
+    for i, accepted in enumerate((True, False, False), 1):
+        folder = run.folder / f"handoff-{i:02}"
+        folder.mkdir()
+        used = dict(tokens=10, known=True)
+        (folder / "round.json").write_text(json.dumps(dict(accepted=accepted, used=used)))
+    improve.human(run.folder, "started the run")
+    assert "in a row" in run.should_stop(4, 0, True)
+    improve.human(run.folder, "fixed the loop", skip=2)
+    assert run.should_stop(4, 0, True) is None
+    assert run.should_stop(3, 0, True) == "3 rounds done"  # it still counts as a round
