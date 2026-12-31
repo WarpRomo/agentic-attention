@@ -41,6 +41,9 @@ SLOWEST = 0.97  # as long as no single program gets slower than this.
 RANDOM = 40  # random programs to check, new ones for every hand-in
 NOISE = 0.02  # a result this close to a limit, on either side, is timed in more fresh starts
 MORE = 4  # this many more. All of them count.
+EARLIER = """- `earlier/`: every repair that was sent back so far, each with a `sent-back.md` that \
+says why. One may have fixed what another broke. Use what you like from them, or nothing.
+"""
 ALMOST = """- `almost/`: these passes with the best change that was sent back, and `almost.md` \
 says why. Use what you like from it, or nothing.
 """
@@ -243,11 +246,21 @@ def best_gain(record):
 
 
 def hand_off(
-    run, chip, name, text, setup, passes_from, lessons=HERE / "lessons.md", more=None, almost=None
+    run,
+    chip,
+    name,
+    text,
+    setup,
+    passes_from,
+    lessons=HERE / "lessons.md",
+    more=None,
+    almost=None,
+    earlier=(),
 ):
     """Make the agent's folder. It gets copies, so nothing it does there can break the compiler.
 
     almost: (folder, record) of the best change to these same passes that was sent back.
+    earlier: the same for every try, when there is something to repair. One may be half right.
     """
     run.mkdir(parents=True, exist_ok=True)
     folder = run / f"handoff-{len(list(run.glob('handoff-*'))) + 1:02}"
@@ -265,6 +278,13 @@ def hand_off(
         said = f"{almost[1]['idea']}\n\n{almost[1]['reason']}\n{almost[1].get('kernels', '')}\n"
         (folder / "almost.md").write_text(said, encoding="utf-8")
         memory += ALMOST
+    if earlier and gets_lessons:
+        for i, (tried, record) in enumerate(earlier, 1):
+            to = folder / "earlier" / f"{i}"
+            shutil.copytree(tried, to, ignore=shutil.ignore_patterns("__pycache__"))
+            said = f"{record.get('idea', '')}\n\n{record['reason']}\n"
+            (to / "sent-back.md").write_text(said, encoding="utf-8")
+        memory += EARLIER
     (folder / "report.md").write_text(text, encoding="utf-8")
     job = dict(chip=chip, program=name, setup=setup, tries=tries, hears_back=hears_back)
     job |= more or {}
@@ -282,7 +302,10 @@ def hand_off(
     fill |= dict(back=back if hears_back else "You can hand in once, and won't hear how it did.")
     repair = "**First job: repair.** The passes you're getting fail some checks, and `report.md` "
     repair += "lists them. Fix the cause in the passes. This time a hand-in is accepted when every "
-    repair += "check passes and no program gets slower, even if nothing gets faster.\n\n"
+    repair += (
+        "check passes and no program gets slower than plain tinygrad. It may cost some speed, but "
+    )
+    repair += "keep as much as you can.\n\n"
     fill |= dict(or_model=or_model(job["model"]) if job.get("model") else "")
     fill |= dict(minutes=30 if job.get("model") else 10)
     fill |= dict(repair=repair if job.get("broken") else "")
@@ -466,8 +489,9 @@ def judge(work, after=None):
     rows += [(job["chip"], models.NAMES[w], t, gains(model)[w]) for w, t in model.items()]
     slower = [
         f"{p} on {c}: {gain:.3f}x, and the limit is {SLOWEST}x"
-        for c, p, _, gain in rows
-        if gain < SLOWEST
+        for c, p, t, gain in rows
+        # A repair may cost time. The speed of wrong answers isn't the bar, plain tinygrad's is.
+        if gain < SLOWEST and (not broken or t.get("plain", t["before"]) / t["after"] < SLOWEST)
     ]
     table = "\n".join(
         f"{c:5}{p:24}{t['before']:8.2f} ms -> {t['after']:.2f} ms  {gain:.3f}x"

@@ -65,9 +65,14 @@ class Translation:
     """
 
     def __init__(self, inputs):
-        self.steps, self.known = [], {}
+        self.steps, self.known, self.whole = [], {}, {}
         for u in inputs:
             self.known[u] = self.add("parameter", [], [list(u.shape), TYPES[u.dtype]]), u.shape
+            # An input is often memory with a shape on top. A pass may read the memory itself.
+            memory = u
+            while memory.op is Ops.RESHAPE:
+                memory = memory.src[0]
+                self.whole[memory] = u
 
     def add(self, name, reads, more=()):
         self.steps.append([name, reads, list(more)])
@@ -97,6 +102,9 @@ class Translation:
         return self.known[u]
 
     def work_out(self, u):
+        if u in self.whole:
+            at, shape = self.known[self.whole[u]]
+            return self.reshape(at, shape, u.shape), u.shape
         if u.op in SAME:
             return self.known[u.src[0]]
         if u.op is Ops.CONST:
@@ -424,7 +432,7 @@ def shared_folder(python):
 
 
 def answers(fn, args, passes, runner, calls=0):
-    """What the NPU makes of fn(*args), as one row of numbers like measure.answer, and ms per call."""
+    """What the NPU makes of fn(*args), as a row of numbers like measure.answer, and ms per call."""
     found, ms = runner(*translate(fn, args, passes), [a.numpy() for a in args], calls)
     return as_row(found), ms
 
@@ -518,8 +526,9 @@ def check(runner, passes, randoms=40, seed=0, part=1, parts=1):
     """The checks of checks.py. The exact answer and plain tinygrad's come from the GPU, as always.
 
     The NPU works in 16 bits throughout, also where a program asks for 32, and doesn't keep every
-    infinity and NaN. So its error may be as large as plain tinygrad's in 16 bits. And what is just
-    as wrong without passes isn't the fault of a pass: those are counted on their own.
+    infinity and NaN. So its error may be as large as plain tinygrad's in 16 bits. What is just as
+    wrong without passes isn't the fault of a pass, so it is counted on its own. A program that can
+    only be translated without the passes counts as wrong.
     """
     import checks
     from measure import answer
@@ -531,10 +540,16 @@ def check(runner, passes, randoms=40, seed=0, part=1, parts=1):
         args, problems = make(0), []
         given = [a.numpy() for a in args]
         try:
-            jobs = [translate(fn, args, passes), translate(fn, args)]
+            jobs = [translate(fn, args)]
         except (NotImplementedError, KeyError) as problem:
             skipped += 1
             print(f"SKIP   {name}: {str(problem)[:100]}", flush=True)
+            continue
+        try:
+            jobs.insert(0, translate(fn, args, passes))
+        except (NotImplementedError, KeyError) as problem:
+            wrong += 1
+            print(f"WRONG  {name}: only with the passes, {str(problem)[:200]}", flush=True)
             continue
         plain, exact = (
             answer(fn, [a.cast(d).realize() if a.dtype in FLOATS else a for a in args])
@@ -544,7 +559,7 @@ def check(runner, passes, randoms=40, seed=0, part=1, parts=1):
             try:
                 problems.append(checks.wrong(as_row(runner(*job, given)[0]), plain, exact))
             except RuntimeError as problem:
-                problems.append(f"it stopped with {str(problem)[:300]}")
+                problems.append(f"it stopped with {' '.join(str(problem).split())[:600]}")
             if problems[-1] is None:
                 break
         if problems[0] is None:

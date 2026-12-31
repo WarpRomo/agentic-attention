@@ -9,7 +9,7 @@
     python evaluate.py --chip nvidia --model qwen3.5-0.8b --only history
                                                          the same model after every round
     python evaluate.py --chip nvidia --model qwen3.5-0.8b --only prompts [--weights <file.gguf>]
-                                                         prompts of all lengths, also with real weights
+                                                   prompts of all lengths, also with real weights
 
 correct   everything in checks.py: all types, odd sizes, masks, bad inputs and 200 random programs
 fast      wall-clock time next to plain tinygrad, its BEAM search and PyTorch

@@ -31,7 +31,7 @@ needs_gpu = pytest.mark.skipif(CHIP not in ("CL", "CUDA"), reason="set DEV=CL or
 
 def test_every_pass_explains_itself_and_names_its_chips():
     for p in compiler.saved():
-        assert p.__doc__ and set(p.CHIPS) <= {"CL", "CUDA"}, p.__name__
+        assert p.__doc__ and set(p.CHIPS) <= set(improve.CHIPS), p.__name__
 
 
 def test_passes_leave_other_chips_alone():

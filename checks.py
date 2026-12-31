@@ -265,6 +265,41 @@ NORM_SIZES = [(1, 256, 512), (1, 1024, 3584), (1, 3584, 1024), (16, 1024, 512)]
 LAYER_SIZES = [(16, 128, 96), (128, 256, 512), (61, 192, 256), (1, 256, 128)]
 
 
+# ---- mistakes that random programs find too rarely. Each of these was once in an accepted pass.
+
+
+def tiny_weight(draw, key=-6.9):
+    """One key gets a weight of about 3e-5, and its v is infinite, so the answer is infinite too.
+    Some chips round everything below 6.1e-5 to 0 in 16 bits (2 ** -14, the smallest normal
+    number), and 0 * infinity is NaN."""
+    q, k, v = tensors([(1, 2, 64, 32), (1, 2, 256, 32), (1, 2, 256, 32)], "infinity in v", draw)
+    first = Tensor.arange(32) == 0
+    row = Tensor.arange(256).reshape(-1, 1) == 256 - 5  # where tensors() puts the infinity
+    q, k = first.where(4, q * 0.1), first.where(row.where(key, 0), k * 0.1)
+    return [x.cast(dtypes.half).realize() for x in (q, k, v)]
+
+
+def tiny_weight_in_the_middle(draw):
+    """The same, but only the rows in the middle of a sliding window see this key."""
+    q, k, v = tensors([(1, 2, 320, 32)] * 3, "zeros", draw)
+    first, row = Tensor.arange(32) == 0, Tensor.arange(320).reshape(-1, 1) == 160
+    q, k = first.where(4, q), first.where(row.where(-6.9, 0), k)
+    v = ((Tensor.arange(32) == 0) & row).where(float("inf"), v)
+    return [x.cast(dtypes.half).realize() for x in (q, k, v)]
+
+
+def no_weight(draw):
+    """The same key, but infinitely unlike every query. Now 0 * infinity is right, so all is NaN."""
+    return tiny_weight(draw, key=-float("inf"))
+
+
+def all_one_sign(draw):
+    """An infinity is written into the memory and read with positive numbers only. That is infinite,
+    not infinity - infinity."""
+    q, k, *rest = tensors(programs.recurrent(1, 2, 8, 32, 32), "infinity in v", draw)
+    return [(x.abs() + 0.01).cast(dtypes.half).realize() for x in (q, k)] + rest
+
+
 def over_an_input(which):
     """The answer goes into the memory that the queries, keys or values are read from."""
 
@@ -385,6 +420,15 @@ def everything(suite, randoms=40, seed=0):
         for kind in ("normal", "infinity", "nan", "zeros"):
             text = "a norm and a layer with {} tokens, {} numbers in and {} out".format(*sizes)
             yield f"{text}, {kind}", layer_after_norm, partial(layer_inputs, *sizes, kind), False
+    yield "a weight below 2 ** -14, infinity in v", programs.normal, tiny_weight, False
+    # Each weight is small here. An accepted pass once lost those below 2 ** -14, an error of 1%.
+    long_text = [(1, 2, 64, 32), (1, 2, 2048, 32), (1, 2, 2048, 32)]
+    yield "2,048 keys", programs.normal, lambda draw: tensors(long_text, seed=draw), False
+    middle = programs.sliding_window, tiny_weight_in_the_middle, False
+    yield "a weight below 2 ** -14 in a sliding window, infinity in v", *middle
+    yield "infinity in the same place of k and v", programs.normal, no_weight, False
+    text = "recurrent memory read with one sign, infinity in v"
+    yield text, programs.gated_deltanet, all_one_sign, False
     many = [(1, 8, 2048, 16)] * 3  # overwriting numbers too early only shows with many teams
     for which, name in enumerate(["queries", "keys", "values"]):
         text = f"the answer written over the {name}"

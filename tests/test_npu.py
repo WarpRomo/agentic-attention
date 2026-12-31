@@ -2,6 +2,7 @@
 
 import numpy as np
 import pytest
+from tinygrad import Tensor
 
 import npu
 import programs
@@ -115,3 +116,34 @@ def test_every_chip_has_a_chart(tmp_path):
         run = dict(chip=chip, rounds=[], speed_at_start=1.0, model=dict(model=None), total=total)
         charts.loop(run, tmp_path / f"{chip}.svg")
         assert "<svg" in (tmp_path / f"{chip}.svg").read_text(encoding="utf-8")
+
+
+def test_a_pass_may_read_the_memory_under_an_input():
+    x = programs.inputs([(2, 3)])[0]
+    assert x.uop.op is npu.Ops.RESHAPE
+    steps, outs = npu.translate(lambda x: Tensor(x.uop.src[0]) * 2, [x])
+    found = work_out(steps, outs, [x.numpy()])[0]
+    assert np.array_equal(found, x.numpy().ravel() * 2)
+
+
+def test_a_program_that_only_translates_without_the_passes_is_wrong(monkeypatch, capsys):
+    """It was once skipped, like a program that never translates, and that hid a wrong pass."""
+    import checks
+
+    class Runner:
+        def __call__(self, steps, outs, args):
+            return work_out(steps, outs, args), 0.0
+
+    class Bad:
+        CHIPS = ("NPU",)
+
+        def graph(tensors):
+            return npu.UOp.sink(*(u.bitcast(npu.dtypes.int16) for u in tensors.src))
+
+    one = "one", programs.normal, lambda _: programs.inputs(qkv(6, 2, 4)), False
+    monkeypatch.setattr(checks, "everything", lambda *_: [one])
+    npu.check(Runner(), [])
+    assert "0 wrong" in capsys.readouterr().out
+    npu.check(Runner(), [Bad])
+    said = capsys.readouterr().out
+    assert "1 wrong" in said and "only with the passes" in said and "SKIP" not in said

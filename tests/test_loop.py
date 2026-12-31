@@ -97,7 +97,9 @@ def test_it_runs_by_itself_and_keeps_only_what_is_accepted(start):
     assert [r["speed_after"] for r in found["rounds"]] == [2.0, 2.0, 2.0]
     assert "speed 2.0" in (start.folder / "passes" / "a.py").read_text()
     assert "I did broken 1.01 2.0" in (start.folder / "lessons.md").read_text()
-    assert "Make it 2.01. (too little gain)" in (start.folder / "lessons.md").read_text()
+    lessons = (start.folder / "lessons.md").read_text()
+    assert "Make it 2.01. (too little gain, " in lessons
+    assert "Make it 1.5. (slower, " in lessons  # not only the last hand-in
     assert len(found["human_steps"]) == 1
     assert (start.folder / "work" / "run" / "chart.svg").exists()
 
@@ -198,6 +200,36 @@ def test_broken_checks_come_first_and_a_repair_needs_no_gain(start):
         (start.folder / "work" / "run" / f"handoff-0{i}" / "prompt.md").read_text() for i in (1, 2)
     ]
     assert "First job: repair" in prompts[0] and "First job: repair" not in prompts[1]
+
+
+def test_the_next_repair_gets_every_repair_that_was_sent_back(start):
+    """One may have fixed what another broke."""
+    (start.folder / "passes" / "a.py").write_text('CHIPS = ("CL", "CUDA")\n# BROKEN\n')
+    start(["broken broken", "1.0", "nothing"], rounds=3)
+    folders = [start.folder / "work" / "run" / f"handoff-0{i}" for i in (1, 2, 3)]
+    assert [(f / "earlier").exists() for f in folders] == [False, True, False]
+    said = [(folders[1] / "earlier" / x / "sent-back.md").read_text() for x in "12"]
+    assert all("Make it broken." in x for x in said)
+    assert (folders[1] / "earlier" / "2" / "a.py").exists()
+    assert "`earlier/`" in (folders[1] / "prompt.md").read_text()
+
+
+def test_a_repair_may_cost_speed_but_not_be_slower_than_plain_tinygrad(monkeypatch, tmp_path):
+    for name, speed in (("before", 3.0), ("passes", 2.0)):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "a.py").write_text(f'CHIPS = ("CUDA",)\n# speed {speed}\n')
+    monkeypatch.setattr(improve, "check_all", lambda chips, *_, **__: {c: (1, []) for c in chips})
+    for after, broken, kind in (
+        (10, ["CUDA"], "accepted"),
+        (25, ["CUDA"], "slower"),
+        (10, [], "slower"),
+    ):
+        times = {"causal": dict(plain=20.0, before=5.0, after=float(after))}
+        monkeypatch.setattr(improve, "time_well", lambda *_, t=times: (t, None, [t]))
+        (tmp_path / "job.json").write_text(
+            json.dumps(dict(chip="CUDA", chips=["CUDA"], broken=broken))
+        )
+        assert improve.judge(tmp_path)["kind"] == kind
 
 
 def test_a_late_hand_in_cannot_change_a_decision(tmp_path):
