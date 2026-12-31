@@ -60,6 +60,11 @@ round, and don't show agents the result: `python evaluate.py --chip nvidia --onl
 builds the model with random weights, so there is nothing to download. See [models.py](../models.py). A
 change is judged on a long prompt, a short one and writing.
 
+**Questions about an idea (optional).** An agent can ask whether a shortcut is always right, up to three times per round.
+Set `ASK_FOLDER` to a folder before you start the loop. Each question gets its own folder there, with a `question.md`.
+Whoever answers writes `answer.md`, the text for the agent, and then `answer.json`, such as `{"verdict": "broken"}`. An
+answer is advice: the checks and the timing still decide. See [ask.py](../ask.py).
+
 ## Intel NPU (optional, early)
 
 [npu.py](../npu.py) runs the same attention programs on the NPU in recent Intel laptops. It hands tinygrad's graph to
@@ -81,5 +86,6 @@ python build.py --improve --chip npu --rounds 4        # let agents improve the 
   and heads. The translation merges dimensions to avoid that. So trust a new program only after checking it.
 - **What counts against a pass.** An answer that is wrong with a pass and right without it. What the NPU gets wrong
   either way is listed apart.
-- **Not translated yet.** Sizes that change while a program runs, and memory that is written in place. That includes the
-  language models.
+- **Not translated yet.** Sizes that change while a program runs, and memory that is written in place. For
+  language models, [npu_lm.py](../npu_lm.py) gets around both: fixed sizes, and memories that go in and come out.
+  [How well that works](EVALUATION.md#a-language-model-on-the-npu)

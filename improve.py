@@ -26,6 +26,8 @@ import time
 from concurrent import futures
 from pathlib import Path
 
+import ask
+
 HERE = Path(__file__).resolve().parent
 CHIPS = {
     "CL": "an Intel laptop GPU (Core Ultra 7 255HX, 16 lanes, no matrix units), through OpenCL",
@@ -320,7 +322,7 @@ def hand_off(
     )
     fill |= dict(minutes=30 if job.get("model") else 10)
     can_look = LOOK.format(looks=LOOKS, **fill) if hears_back and chip != "NPU" else ""
-    fill |= dict(look=can_look)
+    fill |= dict(look=can_look, ask=ask.about(**fill) if hears_back else "")
     fill |= dict(repair=repair if job.get("broken") else "")
     (folder / "prompt.md").write_text(prompt.format(**fill), encoding="utf-8")
     return folder
@@ -752,6 +754,8 @@ if __name__ == "__main__":
     c.add_argument("folder", type=Path)
     c.add_argument("words")
     c.add_argument("--chip", choices=list(CHIPS))
+    commands.add_parser("ask", help="is an idea always right?").add_argument("folder", type=Path)
+    commands.add_parser("answer").add_argument("folder", type=Path)
     c = commands.add_parser("nothing")
     c.add_argument("folder", type=Path)
     c.add_argument("why")
@@ -777,6 +781,10 @@ if __name__ == "__main__":
         print(hand_in(a.folder.resolve()))
     elif a.command == "look":
         print(look(a.folder.resolve(), a.words, a.chip))
+    elif a.command == "ask":
+        print(ask.ask(a.folder.resolve()))
+    elif a.command == "answer":
+        print(ask.answer(a.folder.resolve()))
     elif a.command == "nothing":
         finish(
             a.folder.resolve(),

@@ -15,7 +15,7 @@ How to work:
 3. Change `passes/`, and write your idea in `idea.txt` as one plain line of at most 12 words.{look}
 4. Hand it in: `{command} hand-in {inside}`. The compiler first checks the answers: every program, odd sizes, unusual masks, numbers that overflow, infinities and NaNs, and 40 random programs that are new each time. Then it times everything. It can take {minutes} minutes, so use a longer timeout than that, or run it in the background and wait for it if your tools can't wait that long. It also waits while another program, like a game, uses the GPU. {back}
 5. If nothing is worth doing, say so: `{command} nothing {inside} "why"`. That's a fine answer.
-
+{ask}
 It is accepted if the {judged} get at least 1.03x faster on average, or it saves at least 10 lines without losing speed. No program may get slower than 0.97x.{or_model}
 
 Rules:

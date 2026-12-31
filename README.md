@@ -177,6 +177,7 @@ flowchart TB
 |---|---|
 | [loop.py](loop.py), [improve.py](improve.py) | The agent loop, and one round of it |
 | [look.py](look.py) | Shows an agent one kernel or crash |
+| [ask.py](ask.py) | Optional: lets an agent ask if an idea is always right. Not used in a round yet |
 | [passes/](passes), [history/](history) | The passes, now and after each accepted round |
 | [compiler.py](compiler.py) | Hooks the passes into tinygrad |
 | [checks.py](checks.py), [measure.py](measure.py) | Correctness and timing |
