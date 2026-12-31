@@ -14,11 +14,11 @@
 <line x1="615.0" y1="110.0" x2="615.0" y2="398.0" stroke="#e7e7e7" stroke-width="1.0" />
 <line x1="700.0" y1="110.0" x2="700.0" y2="398.0" stroke="#e7e7e7" stroke-width="1.0" />
 <rect x="20.0" y="46.0" width="12.0" height="12.0" rx="2" fill="#257de0"/>
-<text x="37.0" y="57.0" fill="#666666" font-size="13" text-anchor="start" font-weight="normal">Intel</text>
-<rect x="100.0" y="46.0" width="12.0" height="12.0" rx="2" fill="#f47230"/>
-<text x="117.0" y="57.0" fill="#666666" font-size="13" text-anchor="start" font-weight="normal">NVIDIA</text>
-<line x1="186.0" y1="45.0" x2="186.0" y2="59.0" stroke="#191919" stroke-width="2.5" />
-<text x="194.0" y="57.0" fill="#666666" font-size="13" text-anchor="start" font-weight="normal">PyTorch on the same chip (at 1x: as slow as plain tinygrad, or slower)</text>
+<text x="37.0" y="57.0" fill="#666666" font-size="13" text-anchor="start" font-weight="normal">Intel GPU</text>
+<rect x="130.0" y="46.0" width="12.0" height="12.0" rx="2" fill="#f47230"/>
+<text x="147.0" y="57.0" fill="#666666" font-size="13" text-anchor="start" font-weight="normal">NVIDIA GPU</text>
+<line x1="248.0" y1="45.0" x2="248.0" y2="59.0" stroke="#191919" stroke-width="2.5" />
+<text x="256.0" y="57.0" fill="#666666" font-size="13" text-anchor="start" font-weight="normal">PyTorch on the same chip (at 1x: as slow as plain tinygrad, or slower)</text>
 <text x="20.0" y="96.0" fill="#191919" font-size="13" text-anchor="start" font-weight="600">New types and sizes</text>
 <text x="180.0" y="127.0" fill="#191919" font-size="13" text-anchor="end" font-weight="normal">cosine</text>
 <rect x="190.0" y="112.0" width="94.1" height="10.0" rx="2" fill="#257de0"/>

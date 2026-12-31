@@ -2,12 +2,15 @@
 
 Back to the [README](../README.md). The passes are explained in [PASSES.md](PASSES.md).
 
+**Machine:** GPUs: the one built into an Intel Core Ultra 7 255HX, and an NVIDIA RTX 5060 Laptop. NPU: the one in the same
+Intel chip. Nothing is timed on a CPU.
+
 ## Every number
 
 <!-- python charts.py prints these tables -->
 **New types and sizes** (ms: plain tinygrad / ours / PyTorch)
 
-| Program | Intel | vs plain | vs PyTorch | NVIDIA | vs plain | vs PyTorch |
+| Program | Intel GPU | vs plain | vs PyTorch | NVIDIA GPU | vs plain | vs PyTorch |
 |---|---|---|---|---|---|---|
 | cosine | 38.4 / 17.8 / 19.5 | 2.15x | 1.09x | 2.22 / 1.02 / 0.86 | 2.19x | 0.85x |
 | cross | 18.7 / 9.4 / 11.1 | 1.99x | 1.18x | 1.01 / 0.62 / 0.92 | 1.62x | 1.47x |
@@ -22,7 +25,7 @@ Back to the [README](../README.md). The passes are explained in [PASSES.md](PASS
 
 **Practice programs** (ms: plain tinygrad / ours / PyTorch)
 
-| Program | Intel | vs plain | vs PyTorch | NVIDIA | vs plain | vs PyTorch |
+| Program | Intel GPU | vs plain | vs PyTorch | NVIDIA GPU | vs plain | vs PyTorch |
 |---|---|---|---|---|---|---|
 | normal | 37.2 / 16.8 / 16.2 | 2.22x | 0.96x | 2.10 / 0.86 / 0.65 | 2.46x | 0.75x |
 | normal-small-heads | 126.4 / 20.5 / 26.2 | 6.16x | 1.28x | 3.56 / 0.89 / 0.60 | 3.98x | 0.67x |
@@ -46,8 +49,8 @@ written out. Both tables are medians of ten fresh starts ([practice](../results/
   short causal attention (0.60x).
 - **NVIDIA's practice average (1.04x) leans on one program.** Sliding window is 3.84x faster than PyTorch, and PyTorch
   is faster on 5 of the 7 programs in the average.
-- **Intel, linear attention against PyTorch (0.56x):** 60% of our time is one matrix multiply that no pass touches.
-- **Intel, 1,008 tokens:** 28 ms, against 11 for 1,024. [Sizes](../results/sizes.json)
+- **Intel GPU, linear attention against PyTorch (0.56x):** 60% of our time is one matrix multiply that no pass touches.
+- **Intel GPU, 1,008 tokens:** 28 ms, against 11 for 1,024. [Sizes](../results/sizes.json)
 - **Averages hide a lot.** On Intel, sliding window (5.4x) and one token of Gated DeltaNet (2.2x) make up the lead
   over PyTorch on practice programs. PyTorch's built-in attention is slow there with any mask you pass in: 63 ms,
   against 26 without one (timed separately). So sliding window is compared with the written-out version, 38 ms.
@@ -61,10 +64,10 @@ a prompt and scores the next token:
 
 | | Plain | Ours | Speedup |
 |---|---|---|---|
-| Intel, 1,024 tokens | 620 ms | 201 ms | 3.08x |
-| Intel, 1,000 tokens | 651 ms | 221 ms | 2.94x |
-| NVIDIA, 1,024 tokens | 20.9 ms | 17.2 ms | 1.22x |
-| NVIDIA, 1,000 tokens | 101.1 ms | 80.6 ms | 1.25x |
+| Intel GPU, 1,024 tokens | 620 ms | 201 ms | 3.08x |
+| Intel GPU, 1,000 tokens | 651 ms | 221 ms | 2.94x |
+| NVIDIA GPU, 1,024 tokens | 20.9 ms | 17.2 ms | 1.22x |
+| NVIDIA GPU, 1,000 tokens | 101.1 ms | 80.6 ms | 1.25x |
 
 NVIDIA gains little because attention is a small part of the time there. Most goes to the model's other matrix
 multiplies, which the passes barely change.
@@ -271,7 +274,7 @@ one from this handoff, is a whole kernel design in the style of [Flash Attention
 
 ## Comparing agent setups
 
-Before the long run, six agents got the same task on Intel:
+Before the long run, six agents got the same task on the Intel GPU:
 
 | Setup | Speedup on practice programs, two runs | Lines | Tokens |
 |---|---|---|---|
@@ -318,7 +321,7 @@ here, and after that the loop timed close calls twice, and now it adds more star
   The new programs needed a second set of ten, because a script lost the first before anyone saw it. Averages, with the
   lowest and highest start in brackets:
 
-| Ten starts | Intel, vs plain | vs PyTorch | NVIDIA, vs plain | vs PyTorch |
+| Ten starts | Intel GPU, vs plain | vs PyTorch | NVIDIA GPU, vs plain | vs PyTorch |
 |---|---|---|---|---|
 | Four new attention types | 2.09x (2.06 to 2.11) | 1.33x (1.30 to 1.42) | 2.09x (2.07 to 2.10) | 1.50x (1.48 to 1.55) |
 | Five new sizes of known types | 2.56x (2.53 to 2.61) | 1.27x (1.24 to 1.32) | 2.08x (2.06 to 2.10) | 0.68x (0.66 to 0.74) |

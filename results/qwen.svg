@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 770" font-family="system-ui, sans-serif">
 <rect width="760" height="770" fill="#ffffff"/>
-<text x="20.0" y="30.0" fill="#191919" font-size="17" text-anchor="start" font-weight="600">Reading a prompt with qwen3.5-0.8b, after each round, on NVIDIA</text>
+<text x="20.0" y="30.0" fill="#191919" font-size="17" text-anchor="start" font-weight="600">Reading a prompt with qwen3.5-0.8b, after each round, on the NVIDIA GPU</text>
 <text x="20.0" y="52.0" fill="#666666" font-size="13" text-anchor="start" font-weight="normal">tokens per second, higher is better. Filled: the round's change was kept</text>
 <line x1="60.0" y1="320.0" x2="700.0" y2="320.0" stroke="#e7e7e7" stroke-width="1.0" />
 <text x="48.0" y="324.0" fill="#666666" font-size="11" text-anchor="end" font-weight="normal">0</text>

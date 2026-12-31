@@ -11,7 +11,7 @@ from pathlib import Path
 
 RESULTS = Path(__file__).resolve().parent / "results"
 INK, SOFT, GRID, PAGE = "#191919", "#666666", "#e7e7e7", "#ffffff"
-CHIPS = {"intel": ("Intel", "#257de0"), "nvidia": ("NVIDIA", "#f47230")}
+CHIPS = {"intel": ("Intel GPU", "#257de0"), "nvidia": ("NVIDIA GPU", "#f47230")}
 WAYS = ("plain", "ours", "torch")
 STEPS = {
     "1-by-hand": ("by hand", ""),
@@ -77,13 +77,13 @@ def speed():
     parts.append(text(20, 30, "How many times faster than plain tinygrad", size=17, weight="600"))
     for i, (label, color) in enumerate(CHIPS.values()):
         parts += [
-            box(20 + i * 80, 46, 12, 12, color),
-            text(37 + i * 80, 57, label, SOFT),
+            box(20 + i * 110, 46, 12, 12, color),
+            text(37 + i * 110, 57, label, SOFT),
         ]
     parts += [
-        line(186, 45, 186, 59, INK, 2.5),
+        line(248, 45, 248, 59, INK, 2.5),
         text(
-            194,
+            256,
             57,
             "PyTorch on the same chip (at 1x: as slow as plain tinygrad, or slower)",
             SOFT,
@@ -182,20 +182,23 @@ def rounds():
             text(x, 458, name, size=12, anchor="middle"),
             text(x, 474, what, SOFT, 11, "middle"),
         ]
-    save("rounds.svg", 770, 490, parts)
+    save("rounds.svg", 800, 490, parts)
 
 
 def loop(found, path):
     """One automatic run: the speed after every round, and what was sent back. loop.py draws it."""
     left, right, top, bottom = 60, 700, 100, 320
-    names = {"CL": CHIPS["intel"], "CUDA": CHIPS["nvidia"], "NPU": ("an Intel NPU", "#7a5ad0")}
+    names = {"CL": CHIPS["intel"], "CUDA": CHIPS["nvidia"], "NPU": ("Intel NPU", "#7a5ad0")}
     label, color = names[found["chip"]]
     rounds, start = found["rounds"], found["speed_at_start"] or 1
     speeds, unit = [start] + [r["speed_after"] or start for r in rounds], "x"
-    title, lines = f"Average speedup over plain tinygrad after each round, on {label}", {}
+    title, lines = f"Average speedup over plain tinygrad after each round, on the {label}", {}
     if (model := found["model"])["model"]:
         speeds = [model["speed"]["read"]] + [r["model_after"]["read"] for r in rounds]
-        title, unit = f"Reading a prompt with {model['model']}, after each round, on {label}", ""
+        title, unit = (
+            f"Reading a prompt with {model['model']}, after each round, on the {label}",
+            "",
+        )
         lines = {
             "plain tinygrad, best setting": model["plain_speed"]["read"],
             "plain tinygrad, its default": model["default_speed"]["read"],
@@ -431,7 +434,9 @@ def averages(chip, ending, way, group=slice(None)):
 def headline():
     """The README's first table."""
     places = [(chip, ending) for chip in CHIPS for ending in ("", "-held-out")]
-    print("| Average speedup | Intel, practice | Intel, new | NVIDIA, practice | NVIDIA, new |")
+    print(
+        "| Average speedup | Intel GPU, practice | Intel GPU, new | NVIDIA GPU, practice | NVIDIA GPU, new |"
+    )
     print("|---|---|---|---|---|")
     for title, step in (("Before the agents", "1-by-hand"), ("After", "7-round-4")):
         cells = []
@@ -449,7 +454,7 @@ def headline():
 
 def groups():
     """Averages by group, in docs/EVALUATION.md."""
-    print("\n| Ten starts | Intel, vs plain | vs PyTorch | NVIDIA, vs plain | vs PyTorch |")
+    print("\n| Ten starts | Intel GPU, vs plain | vs PyTorch | NVIDIA GPU, vs plain | vs PyTorch |")
     print("|---|---|---|---|---|")
     for title, ending, group in (
         ("Four new attention types", "-held-out", slice(4)),
@@ -468,7 +473,9 @@ def tables():
         ("", "Practice programs"),
     ):
         print(f"\n**{title}** (ms: plain tinygrad / ours / PyTorch)\n")
-        print("| Program | Intel | vs plain | vs PyTorch | NVIDIA | vs plain | vs PyTorch |")
+        print(
+            "| Program | Intel GPU | vs plain | vs PyTorch | NVIDIA GPU | vs plain | vs PyTorch |"
+        )
         print("|---|---|---|---|---|---|---|")
         results = {chip: timings(chip, ending) for chip in CHIPS}
         for name in results["intel"]:

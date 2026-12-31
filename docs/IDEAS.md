@@ -5,17 +5,20 @@ Written by `python ideas.py`, so don't edit it.
 The tables are what the loop measured. Below each one is what the agents wrote,
 sorted by its wording. Nobody has checked their guesses.
 
+**Machine:** GPUs: the one built into an Intel Core Ultra 7 255HX, and an NVIDIA RTX
+5060 Laptop. NPU: the one in the same Intel chip.
+
 ## The first four rounds
 
 Each round was started by hand. Each round had a short note from the session that ran it, saying which weak spot to look at. Round 1 was told that small attention kernels avoid a table of scores in memory, and round 3 was told to trim.
 
 | Round | Working on | Idea | Result | Measured |
 |---|---|---|---|---|
-| 1 | causal, NVIDIA | Do softmax attention in one kernel, keeping scores in registers. | sent back: Not enough gain: 1.008x on average, and it needs 1.03x. | 1.01x on NVIDIA |
-| 1 | causal, NVIDIA | Do softmax attention in one kernel, keeping scores in registers. | kept | 1.63x on NVIDIA |
-| 2 | causal, Intel | Skip whole blocks of scores and weights that the mask throws away. | kept | 1.21x on Intel |
-| 3 | linear, NVIDIA | Merge overlapping passes, share helpers, and read known masks from their formula. | kept | 1.04x on Intel, 1.05x on NVIDIA |
-| 4 | causal-1000-tokens, NVIDIA | Pad uneven matrix multiplies to whole tiles, mask the extra keys | kept | 1.27x on Intel, 1.54x on NVIDIA |
+| 1 | causal, NVIDIA GPU | Do softmax attention in one kernel, keeping scores in registers. | sent back: Not enough gain: 1.008x on average, and it needs 1.03x. | 1.01x on NVIDIA GPU |
+| 1 | causal, NVIDIA GPU | Do softmax attention in one kernel, keeping scores in registers. | kept | 1.63x on NVIDIA GPU |
+| 2 | causal, Intel GPU | Skip whole blocks of scores and weights that the mask throws away. | kept | 1.21x on Intel GPU |
+| 3 | linear, NVIDIA GPU | Merge overlapping passes, share helpers, and read known masks from their formula. | kept | 1.04x on Intel GPU, 1.05x on NVIDIA GPU |
+| 4 | causal-1000-tokens, NVIDIA GPU | Pad uneven matrix multiplies to whole tiles, mask the extra keys | kept | 1.27x on Intel GPU, 1.54x on NVIDIA GPU |
 
 **Round 1**
 
@@ -42,7 +45,7 @@ The loop picked the work, wrote the prompts and judged every hand-in. The agents
 
 | Round | Working on | Idea | Result | Measured |
 |---|---|---|---|---|
-| 1 | broken checks | Leave sizes alone that are only known when the program runs. | kept | 1.00x on Intel, 1.00x on NVIDIA |
+| 1 | broken checks | Leave sizes alone that are only known when the program runs. | kept | 1.00x on Intel GPU, 1.00x on NVIDIA GPU |
 
 **Round 1**
 
@@ -116,7 +119,7 @@ The loop picked the work, wrote the prompts and judged every hand-in. The agents
 
 | Round | Working on | Idea | Result | Measured |
 |---|---|---|---|---|
-| 1 | normal | Skip score blocks that a mask hides, inside the one-kernel softmax. | kept | 1.21x on NVIDIA |
+| 1 | normal | Skip score blocks that a mask hides, inside the one-kernel softmax. | kept | 1.21x on NVIDIA GPU |
 
 **Round 1**
 

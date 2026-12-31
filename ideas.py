@@ -15,7 +15,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 # in the order they ran
 RUNS = ["long-run.json", "repair.json", "qwen.json", "masks.json", "npu.json", "npu-repair.json"]
-CHIPS = {"CL": "Intel", "CUDA": "NVIDIA", "NPU": "Intel NPU"}
+CHIPS = {"CL": "Intel GPU", "CUDA": "NVIDIA GPU", "NPU": "Intel NPU"}
 OPEN = re.compile(r"not tried|not done|still (open|slow)|also open|untested|nobody has tuned", re.I)
 GUESS = re.compile(
     r"\bguess|not measured|probably|from reading the code|seems?\b|not known|don't know|may be",
@@ -92,6 +92,10 @@ def main():
     lines = ["# Every idea so far", "", "Written by `python ideas.py`, so don't edit it.", ""]
     lines += ["The tables are what the loop measured. Below each one is what the agents wrote,"]
     lines += ["sorted by its wording. Nobody has checked their guesses.", ""]
+    lines += [
+        "**Machine:** GPUs: the one built into an Intel Core Ultra 7 255HX, and an NVIDIA RTX"
+    ]
+    lines += ["5060 Laptop. NPU: the one in the same Intel chip.", ""]
     for path in paths:
         if path.exists():
             lines += run(path)

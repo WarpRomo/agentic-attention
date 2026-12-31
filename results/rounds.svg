@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 770 490" font-family="system-ui, sans-serif">
-<rect width="770" height="490" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 490" font-family="system-ui, sans-serif">
+<rect width="800" height="490" fill="#ffffff"/>
 <text x="20.0" y="30.0" fill="#191919" font-size="17" text-anchor="start" font-weight="600">Average speedup over plain tinygrad, version by version</text>
 <line x1="20.0" y1="50.0" x2="44.0" y2="50.0" stroke="#666666" stroke-width="2" />
 <text x="50.0" y="54.0" fill="#666666" font-size="13" text-anchor="start" font-weight="normal">practice programs</text>
@@ -21,7 +21,7 @@
 <circle cx="486.7" cy="137.6" r="4" fill="#257de0"/>
 <circle cx="593.3" cy="133.3" r="4" fill="#257de0"/>
 <circle cx="700.0" cy="131.8" r="4" fill="#257de0"/>
-<text x="710.0" y="135.8" fill="#191919" font-size="13" text-anchor="start" font-weight="normal">Intel</text>
+<text x="710.0" y="135.8" fill="#191919" font-size="13" text-anchor="start" font-weight="normal">Intel GPU</text>
 <polyline points="60.0,284.2 166.7,263.8 273.3,217.2 380.0,217.7 486.7,209.7 593.3,210.0 700.0,209.8" fill="none" stroke="#257de0" stroke-width="2" stroke-dasharray="4 4"/>
 <circle cx="60.0" cy="284.2" r="4" fill="#257de0"/>
 <circle cx="166.7" cy="263.8" r="4" fill="#257de0"/>
@@ -38,7 +38,7 @@
 <circle cx="486.7" cy="150.9" r="4" fill="#f47230"/>
 <circle cx="593.3" cy="152.9" r="4" fill="#f47230"/>
 <circle cx="700.0" cy="151.6" r="4" fill="#f47230"/>
-<text x="710.0" y="155.6" fill="#191919" font-size="13" text-anchor="start" font-weight="normal">NVIDIA</text>
+<text x="710.0" y="155.6" fill="#191919" font-size="13" text-anchor="start" font-weight="normal">NVIDIA GPU</text>
 <polyline points="60.0,299.9 166.7,283.9 273.3,265.8 380.0,225.5 486.7,225.0 593.3,225.1 700.0,225.3" fill="none" stroke="#f47230" stroke-width="2" stroke-dasharray="4 4"/>
 <circle cx="60.0" cy="299.9" r="4" fill="#f47230"/>
 <circle cx="166.7" cy="283.9" r="4" fill="#f47230"/>
