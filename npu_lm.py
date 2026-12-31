@@ -142,6 +142,29 @@ class OnNPU:
         return self.run("scores", [x[:, -1:], at])[0][0, -1]
 
 
+def read_text(model, tokens, a):
+    """How well both predict each next token of a real text, one token at a time."""
+    right = []
+    for at, token in enumerate(tokens[:-1]):
+        right.append(models.logits(model, Tensor([[token]], dtype=dtypes.int32), at).numpy()[0, -1])
+    runner = npu.Runner(a.device)
+    ours = OnNPU(model, runner, 1, compiler.saved() if a.passes else ())
+    found = [ours.read([token]) for token in tokens[:-1]]
+    runner.close()
+    right, found, after = np.stack(right), np.stack(found), np.array(tokens[1:])
+
+    def loss(scores):
+        scores = scores.astype("f8") - scores.max(-1, keepdims=True)
+        chances = scores - np.log(np.exp(scores).sum(-1, keepdims=True))
+        return -chances[np.arange(len(after)), after].mean()
+
+    same = (right.argmax(-1) == found.argmax(-1)).sum()
+    off = [npu.typical(f - r) / npu.typical(r) for f, r in zip(found, right, strict=True)]
+    print(f"{len(after)} tokens. Same likeliest next token: {same}.")
+    print(f"Loss: tinygrad {loss(right):.4f}, here {loss(found):.4f}.")
+    print(f"Typical error of the scores: median {np.median(off):.2%}, at worst {max(off):.2%}")
+
+
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -151,6 +174,7 @@ def main():
     parser.add_argument("--chunk", type=int, default=8)
     parser.add_argument("--context", type=int, default=64)
     parser.add_argument("--weights", type=Path, help="a .gguf file, instead of random numbers")
+    parser.add_argument("--text", type=int, metavar="N", help="with --weights: predict N tokens")
     parser.add_argument("--passes", action="store_true", help="use the passes for the NPU")
     a = parser.parse_args()
     if a.weights:
@@ -160,6 +184,9 @@ def main():
     else:
         model = models.build(a.model, context=a.context)
         tokens = models.prompt(3 * a.chunk + 3, model.config.vocab_size)
+    if a.text:
+        tokens = words.encode("\n\n".join(models.TEXTS))[: a.text + 1]
+        return read_text(model, tokens, a)
     ends = [a.chunk, 2 * a.chunk, 3 * a.chunk, 3 * a.chunk + 1, 3 * a.chunk + 3]
     right, at = [], 0
     for end in ends:

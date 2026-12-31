@@ -175,6 +175,11 @@ class Translation:
         Neighbouring dimensions are merged if they repeat in the same values. Intel's compiler
         (2026.5.1) can mix up the first two otherwise: it gives wrong answers for exp(x * 0.7) + 1
         of size (2, 2, 16), but not of size (4, 16).
+
+        Rows stay apart if every value has them or is a single number, so that the NPU can cut the
+        work up. Without that, exp(x * 0.7) + 1 is wrong again, and so is the sum of two halves of
+        a table that were each multiplied by their own rows. If a value only repeats along the
+        rows, keeping them made Gated DeltaNet 2x slower.
         """
         held = np.broadcast_shapes(*shapes)
         shapes = [(1,) * (len(held) - len(s)) + tuple(s) for s in shapes]
@@ -185,8 +190,9 @@ class Translation:
                 groups[-1][1].append(i)
             else:
                 groups.append((repeats, [i]))
-        if len(groups) == 1 and len(axes := groups[0][1]) > 1:  # keep rows, for cutting it up
-            groups = [(None, axes[:-1]), (None, axes[-1:])]
+        rows = groups and (len(groups) == 1 or not any(groups[-1][0]))
+        if rows and len(axes := groups[-1][1]) > 1:
+            groups[-1:] = [(None, axes[:-1]), (None, axes[-1:])]
         small = lambda s: [math.prod(s[i] for i in axes) for _, axes in groups]  # noqa: E731
         reads = [self.reshape(at, s, small(s)) for at, s in zip(reads, shapes, strict=True)]
         return self.reshape(self.add(name, reads), small(held), held), held

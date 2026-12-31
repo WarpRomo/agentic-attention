@@ -310,19 +310,30 @@ repairs](../results/npu-repair.json).
 ### A language model on the NPU
 
 [npu_lm.py](../npu_lm.py) runs a model one step at a time, each layer as its own program. Token vectors are looked up
-outside the NPU. We compare the scores of all possible next tokens with tinygrad's, at five points of one text:
+outside the NPU. Qwen3.5-0.8B with its real weights read 200 tokens of text, one at a time. The
+reference is tinygrad on the RTX 5060:
 
-| | Typical error | Same likeliest next token |
+| | tinygrad | Intel NPU |
 |---|---|---|
-| Tiny model, random weights, 27 tokens | 0.2% to 1.1% | 5 of 5 |
-| Qwen3.5-0.8B, real weights, 51 tokens | 6% to 28% | 5 of 5 |
+| Same likeliest next token | | 193 of 200 |
+| Loss | 2.5227 | 2.5367 |
+| Typical error of the scores | | 3.3% (median), 10.4% (worst) |
 
-- **Qwen isn't right yet.** Through OpenVINO on the processor, the same programs are within 0.02%. On the NPU the six layers with
-  softmax attention go wrong, where part of each key is rotated to mark its position. Both halves of that step are right
-  alone, but not in one program. The cause isn't known yet.
-- **Small numbers.** The NPU works in 16 bits, where the square of anything under about 0.0002 is 0. Models divide rows by their size,
-  so some divided by 0. `sizes_in_16_bits` in npu.py divides a row by its largest number first. Before that the tiny model
-  was off by 6% to 30%.
+- **It's one text, and it's slow.** Reading takes about 0.8 s per 16 tokens, and preparing the programs a few minutes.
+  The memories go back and forth through files between steps. Nothing about that has been made faster yet.
+- **The agents' pass changes nothing here.** `small_changes` doesn't recognize Qwen's Gated DeltaNet, so the operations
+  are the same with and without it. Its speedup above is for our own small program only.
+- **Most of the error is from Gated DeltaNet.** With the right input, a softmax attention layer is within 0.1% and a
+  Gated DeltaNet layer 0.1% to 2.5% off. The likely reason is that many small numbers in its tables round to 0 in 16
+  bits.
+- **Two faults on the way.** The NPU works in 16 bits, where the square of anything under about 0.0002 is 0, so models
+  that divide rows by their size divided by 0. `sizes_in_16_bits` divides by the largest number first. And OpenVINO's
+  compiler added two right tables to a wrong sum when their rows had been joined into one, which made Qwen 6% to 28% off
+  in a shorter text. Keeping rows apart avoids that.
+
+```
+python npu_lm.py qwen3.5-0.8b --weights Qwen3.5-0.8B-BF16.gguf --context 256 --text 200
+```
 
 ## Over time
 

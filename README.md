@@ -3,10 +3,14 @@
 An agentic system that improves an ML compiler for attention. A coding agent writes compiler passes, and correctness
 checks and timing on the real chip decide which ones stay. It is built on [tinygrad](https://github.com/tinygrad/tinygrad).
 
+One of three connected projects. [agentic-kernels](https://github.com/WarpRomo/agentic-kernels) is an agentic system that
+writes and tunes kernels across chips, and [agentic-compute-proofs](https://github.com/WarpRomo/agentic-compute-proofs)
+checks and proves optimizations in Lean.
+
 | Chip | Where it stands |
 |---|---|
 | **GPU,** Intel and NVIDIA | The main target. The agents' passes are tuned, checked and timed here |
-| **NPU,** Intel | Optional and early. One pass from the agents. A tiny language model gives right answers, Qwen3.5-0.8B doesn't yet |
+| **NPU,** Intel | Optional and early. Qwen3.5-0.8B runs, but slowly. One pass from the agents, which doesn't change Qwen yet |
 | **CPU** | Tried only: programs compile and run after a [small setup step](docs/SETUP.md), but no pass helps yet |
 
 ```mermaid
@@ -64,7 +68,9 @@ On NVIDIA, PyTorch is faster on 6 of the 9. These are medians of ten starts on t
 and on the RTX 5060. [Every number, and how it was measured](docs/EVALUATION.md)
 
 **On an Intel NPU,** which is optional and early, one pass from the agents makes Gated DeltaNet 1.63x faster than the
-same NPU running plain tinygrad's graph. Another pass made softmax attention 1.9x faster and was withdrawn, because the
+same NPU running plain tinygrad's graph. That's for our own small program: the pass doesn't change anything in Qwen yet.
+Qwen3.5-0.8B itself runs, and on one text it picks the same next token as tinygrad 193 times out of 200. It takes about
+0.8 s per 16 tokens and a few minutes to prepare. Another pass made softmax attention 1.9x faster and was withdrawn, because the
 NPU's own softmax loses accuracy with many keys. [What happened](docs/EVALUATION.md#the-rounds-on-an-intel-npu)
 
 ## How a round works
