@@ -198,7 +198,7 @@ kernels. [Comparison and more](docs/PASSES.md#how-it-compares)
 | [Flash Attention](https://arxiv.org/abs/2205.14135), Dao et al., NeurIPS 2022 | The idea behind `one_kernel`: don't store the scores |
 | [Gated Delta Networks](https://arxiv.org/abs/2412.06464), Yang et al., ICLR 2025 | The memory update in the recurrent programs, which Qwen3.5 also uses |
 | [Rigorous Benchmarking in Reasonable Time](https://doi.org/10.1145/2464157.2464160), Kalibera and Jones, ISMM 2013 | Repeating fresh starts, not only runs within one start |
-| [Scientific Benchmarking of Parallel Computing Systems](https://doi.org/10.1145/2807591.2807644), Hoefler and Belli, SC 2015 | Medians, a random order of versions, geometric means of speedups |
+| [Scientific Benchmarking of Parallel Computing Systems](https://doi.org/10.1145/2807591.2807644), Hoefler and Belli, SC 2015 | Medians and a random order of versions. They advise averaging times over ratios. We still average speedups, with the geometric mean, because the slowest programs would hide the rest, and [list every program](docs/EVALUATION.md) too |
 | [Producing Wrong Data Without Doing Anything Obviously Wrong](https://doi.org/10.1145/1508244.1508275), Mytkowicz et al., ASPLOS 2009 | Not trusting a small gain measured in a single setup |
 | [KCert](https://arxiv.org/abs/2612.18795), Venkatesh et al., 2026, preprint | Testing accepted passes on programs the agents never see |
 
