@@ -50,7 +50,7 @@ inference engine has been made.
 **Single attention programs.** Average speedup (geometric mean) on 9 programs that no agent worked on, 4 new attention
 types and 5 new sizes:
 
-| Compared with | Intel | NVIDIA |
+| Compared with | Intel GPU | NVIDIA GPU |
 |---|---|---|
 | tinygrad | 2.34x | 2.09x |
 | PyTorch | 1.30x | 0.97x |
@@ -92,7 +92,7 @@ attention program just before and after the pass was added.
 
 **Lanes share a row.** GPU threads, or lanes, run in teams of 16 (Intel) or 32 (NVIDIA). tinygrad gave each lane its own
 row to reduce, so a team read from as many distant places. Two agents, one per GPU, unrolled the loop along the row
-instead, so neighbouring lanes read neighbouring numbers. Shown: attention with 64 small heads on Intel.
+instead, so neighbouring lanes read neighbouring numbers. Shown: attention with 64 small heads on the Intel GPU.
 
 ![Lanes reading separate rows, then sharing one row](results/idea-neighbours.svg)
 
