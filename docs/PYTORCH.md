@@ -47,7 +47,7 @@ wasn't written for them.
 
 Each answer is compared with the same program without the pass, and with a more exact one. The 582 checks cover masks
 written in different ways, odd sizes, infinities and NaNs, a small model, and 250 random programs. All are right. The pass
-changes 84 of them, and the others show that it stays out of the way.
+changes 86 of them, and the others show that it stays out of the way.
 
 ```
 python pytorch/checks.py --random 250 --seed 9000
