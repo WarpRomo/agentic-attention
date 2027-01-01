@@ -110,9 +110,9 @@ cache, room for 8,192 (grouped heads) or 4,096 (separate heads), and 128 numbers
   Programs with a fixed causal or sliding-window mask then lose what it gains.
 - **`shared_heads` costs the rest** with grouped heads.
 - **On NVIDIA,** one new token with grouped heads is 1.5 to 1.7 times slower with the passes when a cache for 8,192 tokens is nearly
-  full. There it isn't one pass: `shared_heads` and `one_token` each make this case about twice as slow on their own, and
-  without `shared_heads` it gets slower still. `neighbours` alone makes it twice as fast as plain tinygrad (1.15 against
-  2.26 ms, one start). So don't delete a pass for this one.
+  full. `shared_heads` is part of it: on its own it makes this case about twice as slow as plain tinygrad, in both starts we
+  compared. `neighbours` on its own makes it twice as fast, also in both (1.15 and 1.21 ms, against 2.26 and 2.41). Whether deleting
+  `shared_heads` helps isn't settled: that gave 5.75 ms in one start and 1.23 in the other, and 3.33 and 3.77 with all passes.
 - **Why no round noticed:** the loop checks the answers of programs with a cache, but times none of them.
 
 These are medians within one start. The cases with 2 new tokens were repeated in a second start, and NVIDIA's nearly full
