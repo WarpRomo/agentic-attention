@@ -191,8 +191,8 @@ flowchart TB
 ## Limitations
 
 - **Known faults,** all with very unusual numbers or programs. [two_halves](docs/PASSES.md#the-passes) on NVIDIA can silently give
-  wrong answers next to numbers over a billion times larger that the weights skip. On both GPUs, a product of three
-  factors can overflow halfway and give NaN. On NVIDIA, `recurrent` can crash a program. Repairs are underway, and
+  wrong answers next to numbers over a billion times larger that the weights skip. There, and in `intel_matmul` on Intel, a product of
+  three factors can overflow halfway and give NaN. On NVIDIA, `recurrent` can crash a program. Repairs are underway, and
   [PASSES.md](docs/PASSES.md#the-passes) says how to avoid each.
 - On NVIDIA, PyTorch is faster on most attention programs. Only two laptop GPUs were tested.
 - The passes are tested, not proven correct.

@@ -21,8 +21,8 @@ written down before a run starts. Newest first.
   agent gets the failed checks and no other help. Their comments in `checks.py` do explain what goes wrong, as for all checks.
 - **New checks:** products of three factors that get too large halfway, and a memory that is read after it's overwritten. Both with
   variations. Five of them fail on NVIDIA before the repair.
-- **The checks already found more than the agents did:** two of them fail on the Intel GPU too, where `two_halves` doesn't run. So
-  another pass has the same fault.
+- **The checks already found more than the agents did:** two of them fail on the Intel GPU too, where `two_halves` doesn't run.
+  There it's `intel_matmul`, which we found by switching the passes off one by one.
 
 ## A second agent that looks for wrong answers, on `recurrent` (running)
 

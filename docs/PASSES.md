@@ -78,11 +78,11 @@ Only the ratio counts. So it also happens when the weights skip the ordinary num
 
 **A second fault, found by an agent** ([breaker.py](../breaker.py)). In a product of three factors, like `x * weight * gate`, the
 pass may multiply `x * gate` first. If that is too large for 32 bits (above 3.4e38) and the whole product isn't, every
-answer is NaN. Seen with `x` around 1e20, `gate` around 1e19 and weights around 1e-3. **It happens on the Intel GPU too,** where
-`two_halves` doesn't run, so another pass does the same. We're finding out which. Building without passes avoids it.
+answer is NaN. Seen with `x` around 1e20, `gate` around 1e19 and weights around 1e-3. **On the Intel GPU
+`intel_matmul` does the same.** Without that one pass the check is right, and with only that pass it fails.
 
-Both are very unlikely in a real model. Our checks covered neither, and a repair is underway. **To switch the pass off,**
-delete `passes/two_halves.py`. No other pass needs it, and the matmuls then run without the matrix units, so reading gets
+Both are very unlikely in a real model. Our checks covered neither, and a repair is underway. **To switch a pass off,**
+delete its file: `passes/two_halves.py` for NVIDIA, `passes/intel_matmul.py` for Intel. No other pass needs them. Matmuls then get
 slower.
 
 **A known crash in `recurrent`,** also found by an agent. A program that overwrites a recurrent memory and uses the answers
