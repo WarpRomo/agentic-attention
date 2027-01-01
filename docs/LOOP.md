@@ -15,6 +15,15 @@ written down before a run starts. Newest first.
 - **Help from people, known before the start:** the example in the prompt has two measured facts about the chip, how exact its
   `exp` is and below which size a number becomes 0.
 
+## One repair round for what the breaking agents found (running)
+
+- **Question:** does the whole way work, from an agent's find to a check, and from a failed check to a fixed pass? The repairing
+  agent gets the failed checks and no other help. Their comments in `checks.py` do explain what goes wrong, as for all checks.
+- **New checks:** products of three factors that get too large halfway, and a memory that is read after it's overwritten. Both with
+  variations. Five of them fail on NVIDIA before the repair.
+- **The checks already found more than the agents did:** two of them fail on the Intel GPU too, where `two_halves` doesn't run. So
+  another pass has the same fault.
+
 ## A second agent that looks for wrong answers, on `recurrent` (running)
 
 - **Question:** does such an agent also find something in a pass where we don't know of a fault? `recurrent` is the largest pass
@@ -62,9 +71,10 @@ written down before a run starts. Newest first.
   *Changed:* a new check comes with variations, so that fixing the example isn't enough.
 - **We find such faults too late, by reading.** *Changed:* [breaker.py](../breaker.py), an agent that only looks for wrong
   answers. Its finds become checks. The entry above is its first trial.
-- **One model is too few.** Rounds 1 to 4 made Qwen3.5-0.8B faster at everything we time. On a model that no agent saw, the
-  gains were smaller, and short prompts may be slower. The loop only timed the one model, so it couldn't notice.
-  *Changed:* a second model with other sizes is timed too, and may not get slower. We chose its sizes after seeing that result.
+- **One model is too few, and three starts are too few.** The loop only timed Qwen3.5-0.8B. On a model that no agent saw, short
+  prompts looked 4% slower after rounds 1 to 4. With eight starts they were 3% faster.
+  *Changed:* a second model with other sizes is timed too, and may not get slower. We added it before we knew that the slowdown
+  wasn't real, and keep it, because the loop couldn't have noticed a real one.
 - **A pass can quietly do nothing.** In round 3 the new code didn't run at the size it was made for, because the pass fell
   back to the old code. The agent noticed from a speedup of exactly 1.000x.
   *Changed:* its unfinished work goes to the next agent, who solved it.

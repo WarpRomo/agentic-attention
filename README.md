@@ -53,8 +53,8 @@ reading 1,000 tokens, 7.2x at 100 and 1.6x at writing. [The comparison, and wher
 - **Compile time:** 42 seconds with the passes for all chunk sizes, 12 for plain tinygrad at 16.
 - **Same text** as plain tinygrad after 5 of 5 test prompts, 64 tokens each. The chart is from the rounds, which use random
   weights. [Every length and chunk size](docs/EVALUATION.md#prompt-length-and-chunk-size)
-- **Held out,** random weights: on the first 4 layers of Qwen3.5-4B, reading went from 674 to 6,469 tokens per second
-  and writing from 44 to 98.
+- **Held out,** random weights: on the first 4 layers of Qwen3.5-4B, reading went from 674 to 6,521 tokens per second
+  and writing from 44 to 100.
 
 **Single attention programs.** Average speedup (geometric mean) on 9 programs that no agent worked on, 4 new attention
 types and 5 new sizes:
@@ -190,10 +190,10 @@ flowchart TB
 
 ## Limitations
 
-- **Two known faults in [two_halves](docs/PASSES.md#the-passes), on NVIDIA only.** It can give wrong answers without a warning
-  next to numbers over a billion times larger that the weights skip, and when a product of three factors overflows
-  halfway. To switch it off, delete `passes/two_halves.py`. Another pass, `recurrent`, can crash an unusual program.
-  Repairs are underway.
+- **Known faults,** all with very unusual numbers or programs. [two_halves](docs/PASSES.md#the-passes) on NVIDIA can silently give
+  wrong answers next to numbers over a billion times larger that the weights skip. On both GPUs, a product of three
+  factors can overflow halfway and give NaN. On NVIDIA, `recurrent` can crash a program. Repairs are underway, and
+  [PASSES.md](docs/PASSES.md#the-passes) says how to avoid each.
 - On NVIDIA, PyTorch is faster on most attention programs. Only two laptop GPUs were tested.
 - The passes are tested, not proven correct.
 - The model speeds are for one model family, on one GPU.

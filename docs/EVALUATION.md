@@ -156,19 +156,21 @@ Each pair was timed side by side in that round, so compare within a cell.
   same as plain tinygrad's in 5 of 5 prompts, at 16 and at 128 tokens at once.
 - **Single attention programs** compile to the same code as before on both chips, so their times on this page still hold.
 
-**Held out again.** The first 4 layers of Qwen3.5-4B, which no agent saw, with random weights. Medians of three fresh starts
-([all starts](../results/qwen-gap-held-out.json)):
+**Held out again.** The first 4 layers of Qwen3.5-4B, which no agent saw, with random weights and 128 tokens at once. Medians of
+eight fresh starts per version in a random order ([all starts](../results/qwen-gap-4b-starts.json)). Plain tinygrad is from
+[another run](../results/qwen-gap-held-out.json) with three:
 
-| Tokens per second | Plain | Before these rounds | After | |
+| Tokens per second | Plain | Before these rounds | After | Gain from these rounds |
 |---|---|---|---|---|
-| Reading 1,024 tokens | 674 | 6,014 | 6,469 | 1.08x |
-| Reading 120 tokens | 341 | 1,097 | 1,050 | 0.96x, unclear |
-| Writing 32 tokens | 44.3 | 95.1 | 97.8 | 1.03x, unclear |
+| Reading 1,024 tokens | 674 | 5,820 | 6,521 | 1.12x |
+| Reading 120 tokens | 341 | 1,071 | 1,107 | 1.03x |
+| Writing 32 tokens | 44 | 91 | 100 | 1.10x |
 
-- **Less than on the 0.8B,** and short prompts may be slower. Single starts of the same version differ by up to 9%, so three
-  aren't enough to settle the last two rows.
-- **What we changed because of it:** the loop now also times a second model, with layers 3,072 wide, and rejects what
-  makes it more than 3% slower. We chose that size after seeing this result, so the 4B is no longer fully unseen.
+- **Starts differ.** After the rounds, writing varied by 13% between starts, so the last two rows aren't exact.
+- **At 32 tokens at once** reading didn't change (1.00x), and writing got 1.08x faster.
+- **Three starts misled us.** With three, 120 tokens looked 4% slower. Partly because of that, the loop now also times a second
+  model, with layers 3,072 wide, and rejects what makes it more than 3% slower. That is still a good rule, but the slowdown
+  behind it wasn't real.
 
 ### Prompt length and chunk size
 
