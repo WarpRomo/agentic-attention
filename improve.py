@@ -125,7 +125,8 @@ def take(files):
         wait = TELL[0]
         while not done.wait(wait):
             minutes = (time.time() - began) / 60
-            text = f"Another job has the GPU. This one waits for it, {minutes:.0f} min by now."
+            text = f"Another job has the GPU. This one waits for it, {minutes:.0f} min by now. "
+            text += "Nothing is wrong with yours. It goes on by itself, so just wait."
             print(text, file=sys.stderr, flush=True)
             wait = TELL[1]
 

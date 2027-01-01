@@ -89,7 +89,7 @@ the model's memory copied between steps, 16 tokens take about 0.7 s. [NPU result
 each number into a rounded 16-bit part and the remainder, sends both through the matrix units and adds the results in 32 bits. That
 made reading 1.24x faster.
 
-Agents only work on the passes. There are 14. Compiling a program later needs no agent and no search.
+Agents only work on the passes. There are 15. Compiling a program later needs no agent and no search.
 
 ## Two ideas from the agents
 

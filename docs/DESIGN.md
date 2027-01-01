@@ -40,9 +40,9 @@ GPU. The chart shows the first seven:
 **On an Intel NPU,** two passes from the agents cut Qwen3.5-0.8B's time for 16 tokens from
 278 to 162 ms, 1.72x faster than the same NPU running plain tinygrad's graph. A single token gains about 6%. On one text it
 picks the same next token as tinygrad on the RTX 5060 195 times out of 200. That is the time on the chip: copying the model's
-memory between steps makes it about 0.7 s per 16 tokens, and it takes a few minutes to prepare. Another pass made softmax
-attention 1.9x faster and was withdrawn, because the NPU's own softmax loses accuracy with many keys. [What
-happened](EVALUATION.md#the-rounds-on-an-intel-npu)
+memory between steps makes it about 0.7 s per 16 tokens, and it takes a few minutes to prepare. A third pass makes
+softmax attention 1.3x to 1.6x faster. A first version was withdrawn, because the NPU's own softmax loses accuracy with many
+keys. [What happened](EVALUATION.md#the-rounds-on-an-intel-npu)
 
 ## A round, in detail
 
@@ -82,12 +82,12 @@ loop](SETUP.md)
 ## The compiler
 
 tinygrad lowers Python tensor code to GPU kernels in stages. The passes, in blue, hook in between them. There
-are 14, and two are only for the NPU:
+are 15, and three are only for the NPU:
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 420}}}%%
 flowchart TB
-    A[Attention in Python] -- "graph of the whole computation" --> P1["<b>Rewrite the graph</b><br/>one_kernel, skip_masked, even_sizes,<br/>shared_heads, recurrent, one_token,<br/>small_changes, whole_steps (NPU)"]
+    A[Attention in Python] -- "graph of the whole computation" --> P1["<b>Rewrite the graph</b><br/>one_kernel, skip_masked, even_sizes,<br/>shared_heads, recurrent, one_token,<br/>small_changes, whole_steps,<br/>softmax_trips (NPU)"]
     P1 -- "kernels, as loops" --> P2["<b>Divide the loops across the GPU</b><br/>growing_length, two_halves, share_reads,<br/>neighbours, intel_matmul, growing_table"]
     P2 -- "low-level code" --> P3["<b>Change how memory is read</b><br/>block_reads"]
     P3 --> O["GPU code: OpenCL for Intel, PTX for NVIDIA"]

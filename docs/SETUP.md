@@ -88,9 +88,9 @@ Compare a new program's answers with plain tinygrad's once, by running it withou
 ## Intel NPU (optional)
 
 [npu.py](../npu.py) runs the same attention programs on the NPU in recent Intel laptops. It hands tinygrad's graph to
-Intel's own compiler, OpenVINO, so the passes that write kernels don't apply there. Two
-passes are for the NPU, and agents found both: [small_changes](../passes/small_changes.py) and
-[whole_steps](../passes/whole_steps.py).
+Intel's own compiler, OpenVINO, so the passes that write kernels don't apply there. Three
+passes are for the NPU, and agents found all of them: [small_changes](../passes/small_changes.py),
+[whole_steps](../passes/whole_steps.py) and [softmax_trips](../passes/softmax_trips.py).
 [Results](EVALUATION.md#the-rounds-on-an-intel-npu)
 
 ```

@@ -153,6 +153,7 @@ compiler gets it:
 |---|---|---|---|
 | [small_changes](../passes/small_changes.py) | 306 | Gated DeltaNet: keeps the old state and a short list of changes, in place of rewriting the state for every token | Qwen layer, 16 tokens: 1.44x alone. Our own program: 1.63x |
 | [whole_steps](../passes/whole_steps.py) | 93 | Sigmoid as one of OpenVINO's operations, and the size of a row with its abs and divide, in place of chains of small steps | Qwen layer, 16 tokens: 1.15x alone, 1.92x with both |
+| [softmax_trips](../passes/softmax_trips.py) | 163 | Softmax attention: goes over the big table of scores fewer times, with the NPU's own softmax on half the scores, squared | Softmax attention with up to 1,024 keys: 1.3x to 1.6x |
 
 **Changed in four later rounds**, with the gain the loop measured for each
 ([the rounds](EVALUATION.md#four-more-rounds)):

@@ -417,6 +417,35 @@ repairs](../results/npu-repair.json).
   the pass that uses none of OpenVINO's own operations was also checked on both GPUs, where the full checks can run:
   460 of 460 on each, held-out programs included.
 
+### Softmax attention again, with questions
+
+One round and one repair. The pass [softmax_trips](../passes/softmax_trips.py) came out of it. Medians of five fresh starts, 1,024
+tokens, in ms:
+
+| | Plain | With the pass | |
+|---|---|---|---|
+| Softmax, no mask | 16.6 | 11.3 | 1.46x |
+| Softmax, causal | 20.0 | 15.2 | 1.31x |
+| Softmax, grouped-query | 17.6 | 10.9 | 1.56x |
+
+- **Why it's faster.** The table of scores doesn't fit in the NPU's own memory. Plain tinygrad's softmax goes over it about six times,
+  the pass fewer times. Plain is tinygrad's softmax in separate steps, not Intel's own.
+- **Why it's right this time.** Intel's softmax loses weights below 2 ** -14. The pass gives it half the scores and squares the
+  result, so far smaller weights survive.
+- **Right answers.** 527 checks on the NPU, 250 of them random programs: none is wrong because of the pass.
+- **Held out** (one start each). It took effect in five programs: 1.34x with 768 tokens, 2.12x for grouped-query with 1,000
+  tokens, 1.21x for causal with wide heads, 1.32x for a sliding window and 1.09x for causal with 512 tokens. In five others
+  it changed nothing. Cosine attention didn't finish compiling, and ALiBi can't be translated for the NPU.
+- **Where it does nothing:** more than 1,024 keys, fewer than twice as many keys as numbers per value
+  (untuned), and one head with an added mask, where Intel's compiler stops with an error.
+
+| Round | What came of it | Tries | Tokens: as reported | New in the agent's log |
+|---|---|---|---|---|
+| 1 | `softmax_trips` accepted | 3 | 187,697 | 680,071 |
+| Repair | The error fixed by leaving those programs alone | 3 | 157,621 | 596,277 |
+
+[What the questions did](LOOP.md#npu-softmax-with-questions)
+
 ### Four rounds on a layer of Qwen
 
 `small_changes` made our own Gated DeltaNet faster and did nothing in Qwen3.5-0.8B, because the model divides rows by their

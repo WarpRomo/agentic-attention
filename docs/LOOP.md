@@ -31,17 +31,24 @@ written down before a run starts. Newest first.
   (separate). The limit is 0.97x, so the loop would have sent it back.
 - **A step by a person:** we found this, not the loop.
 
-## NPU softmax, with questions (running)
+## NPU softmax, with questions
 
 - **Question:** during its own work, does an agent ask whether an idea is right, and does it act on the answer? The
   prompt says that it can ask and how. Nobody tells it to.
-- **What would teach us something:** a question that changes a plan, or the reason why no one asks. More rounds only run
-  if they'd show something new.
+- **It asks, and it acts.** The agent asked four times. In one round, an agent changed its compiler pass twice because of the answers,
+  and its final version was accepted. Both answers came from simulated 16-bit numbers. When we ran the two examples on the chip afterwards,
+  neither went wrong there.
+- **So the answers were stricter than the chip.** The NPU stops a result that is too large at 65,504, where the simulation makes it
+  infinity. *To change:* run an example on the chip by itself, and show the agent both.
+- **The checks missed a program.** A random program that the round never saw didn't compile with the accepted pass: one head with an added mask.
+  *Changed:* four checks for it.
+- **An error without a reason is hard to repair.** The second agent only knew that Intel's compiler had stopped. Two tries to keep the speed
+  failed with the same error, and the third leaves those programs alone. That is right, and it gives up their speedup.
 - **Changed just before the first agent:** when an answer is wrong on the NPU, the check also runs the same operations on
   the CPU. That way an agent can tell a mistake in its formula from what 16 bits and the translation to the chip do to it.
-- **Help from people, known before the start:** the example in the prompt has two measured facts about the chip, how exact its
-  `exp` is and below which size a number becomes 0. The second was too broad: a single `*`, `+` or `-` keeps small
-  numbers.
+- **Help from people:** the example in the prompt had two measured facts about the chip, how exact its `exp` is and below which size a
+  number becomes 0. The second was too broad: a single `*`, `+` or `-` keeps small numbers. A person also found which
+  programs didn't compile and wrote their checks. Ending after one round was a person's decision.
 
 ## Two repair rounds for what the breaking agents found
 
