@@ -1,0 +1,311 @@
+{
+ "about": "PyTorch at its best on NVIDIA: every program as it is, with torch.compile, and with FlexAttention where a formula describes the mask or bias. ms, three fresh starts. Each run times what `python torch_times.py cuda --compile` and `python torch_times.py cuda --compile --held-out` time. Inputs are random 16-bit numbers. Torch.compile didn't run on the Intel GPU here, because Intel's offline compiler (ocloc) isn't installed.",
+ "versions": {
+  "torch": "2.16.0+cu132",
+  "triton": "3.9.0",
+  "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU, 617.71"
+ },
+ "date": "2027-01-01",
+ "starts": [
+  {
+   "normal": {
+    "torch": 0.628,
+    "written out": 1.6898,
+    "torch, compiled": 0.6545,
+    "written out, compiled": 0.6532
+   },
+   "normal-small-heads": {
+    "torch": 0.5936,
+    "written out": 2.9002,
+    "torch, compiled": 0.6129,
+    "written out, compiled": 0.6
+   },
+   "causal": {
+    "torch": 0.4057,
+    "written out": 2.6505,
+    "torch, compiled": 0.4326,
+    "written out, compiled": 1.2613,
+    "FlexAttention": 0.439
+   },
+   "causal-1000-tokens": {
+    "torch": 0.4364,
+    "written out": 2.8351,
+    "torch, compiled": 0.4687,
+    "written out, compiled": 1.2748,
+    "FlexAttention": 0.4433
+   },
+   "sliding-window": {
+    "torch": 1.3185,
+    "written out": 5.2908,
+    "torch, compiled": 1.2448,
+    "written out, compiled": 1.9876,
+    "FlexAttention": 0.1832
+   },
+   "grouped-query": {
+    "torch": 0.6581,
+    "written out": 1.7381,
+    "torch, compiled": 0.689,
+    "written out, compiled": 0.6684
+   },
+   "linear": {
+    "torch": 0.7719,
+    "torch, compiled": 0.2464
+   },
+   "gated-deltanet-token": {
+    "torch": 0.2705,
+    "torch, compiled": 0.1254
+   },
+   "cosine": {
+    "torch": 0.8138,
+    "written out": 1.8858,
+    "torch, compiled": 0.7135,
+    "written out, compiled": 0.7078
+   },
+   "cross": {
+    "torch": 0.9599,
+    "written out": 1.4904,
+    "torch, compiled": 0.9233,
+    "written out, compiled": 0.665,
+    "FlexAttention": 0.4376
+   },
+   "alibi": {
+    "torch": 1.025,
+    "written out": 2.4397,
+    "torch, compiled": 0.8648,
+    "written out, compiled": 1.023,
+    "FlexAttention": 0.3599
+   },
+   "sigmoid": {
+    "torch": 2.0806,
+    "torch, compiled": 1.2988
+   },
+   "normal-long": {
+    "torch": 0.6719,
+    "written out": 4.0448,
+    "torch, compiled": 0.7091,
+    "written out, compiled": 0.7043
+   },
+   "normal-odd-size": {
+    "torch": 0.4357,
+    "written out": 1.6938,
+    "torch, compiled": 0.4589,
+    "written out, compiled": 0.4656
+   },
+   "causal-short": {
+    "torch": 0.2559,
+    "written out": 1.5033,
+    "torch, compiled": 0.2746,
+    "written out, compiled": 0.6866,
+    "FlexAttention": 0.2851
+   },
+   "linear-small-heads": {
+    "torch": 0.4694,
+    "torch, compiled": 0.2117
+   },
+   "gated-deltanet-token-big": {
+    "torch": 0.2417,
+    "torch, compiled": 0.1042
+   }
+  },
+  {
+   "normal": {
+    "torch": 0.627,
+    "written out": 1.6859,
+    "torch, compiled": 0.6608,
+    "written out, compiled": 0.6558
+   },
+   "normal-small-heads": {
+    "torch": 0.5772,
+    "written out": 2.9169,
+    "torch, compiled": 0.6062,
+    "written out, compiled": 0.6
+   },
+   "causal": {
+    "torch": 0.4044,
+    "written out": 2.7391,
+    "torch, compiled": 0.4302,
+    "written out, compiled": 1.2894,
+    "FlexAttention": 0.4398
+   },
+   "causal-1000-tokens": {
+    "torch": 0.4321,
+    "written out": 2.8357,
+    "torch, compiled": 0.4613,
+    "written out, compiled": 1.2681,
+    "FlexAttention": 0.4459
+   },
+   "sliding-window": {
+    "torch": 1.336,
+    "written out": 5.3237,
+    "torch, compiled": 1.2638,
+    "written out, compiled": 1.9989,
+    "FlexAttention": 0.1857
+   },
+   "grouped-query": {
+    "torch": 0.67,
+    "written out": 1.7678,
+    "torch, compiled": 0.6987,
+    "written out, compiled": 0.6793
+   },
+   "linear": {
+    "torch": 0.7521,
+    "torch, compiled": 0.2363
+   },
+   "gated-deltanet-token": {
+    "torch": 0.1718,
+    "torch, compiled": 0.1094
+   },
+   "cosine": {
+    "torch": 0.8164,
+    "written out": 1.8579,
+    "torch, compiled": 0.72,
+    "written out, compiled": 0.7032
+   },
+   "cross": {
+    "torch": 0.9448,
+    "written out": 1.5055,
+    "torch, compiled": 0.9061,
+    "written out, compiled": 0.6693,
+    "FlexAttention": 0.4301
+   },
+   "alibi": {
+    "torch": 1.0433,
+    "written out": 2.4468,
+    "torch, compiled": 0.8694,
+    "written out, compiled": 1.0129,
+    "FlexAttention": 0.3667
+   },
+   "sigmoid": {
+    "torch": 2.0763,
+    "torch, compiled": 1.3002
+   },
+   "normal-long": {
+    "torch": 0.6768,
+    "written out": 4.0466,
+    "torch, compiled": 0.7112,
+    "written out, compiled": 0.6868
+   },
+   "normal-odd-size": {
+    "torch": 0.4364,
+    "written out": 1.69,
+    "torch, compiled": 0.4697,
+    "written out, compiled": 0.4623
+   },
+   "causal-short": {
+    "torch": 0.2645,
+    "written out": 1.459,
+    "torch, compiled": 0.2724,
+    "written out, compiled": 0.6728,
+    "FlexAttention": 0.2829
+   },
+   "linear-small-heads": {
+    "torch": 0.4846,
+    "torch, compiled": 0.2156
+   },
+   "gated-deltanet-token-big": {
+    "torch": 0.2718,
+    "torch, compiled": 0.1317
+   }
+  },
+  {
+   "normal": {
+    "torch": 0.6395,
+    "written out": 1.6848,
+    "torch, compiled": 0.6643,
+    "written out, compiled": 0.6565
+   },
+   "normal-small-heads": {
+    "torch": 0.5879,
+    "written out": 2.9023,
+    "torch, compiled": 0.6145,
+    "written out, compiled": 0.6101
+   },
+   "causal": {
+    "torch": 0.4095,
+    "written out": 2.7399,
+    "torch, compiled": 0.437,
+    "written out, compiled": 1.2908,
+    "FlexAttention": 0.4443
+   },
+   "causal-1000-tokens": {
+    "torch": 0.4393,
+    "written out": 2.838,
+    "torch, compiled": 0.4694,
+    "written out, compiled": 1.277,
+    "FlexAttention": 0.448
+   },
+   "sliding-window": {
+    "torch": 1.3254,
+    "written out": 5.2884,
+    "torch, compiled": 1.2561,
+    "written out, compiled": 1.9853,
+    "FlexAttention": 0.1798
+   },
+   "grouped-query": {
+    "torch": 0.669,
+    "written out": 1.7531,
+    "torch, compiled": 0.6978,
+    "written out, compiled": 0.682
+   },
+   "linear": {
+    "torch": 0.7587,
+    "torch, compiled": 0.2344
+   },
+   "gated-deltanet-token": {
+    "torch": 0.259,
+    "torch, compiled": 0.137
+   },
+   "cosine": {
+    "torch": 0.8248,
+    "written out": 1.9041,
+    "torch, compiled": 0.7248,
+    "written out, compiled": 0.724
+   },
+   "cross": {
+    "torch": 0.957,
+    "written out": 1.4941,
+    "torch, compiled": 0.9294,
+    "written out, compiled": 0.6744,
+    "FlexAttention": 0.4425
+   },
+   "alibi": {
+    "torch": 1.1157,
+    "written out": 2.5254,
+    "torch, compiled": 0.8937,
+    "written out, compiled": 1.0401,
+    "FlexAttention": 0.3885
+   },
+   "sigmoid": {
+    "torch": 2.1793,
+    "torch, compiled": 1.3669
+   },
+   "normal-long": {
+    "torch": 0.6859,
+    "written out": 4.0599,
+    "torch, compiled": 0.7092,
+    "written out, compiled": 0.7018
+   },
+   "normal-odd-size": {
+    "torch": 0.4396,
+    "written out": 1.679,
+    "torch, compiled": 0.4592,
+    "written out, compiled": 0.4598
+   },
+   "causal-short": {
+    "torch": 0.2649,
+    "written out": 1.4783,
+    "torch, compiled": 0.2821,
+    "written out, compiled": 0.6743,
+    "FlexAttention": 0.2821
+   },
+   "linear-small-heads": {
+    "torch": 0.469,
+    "torch, compiled": 0.214
+   },
+   "gated-deltanet-token-big": {
+    "torch": 0.2942,
+    "torch, compiled": 0.146
+   }
+  }
+ ]
+}

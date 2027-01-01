@@ -42,8 +42,36 @@ Intel chip. Nothing is timed on a CPU.
 written out. Both tables are medians of ten fresh starts ([practice](../results/repeat.json),
 [new](../results/repeat-held-out.json)).
 
+**NVIDIA against PyTorch at its best** (ms). That is the fastest of three ways: as it is, with `torch.compile`, or with
+FlexAttention, PyTorch's own way to skip hidden blocks.
+
+| Program | PyTorch at its best | How | Ours | vs PyTorch |
+|---|---|---|---|---|
+| cosine | 0.71 | `torch.compile` | 1.02 | 0.69x |
+| cross | 0.44 | FlexAttention | 0.62 | 0.71x |
+| alibi | 0.37 | FlexAttention | 0.57 | 0.64x |
+| sigmoid | 1.30 | `torch.compile` | 0.95 | 1.37x |
+| normal-long | 0.68 | as it is | 0.98 | 0.69x |
+| normal-odd-size | 0.44 | as it is | 0.67 | 0.65x |
+| causal-short | 0.26 | as it is | 0.44 | 0.60x |
+| linear-small-heads | 0.21 | `torch.compile` | 0.68 | 0.31x |
+| gated-deltanet-token-big | 0.13 | `torch.compile` | 0.24 | 0.55x |
+| normal | 0.63 | as it is | 0.86 | 0.73x |
+| normal-small-heads | 0.59 | as it is | 0.89 | 0.66x |
+| causal | 0.41 | as it is | 0.64 | 0.63x |
+| causal-1000-tokens | 0.44 | as it is | 0.86 | 0.51x |
+| sliding-window | 0.18 | FlexAttention | 0.35 | 0.52x |
+| grouped-query | 0.67 | as it is | 0.92 | 0.73x |
+| linear | 0.24 | `torch.compile` | 0.45 | 0.53x |
+| gated-deltanet-token | 0.13 | `torch.compile` | 0.23 | 0.55x |
+
+PyTorch is faster on 16 of the 17, and ours only on sigmoid attention. Ours reaches 0.65x of PyTorch's speed on average
+on the nine new programs, and 0.62x on the seven practice ones (without `causal-1000-tokens`). Medians of
+[three starts](../results/torch-compiled.json) for PyTorch and of ten for ours. On the Intel GPU, `torch.compile` didn't
+run here, because a part of Intel's compiler isn't installed.
+
 **Where ours is slower**
-- **NVIDIA, against PyTorch:** most softmax attention without a mask (0.67x to 0.85x), and causal (0.67x, and 0.52x at
+- **NVIDIA, against PyTorch without `torch.compile`:** most softmax attention without a mask (0.67x to 0.85x), and causal (0.67x, and 0.52x at
   1,000 tokens). Ours skips blocks of 64 queries by 64 keys that a causal mask hides, so it still computes 9/16 of the
   scores. One token of Gated DeltaNet is slower too (0.72x), and no pass helps it. On the new programs the worst is
   short causal attention (0.60x).
@@ -579,6 +607,7 @@ To repeat it (`--torch` is a Python that has PyTorch, and `--held-out` runs the 
 ```
 python evaluate.py --chip nvidia --torch path/to/python
 python evaluate.py --chip nvidia --torch path/to/python --held-out
+python torch_times.py cuda --compile    # with PyTorch's Python, and --held-out for the new programs
 python charts.py
 ```
 

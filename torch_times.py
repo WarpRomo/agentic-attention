@@ -2,10 +2,16 @@
 
 Softmax attention is timed both with scaled_dot_product_attention and written out, and the faster
 one counts. (On Intel, the built-in one gets slow when it's handed a mask.)
+
+With --compile, each is also timed with torch.compile. If a mask or bias follows a formula, so is
+FlexAttention, PyTorch's own way to skip hidden blocks. Then it prints every time:
+
+    python torch_times.py cuda --compile
 """
 
 import argparse
 import json
+import os
 import statistics
 import time
 from functools import partial
@@ -27,9 +33,13 @@ def alternate(runs, seconds=1.5, rounds=15):
     return {name: statistics.median(t) for name, t in times.items()}
 
 
-def torch_times(device, unseen=False):
+def torch_times(device, unseen=False, compiled=False):
+    """{program: ms of the fastest way}, or with compiled {program: {way: ms}}"""
     import torch
     from torch.nn.functional import scaled_dot_product_attention as attention
+
+    # Next to an NVIDIA GPU, Triton can't tell which one is meant.
+    os.environ["TRITON_DEFAULT_BACKEND"] = {"cuda": "nvidia", "xpu": "intel"}[device]
 
     def shape(tokens, heads, dim, kv_heads=None):
         return [(1, heads, tokens, dim)] + [(1, kv_heads or heads, tokens, dim)] * 2
@@ -103,6 +113,27 @@ def torch_times(device, unseen=False):
         "linear-small-heads": (linear, shape(4096, 16, 64)),
         "gated-deltanet-token-big": (token, [(4, 16, 1, 256)] * 3 + [(4, 16, 256, 256)]),
     }
+
+    def flex(program, q, k):
+        """The program with FlexAttention, which needs its mask as a formula."""
+        from torch.nn.attention.flex_attention import create_block_mask, flex_attention
+
+        masks = {
+            "causal": lambda b, h, i, j: i >= j,
+            "sliding-window": lambda b, h, i, j: (i >= j) & (i - j < 256),
+            "cross": lambda b, h, i, j: j < k.shape[-2] - 100,
+        }
+        if program == "alibi":
+            steps = torch.arange(1, q.shape[1] + 1, device=device, dtype=torch.float32)
+            slope = 2.0 ** (-8 * steps / q.shape[1])
+            bias = lambda score, b, h, i, j: score - slope[h] * (i - j).abs()  # noqa: E731
+            return lambda q, k, v: flex_attention(q, k, v, score_mod=bias)
+        name = "causal" if program.startswith("causal") else program
+        if name not in masks:
+            return None
+        hidden = create_block_mask(masks[name], None, None, q.shape[-2], k.shape[-2], device)
+        return lambda q, k, v: flex_attention(q, k, v, block_mask=hidden)
+
     results = {}
     for program, (fn, shapes) in (held_out if unseen else practice).items():
         args = [torch.randn(*s, dtype=torch.half, device=device) for s in shapes]
@@ -111,13 +142,20 @@ def torch_times(device, unseen=False):
         if fn in (normal, causal, window, grouped, alibi, cosine, cross):
             ways["written out"] = partial(fn, attention=written_out)
 
+        if compiled:
+            torch._dynamo.reset()
+            formula = flex(program, *args[:2])
+            ways |= {f"{way}, compiled": torch.compile(f) for way, f in ways.items()}
+            ways |= {"FlexAttention": torch.compile(formula)} if formula else {}
+
         def timed(fn, args=args):
             out = fn(*args)
             # Reading a number forces a real wait. torch.xpu.synchronize() can return too early.
             (out[0] if isinstance(out, tuple) else out).flatten()[-1].item()
 
         ms = alternate({way: partial(timed, f) for way, f in ways.items()})
-        results[program] = round(min(ms.values()), 4)
+        all_ms = {way: round(t, 4) for way, t in ms.items()}
+        results[program] = all_ms if compiled else min(all_ms.values())
     return results
 
 
@@ -125,5 +163,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("device", choices=["cuda", "xpu"])
     parser.add_argument("--held-out", action="store_true")
+    parser.add_argument("--compile", action="store_true", help="also with torch.compile, all times")
     a = parser.parse_args()
-    print(json.dumps(torch_times(a.device, a.held_out)))
+    print(json.dumps(torch_times(a.device, a.held_out, a.compile), indent=1 if a.compile else None))

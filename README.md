@@ -62,8 +62,10 @@ tokens of a prompt go in one at a time. [How the speed grew round by round](docs
 |---|---|---|
 | tinygrad | 2.34x | 2.09x |
 | PyTorch, without `torch.compile` | 1.30x | 0.97x |
+| PyTorch at its best | not measured | 0.65x |
 
-On NVIDIA, PyTorch is faster on 6 of the 9.
+On NVIDIA, PyTorch at its best is faster on 8 of the 9. That is the fastest of its built-in attention, `torch.compile` and
+FlexAttention. [Each program](docs/EVALUATION.md#every-number)
 
 **Intel NPU.** Two passes cut the time on the chip for 16 tokens of the same model from 278 to 162 ms (1.7x). With
 the model's memory copied between steps, 16 tokens take about 0.7 s. [NPU results](docs/EVALUATION.md#the-rounds-on-an-intel-npu)
