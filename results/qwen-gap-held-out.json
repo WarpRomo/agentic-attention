@@ -1,0 +1,327 @@
+{
+ "before": "history/9-qwen-7, public until now",
+ "models": {
+  "qwen3.5-4b-4-layers": {
+   "problem": null,
+   "ms": {
+    "read": {
+     "plain": 1519.149,
+     "before": 170.278,
+     "ours": 158.295
+    },
+    "short": {
+     "plain": 352.375,
+     "before": 109.387,
+     "ours": 114.337
+    },
+    "write": {
+     "plain": 722.747,
+     "before": 336.398,
+     "ours": 327.085
+    }
+   },
+   "tokens_per_second": {
+    "read": {
+     "plain": 674.1,
+     "before": 6013.7,
+     "ours": 6468.9
+    },
+    "short": {
+     "plain": 340.5,
+     "before": 1097.0,
+     "ours": 1049.5
+    },
+    "write": {
+     "plain": 44.3,
+     "before": 95.1,
+     "ours": 97.8
+    }
+   },
+   "runs": {
+    "read": {
+     "plain": [
+      1520.198,
+      1519.149,
+      1514.55
+     ],
+     "before": [
+      166.405,
+      171.695,
+      170.278
+     ],
+     "ours": [
+      158.295,
+      158.837,
+      157.829
+     ]
+    },
+    "short": {
+     "plain": [
+      352.375,
+      352.71,
+      352.247
+     ],
+     "before": [
+      109.387,
+      109.382,
+      109.732
+     ],
+     "ours": [
+      114.719,
+      105.556,
+      114.337
+     ]
+    },
+    "write": {
+     "plain": [
+      723.821,
+      722.747,
+      718.599
+     ],
+     "before": [
+      314.654,
+      339.123,
+      336.398
+     ],
+     "ours": [
+      326.888,
+      330.188,
+      327.085
+     ]
+    }
+   },
+   "sizes": {
+    "plain": {
+     "16": {
+      "chunk": 16,
+      "read": 2339.2902519990457,
+      "short": 422.3268090063357,
+      "write": 719.5000529973186,
+      "memory_gb": 2.22,
+      "compile_seconds": 5.9
+     },
+     "32": {
+      "chunk": 32,
+      "read": 1771.101133999764,
+      "short": 366.6021559984074,
+      "write": 720.1010819990188,
+      "memory_gb": 2.291,
+      "compile_seconds": 13.4
+     },
+     "64": {
+      "chunk": 64,
+      "read": 1512.0247679951717,
+      "short": 350.5243370018434,
+      "write": 720.656922996568,
+      "memory_gb": 2.431,
+      "compile_seconds": 27.6
+     },
+     "128": {
+      "chunk": 128,
+      "read": 1544.2711919968133,
+      "short": 350.93959699588595,
+      "write": 724.0713450009935,
+      "memory_gb": 2.709,
+      "compile_seconds": 56.0
+     }
+    },
+    "before": {
+     "16": {
+      "chunk": 16,
+      "read": 962.7206079967436,
+      "short": 161.64879499410745,
+      "write": 337.05918000487145,
+      "memory_gb": 2.193,
+      "compile_seconds": 6.5
+     },
+     "32": {
+      "chunk": 32,
+      "read": 475.2289819953148,
+      "short": 121.72452399681788,
+      "write": 315.1576610034681,
+      "memory_gb": 2.205,
+      "compile_seconds": 13.4
+     },
+     "64": {
+      "chunk": 64,
+      "read": 272.63025100546656,
+      "short": 119.51252700237092,
+      "write": 339.91746100218734,
+      "memory_gb": 2.23,
+      "compile_seconds": 22.7
+     },
+     "128": {
+      "chunk": 128,
+      "read": 170.46813599881716,
+      "short": 108.35656499693869,
+      "write": 337.4946089970763,
+      "memory_gb": 2.276,
+      "compile_seconds": 36.3
+     }
+    },
+    "ours": {
+     "16": {
+      "chunk": 16,
+      "read": 721.9095909968019,
+      "short": 142.02963500429178,
+      "write": 302.19166800088715,
+      "memory_gb": 2.191,
+      "compile_seconds": 7.9
+     },
+     "32": {
+      "chunk": 32,
+      "read": 538.7259439958143,
+      "short": 121.58927499694983,
+      "write": 324.40639400010696,
+      "memory_gb": 2.203,
+      "compile_seconds": 14.2
+     },
+     "64": {
+      "chunk": 64,
+      "read": 264.7021339944331,
+      "short": 114.23384900263045,
+      "write": 325.6890859993291,
+      "memory_gb": 2.228,
+      "compile_seconds": 21.0
+     },
+     "128": {
+      "chunk": 128,
+      "read": 158.0919299958623,
+      "short": 115.09888699947624,
+      "write": 327.7834909968078,
+      "memory_gb": 2.273,
+      "compile_seconds": 30.5
+     }
+    }
+   }
+  }
+ },
+ "recurrent": {
+  "gated-deltanet-12": {
+   "plain": 0.7317,
+   "before": 0.2928,
+   "ours": 0.289,
+   "compile_seconds": {
+    "plain": 1.01,
+    "before": 0.55,
+    "ours": 0.29
+   },
+   "spread": {
+    "plain": [
+     0.7293,
+     0.735
+    ],
+    "before": [
+     0.2928,
+     0.2934
+    ],
+    "ours": [
+     0.2884,
+     0.29
+    ]
+   }
+  },
+  "gated-deltanet-16-small-heads": {
+   "plain": 0.7013,
+   "before": 0.2894,
+   "ours": 0.2848,
+   "compile_seconds": {
+    "plain": 1.25,
+    "before": 0.51,
+    "ours": 0.26
+   },
+   "spread": {
+    "plain": [
+     0.7002,
+     0.7264
+    ],
+    "before": [
+     0.287,
+     0.2912
+    ],
+    "ours": [
+     0.2846,
+     0.2851
+    ]
+   }
+  },
+  "gated-deltanet-24": {
+   "plain": 0.9085,
+   "before": 0.2926,
+   "ours": 0.287,
+   "compile_seconds": {
+    "plain": 1.49,
+    "before": 1.05,
+    "ours": 0.38
+   },
+   "spread": {
+    "plain": [
+     0.8973,
+     0.9311
+    ],
+    "before": [
+     0.2886,
+     0.2934
+    ],
+    "ours": [
+     0.2838,
+     0.2927
+    ]
+   }
+  },
+  "kimi-delta-16": {
+   "plain": 0.6712,
+   "before": 0.5478,
+   "ours": 0.5272,
+   "compile_seconds": {
+    "plain": 1.09,
+    "before": 1.17,
+    "ours": 1.14
+   },
+   "spread": {
+    "plain": [
+     0.6662,
+     0.6834
+    ],
+    "before": [
+     0.5339,
+     0.5604
+    ],
+    "ours": [
+     0.5264,
+     0.5473
+    ]
+   }
+  },
+  "retention-16": {
+   "plain": 0.5411,
+   "before": 0.2239,
+   "ours": 0.2234,
+   "compile_seconds": {
+    "plain": 0.74,
+    "before": 0.97,
+    "ours": 0.71
+   },
+   "spread": {
+    "plain": [
+     0.5394,
+     0.5511
+    ],
+    "before": [
+     0.2239,
+     0.2242
+    ],
+    "ours": [
+     0.2203,
+     0.2245
+    ]
+   }
+  }
+ },
+ "versions": {
+  "tinygrad": "0.15.0",
+  "python": "3.12.3",
+  "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU, 617.71",
+  "system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39"
+ }
+}

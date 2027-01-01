@@ -10,10 +10,14 @@ from places far apart and use a small piece of each line. Here a team stands sid
   at a time. The order of a sum doesn't matter, so a lane takes 4, one for each of 4 tiles.
 
 Either way one step reads whole lines, once. The same goes for a maximum instead of a sum.
+
+A row can have a length that is only known when the program runs, like the keys a language model
+remembers so far. tinygrad then gives it to one lane, which reads number after number. On NVIDIA
+the length is rounded up here, so a team can share it too. The extra numbers are never read.
 """
 
 from tinygrad.codegen.opt import KernelOptError, Opt, OptOps
-from tinygrad.uop.ops import AxisType, Ops, UOp
+from tinygrad.uop.ops import AxisType, Ops, UOp, identity_element
 
 CHIPS = ["CL", "CUDA"]
 LANES = {"CL": 16, "CUDA": 32}
@@ -38,10 +42,19 @@ def plan(k):
         return in_order and axis.src[0].divides(size) is not None
 
     team = LANES[chip] * STEP
+    if along.src[0].op is not Ops.CONST:
+        if chip != "CUDA" or along.vmax + 1 < 2 * team:
+            return False
+        if any(along not in i.split_uop(Ops.ADD) for i in reads):
+            return False
+        # Rows start anywhere, so a lane can't read 4 neighbours at once. It takes every 32nd.
+        rest, _ = k.shift_to(rounded_up(k, along, team), LANES[chip], AxisType.LOCAL)
+        k.shift_to(rest, STEP, AxisType.UPCAST)
+        few_groups(k, outputs)
+        return True
     if outputs and fits(along, team) and along.vmax + 1 >= 2 * team:
         side_by_side(k, along, chip)
-        if outputs[-1].src[0].divides(4) is not None:  # 4 rows per group: fewer groups to start
-            k.shift_to(outputs[-1], 4, AxisType.LOCAL)
+        few_groups(k, outputs)
         return True
     across = next((r for r in outputs if fits(r, team)), None)
     teams = next((t for t in (16, 8, 4, 2) if along.src[0].divides(t * STEP) is not None), None)
@@ -51,6 +64,28 @@ def plan(k):
     rest, _ = k.shift_to(along, STEP, AxisType.UPCAST)
     k.shift_to(rest, teams, AxisType.LOCAL)
     return True
+
+
+def few_groups(k, outputs):
+    if outputs and outputs[-1].src[0].divides(4) is not None:  # 4 rows per group: fewer to start
+        k.shift_to(outputs[-1], 4, AxisType.LOCAL)
+
+
+def rounded_up(k, along, size):
+    """Round the length of a sum up to a multiple of `size`. Extra steps read and add nothing."""
+    length = along.src[0]
+    longer = along.replace(src=((length + (size - 1)) // size * size,))
+    real, new = along < length, {}
+    for b in k.bufs:
+        if along in b.src[1].ranges:
+            index = b.src[1]
+            new[b] = b.replace(src=(b.src[0], index.get_idx().valid(real & index.get_valid())))
+    total = k.reduceops[0]
+    nothing = UOp.const(identity_element(total.arg[0], total.dtype), total.dtype)
+    new[total] = total.replace(src=(real.where(total.src[0], nothing), *total.src[1:]))
+    # First the conditions, then the length: `along < length` would otherwise count as always true.
+    k.ast = k.ast.substitute(new).substitute({along: longer})
+    return longer
 
 
 def matrix_units(k, along):

@@ -316,12 +316,58 @@ def test_a_model_is_judged_by_its_own_speed(start):
     assert "plain tinygrad, its default: 500" in chart
 
 
+def test_a_change_may_not_only_suit_the_model_it_was_made_for(start):
+    """The first change makes reading faster, but writing slower in a model with other sizes."""
+    output, found = start(["1.7", "1.5"], rounds=2, model="qwen3.5-0.8b")
+    assert [r["accepted"] for r in found["rounds"]] == [False, True], output
+    assert f"{models.GUARD}, writing" in found["rounds"][0]["tries"][0]["reason"]
+    assert found["rounds"][1]["guard_result"]["ms"]["read"]["before"] > 0
+
+
+def test_others_get_a_turn_while_we_judge(tmp_path, monkeypatch):
+    """Somebody who waits for the lock gets it at give_way(), and we get it back afterwards."""
+    monkeypatch.setenv("GPU_LOCK", str(tmp_path / "gpu.lock"))
+    wait = f"exec 9>{tmp_path / 'gpu.lock'}; flock 9; echo turn > {tmp_path / 'turn'}"
+    with improve.gpu():
+        other = subprocess.Popen(["bash", "-c", wait])
+        time.sleep(0.5)
+        assert not (tmp_path / "turn").exists()
+        improve.give_way()
+        assert (tmp_path / "turn").exists() and other.wait(5) == 0
+        busy = subprocess.run(["flock", "-n", str(tmp_path / "gpu.lock"), "true"])
+        assert busy.returncode == 1
+    improve.give_way()  # without the lock there's nothing to do
+
+
+def test_nobody_has_to_wait_for_all_of_a_long_job(tmp_path, monkeypatch):
+    """Somebody who waits gets the lock between two holds, and during a long row of jobs."""
+    monkeypatch.setenv("GPU_LOCK", str(tmp_path / "gpu.lock"))
+    wait, turn = (
+        f"exec 9>{tmp_path / 'gpu.lock'}; flock 9; touch {tmp_path / 'turn'}",
+        tmp_path / "turn",
+    )
+    with improve.gpu():
+        subprocess.Popen(["bash", "-c", wait])
+        time.sleep(0.5)
+    with improve.gpu():
+        assert turn.exists()
+    turn.unlink()
+    seen = []
+    for job in improve.in_turns(range(3), most=0.3):
+        if job == 0:
+            subprocess.Popen(["bash", "-c", wait])
+        time.sleep(0.5)
+        seen.append((job, turn.exists()))
+    assert seen == [(0, False), (1, True), (2, True)]
+
+
 def test_it_waits_while_a_game_uses_the_gpu(monkeypatch, capsys):
     """A short dip isn't enough, and times don't count if the game is back before they end."""
-    game, times = [60, 5, 40, 5, 5, 5], iter(["bad", "good"])
+    game, times = [60] * 6 + [5, 40, 5, 5, 5], iter(["bad", "good"])
     uses = game + [70, 5, 70, 5, 5, 70, 70, 5] + [5] * 99
     monkeypatch.setattr(improve, "busy", lambda: uses.pop(0))
     monkeypatch.setattr(improve.time, "sleep", lambda _: None)
+    monkeypatch.setattr(improve, "last_quiet", 0.0)
     improve.wait_for_quiet(looks=3)
     assert len(uses) == 107 and "60% of the GPU" in capsys.readouterr().out
     monkeypatch.setattr(improve, "wait_for_quiet", lambda: None)
@@ -330,10 +376,11 @@ def test_it_waits_while_a_game_uses_the_gpu(monkeypatch, capsys):
 
 
 def test_others_get_the_lock_while_it_waits_for_a_game(monkeypatch, tmp_path):
-    """And it has the lock again when the game is over."""
+    """And it has the lock again when the game is over. Work that just ended isn't a game: it keeps
+    the lock then, or it would never get a turn on a busy computer."""
     monkeypatch.setenv("GPU_LOCK", str(tmp_path / "lock"))
     monkeypatch.setattr(improve, "last_quiet", 0.0)
-    free, uses = [], [5, 60, 60, 5, 5, 5, 60, 5, 5, 5, 5]
+    free, uses = [], [60, 60, 5, 5, 5]
 
     def is_free(_=None):
         with open(tmp_path / "lock", "w") as other:
@@ -347,8 +394,14 @@ def test_others_get_the_lock_while_it_waits_for_a_game(monkeypatch, tmp_path):
     monkeypatch.setattr(improve.time, "sleep", lambda _: free.append(is_free()))
     with improve.gpu():
         improve.wait_for_quiet(looks=3)
-        assert not is_free() and not uses
-    assert free == [False] + [True] * 7 and is_free()
+        assert free == [False] * 4 and not uses
+        monkeypatch.setattr(improve, "last_quiet", 0.0)
+        free.clear()
+        uses += [60] * 6 + [5, 5, 5]
+        improve.wait_for_quiet(looks=3)
+        assert free == [False] * 5 + [True] + [False] * 2 and not uses
+        assert not is_free()
+    assert is_free()
     assert improve.undisturbed(lambda: "times", "NPU") == "times"  # without a look at the GPU
 
 

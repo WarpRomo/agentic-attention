@@ -132,6 +132,44 @@ writing is 32 tokens, and times are medians in ms.
 **The other attention programs on this page** compile to exactly the same code before and after these rounds, on both
 chips. So their times above still hold.
 
+### Four more rounds
+
+These rounds aimed at the gap to llama.cpp, on the same model with random weights. The loop now also times a prompt of 120
+tokens, which doesn't fill whole chunks. All four were accepted at the first hand-in. [The log](../results/qwen-gap.json)
+
+| Round | What changed | Reading 1,024 tokens | Reading 120 | Writing 32 | Minutes | Tokens: as reported | New in the agent's log |
+|---|---|---|---|---|---|---|---|
+| 1 | `recurrent`: one written token in one kernel, state updated in place | 289 to 286 ms | 129 to 120 | 372 to 330 | 103 | 232,360 | 1,722,514 |
+| 2 | `neighbours`: lanes share rows of run-time length. `two_halves`: only from 64 tokens | 287 to 282 | 121 to 110 | 329 to 312 | 54 | 179,235 | 338,080 |
+| 3 | `recurrent`: a real loop over the tokens | same code | 110 to 106 | same code | 62 | 240,897 | 690,554 |
+| 4 | `recurrent`: that loop also at 128 tokens at once | 283 to 239 | 110 to 109 | same code | 30 | 187,841 | 328,448 |
+
+Each pair was timed side by side in that round, so compare within a cell.
+
+- **Why the loop helps** isn't measured. The agent's guess is that the code for 128 tokens written out didn't fit the
+  GPU's instruction cache. Local memory per team also shrank in the same change.
+- **Round 3 missed its own goal.** It was meant for 128 tokens at once, where keys and state have the same shape, and the
+  pass mixed them up and fell back to the old code. The agent wrote that down, and the next one solved it. Its lesson also
+  named a missing check, which we added.
+- **Steps by a person:** that check, and two clearer rules in the prompt. No pass was written or fixed by hand.
+- **Right answers.** All 1,992 checks pass, practice and held-out on both GPUs, and with the real weights the text is the
+  same as plain tinygrad's in 5 of 5 prompts, at 16 and at 128 tokens at once.
+- **Single attention programs** compile to the same code as before on both chips, so their times on this page still hold.
+
+**Held out again.** The first 4 layers of Qwen3.5-4B, which no agent saw, with random weights. Medians of three fresh starts
+([all starts](../results/qwen-gap-held-out.json)):
+
+| Tokens per second | Plain | Before these rounds | After | |
+|---|---|---|---|---|
+| Reading 1,024 tokens | 674 | 6,014 | 6,469 | 1.08x |
+| Reading 120 tokens | 341 | 1,097 | 1,050 | 0.96x, unclear |
+| Writing 32 tokens | 44.3 | 95.1 | 97.8 | 1.03x, unclear |
+
+- **Less than on the 0.8B,** and short prompts may be slower. Single starts of the same version differ by up to 9%, so three
+  aren't enough to settle the last two rows.
+- **What we changed because of it:** the loop now also times a second model, with layers 3,072 wide, and rejects what
+  makes it more than 3% slower. We chose that size after seeing this result, so the 4B is no longer fully unseen.
+
 ### Prompt length and chunk size
 
 **Before the fix.** A prompt is read in chunks. After round 7, tokens that didn't fill the last chunk were read one at a
@@ -148,32 +186,32 @@ time. The loop only timed 1,024 tokens, so it missed two things. With random wei
 - **Round 6 made small chunks slower:** 1,024 tokens went from 885 to 1,294 ms at 16 at once, and from 590 to 715 ms at
   32.
 
-**After the fix.** What is left after the last whole chunk now goes in smaller chunks down to 16, and only the last 15
-or fewer tokens one at a time. This is the same for both versions. Medians of five fresh starts, with the real weights:
+**Now.** What is left after the last whole chunk goes in smaller chunks down to 16, and only the last 15 or fewer tokens
+one at a time. This is the same for both versions. The table also has the four later rounds. Medians of five fresh starts,
+with the real weights, from the same run as the table under [Next to llama.cpp](#next-to-llamacpp):
 
 | Reading, tokens per second | Plain, 16 at once | Ours: 16 | 32 | 64 | 128 at once |
 |---|---|---|---|---|---|
-| 1,024 tokens | 245 | 807 | 1,397 | 2,478 | 3,460 |
-| 1,000 tokens | 238 | 773 | 1,243 | 2,105 | 2,589 |
-| 700 tokens | 235 | 755 | 1,147 | 1,782 | 2,083 |
-| 500 tokens | 244 | 813 | 1,279 | 2,062 | 2,414 |
-| 300 tokens | 221 | 696 | 983 | 1,387 | 1,516 |
-| 100 tokens | 222 | 701 | 991 | 1,274 | 1,266 |
-| 30 tokens | 96 | 217 | 215 | 216 | 214 |
-| *Writing 32 tokens* | 47 | 88 | 90 | 87 | 91 |
-| *Compile time* | 11 s | 9 s | 18 s | 29 s | 48 s |
+| 1,024 tokens | 231 | 1,152 | 1,776 | 2,580 | 4,045 |
+| 1,000 tokens | 228 | 1,072 | 1,591 | 2,204 | 3,080 |
+| 700 tokens | 221 | 1,038 | 1,453 | 1,874 | 2,520 |
+| 500 tokens | 233 | 1,136 | 1,631 | 2,197 | 2,904 |
+| 300 tokens | 208 | 920 | 1,205 | 1,475 | 1,745 |
+| 100 tokens | 213 | 928 | 1,199 | 1,411 | 1,450 |
+| 30 tokens | 91 | 247 | 246 | 248 | 253 |
+| *Writing 32 tokens* | 44 | 99 | 97 | 96 | 101 |
+| *Compile time* | 12 s | 11 s | 20 s | 29 s | 42 s |
 
-- **Random weights give nearly the same speeds,** within 6% everywhere.
-- **An earlier single run** with real weights gave 276 for plain tinygrad and 3,447 for ours at 1,024 tokens. The
-  medians above replace it.
+- **Before the four later rounds,** the version with 128 at once read 1,024 tokens at 3,246 to 3,460 per second and wrote
+  83 to 91, in two other runs. Plain tinygrad's own speed differed by up to 7% between those runs.
 - **Plain tinygrad** reads one token at a time by default for this model on NVIDIA. On some AMD GPUs it has hand-written
   kernels for it, which we haven't measured.
 
-`python evaluate.py --chip nvidia --model qwen3.5-0.8b --only prompts --weights Qwen3.5-0.8B-BF16.gguf` gives this
-table, and without `--weights` the random one. Every start is in [the results](../results/nvidia-qwen3.5-0.8b.json).
+`python evaluate.py --chip nvidia --model qwen3.5-0.8b --only prompts --weights Qwen3.5-0.8B-BF16.gguf` times
+these lengths and chunk sizes, and without `--weights` with random ones. Every start is in [the results](../results/nvidia-qwen3.5-0.8b.json).
 The loop now also times a prompt of 120 tokens in every round.
 
-GPU memory was 1.6 GB in every version, about the size of the weights.
+GPU memory was 1.7 GB in every version, about the size of the weights.
 
 ### Next to llama.cpp
 
@@ -184,22 +222,22 @@ and for ours the fastest chunk size:
 
 | Tokens per second, real weights | Plain tinygrad | Ours | llama.cpp | llama.cpp against ours |
 |---|---|---|---|---|
-| Reading 1,024 tokens | 233 | 3,246 | 11,557 | 3.6x |
-| Reading 1,000 tokens | 227 | 2,475 | 10,862 | 4.4x |
-| Reading 700 tokens | 221 | 1,989 | 9,729 | 4.9x |
-| Reading 500 tokens | 233 | 2,322 | 8,569 | 3.7x |
-| Reading 300 tokens | 212 | 1,454 | 6,296 | 4.3x |
-| Reading 100 tokens | 213 | 1,215 | 10,136 | 8.3x |
-| Reading 30 tokens | 91 | 213 | 4,152 | 19.5x |
-| Writing 32 tokens | 45 | 83 | 171 | 2.1x |
+| Reading 1,024 tokens | 231 | 4,045 | 11,484 | 2.8x |
+| Reading 1,000 tokens | 228 | 3,080 | 10,966 | 3.6x |
+| Reading 700 tokens | 221 | 2,520 | 9,874 | 3.9x |
+| Reading 500 tokens | 233 | 2,904 | 8,755 | 3.0x |
+| Reading 300 tokens | 208 | 1,745 | 6,441 | 3.7x |
+| Reading 100 tokens | 213 | 1,450 | 10,413 | 7.2x |
+| Reading 30 tokens | 91 | 253 | 4,176 | 16.5x |
+| Writing 32 tokens | 44 | 101 | 165 | 1.6x |
 
 - **The three settings:** its default of 512 tokens at once, 2,048 at once, and 512 without its fused softmax attention.
-  They are within 6% of each other at every length.
+  Their medians are within 10% of each other at every length, but one setting can differ by 1.6x between two starts.
 - **Writing isn't quite the same work.** llama.cpp's own benchmark takes a random token where we pick the likeliest one,
   which saves it a little.
-- **Our speeds are up to 9% lower here** than in the table above. That was another run, so compare within a table only.
+- **Before the four later rounds** the gap was 3.6x at 1,024 tokens, 8.3x at 100 and 2.1x at writing.
 
-**Where our time goes,** from timing every kernel of one step, with random weights:
+**Where our time went before the four later rounds,** from timing every kernel of one step, with random weights:
 
 - **Leftover tokens.** At 30 tokens we read 16 at once and then 14 one at a time. llama.cpp reads any number at once.
 - **Many small kernels.** Writing one token takes 366 of them. Alone they add up to 7.8 ms, but a token takes 12.1 ms, so

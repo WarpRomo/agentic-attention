@@ -68,7 +68,8 @@ SETUPS = {  # how many times an agent can hand in, whether it hears back, whethe
 
 OR_MODEL = """ It is also accepted if `{name}` gets at least 1.03x faster at reading a long prompt \
 ({long} tokens), at reading a short one ({short} tokens, so in smaller chunks) or at writing, and \
-none of the three gets slower than 0.97x. That model is what we want faster now."""
+none of the three gets slower than 0.97x. That model is what we want faster now. `{guard}` in \
+`models.py` has other sizes and is timed the same way. It must not get slower than 0.97x either."""
 
 
 def lines(folder):
@@ -109,6 +110,29 @@ def gpu():
             yield
         finally:
             holding = None
+    time.sleep(PAUSE)
+
+
+PAUSE = 1  # seconds. Who takes the lock again at once gets it before those who wait have woken up
+
+
+def give_way():
+    """Let whoever waits for the lock have a turn. Judging takes many minutes, in several steps."""
+    if holding:
+        fcntl.flock(holding, fcntl.LOCK_UN)
+        time.sleep(PAUSE)
+        fcntl.flock(holding, fcntl.LOCK_EX)
+
+
+def in_turns(jobs, most=480):
+    """Go through jobs with the lock, and let others have a turn after so many seconds."""
+    with gpu():
+        began = time.time()
+        for job in jobs:
+            if time.time() - began > most:
+                give_way()
+                began = time.time()
+            yield job
 
 
 MOST = 25  # percent of the GPU that may be in use before we time. An idle desktop shows about 10
@@ -127,34 +151,38 @@ def busy():
 last_quiet = 0.0  # when we last saw a quiet GPU
 
 
-def wait_for_quiet(looks=15, pause=2):
+def wait_for_quiet(looks=15, pause=2, fades=5, away=60):
     """A game or another program on the same GPU makes every time wrong, so wait until it stops.
 
-    A game uses little for a few seconds now and then, so it has to stay quiet for a while. That
-    can take hours, so others get the lock meanwhile, for work that a game doesn't disturb.
+    The GPU has to stay quiet for a while, because a game has short breaks. Work that just ended
+    still shows for a few looks. If it goes on longer, something doesn't use the lock. That can take
+    hours, so others get the lock for a minute at a time, for work that a game doesn't disturb. We
+    only judge while we hold it, because whoever has it may use the GPU.
     """
     global last_quiet
-    seen, told, let_go = [], False, False
+    quiet, busy_looks, told = 0, 0, False
     need = 1 if time.time() - last_quiet < 20 else looks  # 1 if we have been watching all along
-    while len(seen) < need:
+    while quiet < need:
         if (use := busy()) is None:
-            if let_go:
-                fcntl.flock(holding, fcntl.LOCK_EX)
             return
-        seen = [*seen, use] if use <= MOST else []
-        if not seen and not told:
-            text = f"Something else uses {use}% of the GPU. Waiting until it's done, because "
-            print(text + "times would be wrong.", flush=True)
-            told = True
-        need = need if seen else looks
-        if not seen and holding and not let_go:
-            fcntl.flock(holding, fcntl.LOCK_UN)
-            let_go = True
-        if len(seen) < need:
+        if use <= MOST:
+            quiet, busy_looks = quiet + 1, 0
+        else:
+            quiet, busy_looks, need = 0, busy_looks + 1, max(need, 3)
+        if busy_looks > fades:
+            need = looks
+            if not told:
+                text = f"Something else uses {use}% of the GPU. Waiting until it's done, because "
+                print(text + "times would be wrong.", flush=True)
+                told = True
+            if holding:
+                fcntl.flock(holding, fcntl.LOCK_UN)
+                time.sleep(away)
+                fcntl.flock(holding, fcntl.LOCK_EX)
+                busy_looks = 0
+                continue
+        if quiet < need:
             time.sleep(pause)
-        elif let_go:
-            fcntl.flock(holding, fcntl.LOCK_EX)
-            seen, need, let_go = [], 1, False  # it may have started again while we waited
     last_quiet = time.time()
 
 
@@ -267,7 +295,9 @@ def report_broken(broken):
 def or_model(name):
     import models
 
-    return OR_MODEL.format(name=name, long=f"{models.PROMPT:,}", short=models.SHORT)
+    return OR_MODEL.format(
+        name=name, long=f"{models.PROMPT:,}", short=models.SHORT, guard=models.GUARD
+    )
 
 
 def best_gain(record):
@@ -481,6 +511,10 @@ def too_close(times):
     return near or any(abs(g - FASTER) <= NOISE for g in counts)
 
 
+def near_slowest(times):
+    return any(abs(g - SLOWEST) <= NOISE for g in gains(times).values())
+
+
 def judge(work, after=None):
     """Try the agent's passes on every chip they are for. Returns a record of what happened."""
     after, before = after or work / "passes", work / "before"
@@ -518,6 +552,7 @@ def judge(work, after=None):
             reason = f"Wrong on {chip} in {many} (see checks.py):\n{shown}"
             return record | dict(accepted=False, kind="wrong answers", reason=reason)
     for chip in chips:
+        give_way()
         times, problem, starts = time_well(chip, after, before, job.get("family"))
         if len(starts) > 1:
             record.setdefault("starts", {})[chip] = starts
@@ -529,6 +564,7 @@ def judge(work, after=None):
     if job.get("model") and job["chip"] in chips:
         import models
 
+        give_way()
         both, known = {"before": before, "after": after}, {"before": job["model_sizes"]}
         about = (job["chip"], job["model"], both, known)
         times, problem, sizes, runs = models.compare(*about, close=too_close)
@@ -539,6 +575,16 @@ def judge(work, after=None):
         model = {w: t | dict(plain=job["model_plain"][w]) for w, t in times.items()}
         record["model_result"] = dict(ms=model, sizes=sizes["after"])
         record["tokens_per_second"] = models.per_second(model)
+        if job["model"] != models.GUARD:  # a gain there doesn't count, only a loss
+            give_way()
+            both |= {"plain": None} if broken else {}
+            about = (job["chip"], models.GUARD, both)
+            guard, problem, sizes, runs = models.compare(*about, close=near_slowest)
+            record["guard_runs"] = runs
+            if guard is None:
+                reason = f"{models.GUARD} failed on {job['chip']}: {problem}"
+                return record | dict(accepted=False, kind="crashed", reason=reason)
+            record["guard_result"] = dict(ms=guard, sizes=sizes["after"])
     results = record["chips"]
     record["speedup"] = {c: round(average(gains(counted(t))), 4) for c, t in results.items()}
     record["over_plain"] = {
@@ -547,6 +593,11 @@ def judge(work, after=None):
     }
     rows = [(c, p, t, gains(r)[p]) for c, r in results.items() for p, t in r.items()]
     rows += [(job["chip"], models.NAMES[w], t, gains(model)[w]) for w, t in model.items()]
+    guard = record.get("guard_result", {}).get("ms", {})
+    rows += [
+        (job["chip"], f"{models.GUARD}, {models.NAMES[w]}", t, gains(guard)[w])
+        for w, t in guard.items()
+    ]
     slower = [
         f"{p} on {c}: {gain:.3f}x, and the limit is {SLOWEST}x"
         for c, p, t, gain in rows
@@ -617,15 +668,21 @@ def explain(folder, record):
     sides = folder / "before", folder / f"try-{record['number']}"
     output, chip = folder / "steps.json", job["chip"]
     if job.get("model"):
-        works = {
-            int(c): r["read"] for c, r in record["model_result"]["sizes"].items() if "read" in r
-        }
+        import models
+
+        name, result = job["model"], record["model_result"]
+        guard = record.get("guard_result")
+        if guard and min(gains(guard["ms"]).values()) < SLOWEST <= min(
+            gains(result["ms"]).values()
+        ):
+            name, result = models.GUARD, guard  # it's what the change made slower
+        works = {int(c): r["read"] for c, r in result["sizes"].items() if "read" in r}
         chunk = min(works, key=works.get)
-        about = job["model"], chunk
+        about = name, chunk
         old, new = (
             undisturbed(lambda p=p: loop.profile_model(chip, p, output, *about)) for p in sides
         )
-        parts = {f"Reading {chunk} tokens at once": 0, "Writing a token": 1}
+        parts = {f"{name}, reading {chunk} tokens at once": 0, f"{name}, writing a token": 1}
         found = {title: new_kernels(old[i], new[i]) for title, i in parts.items()}
     else:
         name = most_changed(record.get("chips", {}).get(chip, {}), job["program"])

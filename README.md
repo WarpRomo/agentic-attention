@@ -28,33 +28,33 @@ flowchart TB
 
 ## Results
 
-**A whole model.** Seven rounds on Qwen3.5-0.8B, which mixes softmax attention with Gated DeltaNet, on an RTX 5060 laptop
-GPU:
+**A whole model.** Eleven rounds on Qwen3.5-0.8B, which mixes softmax attention with Gated DeltaNet, on an RTX 5060 laptop
+GPU. The chart shows the first seven:
 
 ![Tokens per second after each round, and what was sent back](results/qwen.svg)
 
-The table compares with plain tinygrad. **llama.cpp is still clearly faster** on the same GPU and weights file: 4.4x at
-reading 1,000 tokens, 8.3x at 100 and 2.1x at writing. [The comparison, and where our time goes](docs/EVALUATION.md#next-to-llamacpp)
+The table compares with plain tinygrad. **llama.cpp is still clearly faster** on the same GPU and weights file: 3.6x at
+reading 1,000 tokens, 7.2x at 100 and 1.6x at writing. [The comparison, and where our time goes](docs/EVALUATION.md#next-to-llamacpp)
 
 | Tokens per second, real weights | Plain tinygrad, 16 at once | With the passes, 128 at once | |
 |---|---|---|---|
-| Reading 1,024 tokens, which fills whole chunks | 245 | 3,460 | 14.2x |
-| Reading 1,000 tokens | 238 | 2,589 | 10.9x |
-| Reading 300 tokens | 221 | 1,516 | 6.9x |
-| Reading 100 tokens | 222 | 1,266 | 5.7x |
-| Reading 30 tokens | 96 | 214 | 2.2x |
-| Writing 32 tokens | 47 | 91 | 1.9x |
+| Reading 1,024 tokens, which fills whole chunks | 231 | 4,045 | 17.5x |
+| Reading 1,000 tokens | 228 | 3,080 | 13.5x |
+| Reading 300 tokens | 208 | 1,745 | 8.4x |
+| Reading 100 tokens | 213 | 1,450 | 6.8x |
+| Reading 30 tokens | 91 | 253 | 2.8x |
+| Writing 32 tokens | 44 | 101 | 2.3x |
 
 - **How measured:** medians of five fresh starts per version, in a random order. In both, what is left of a prompt
   after the last whole chunk goes in smaller chunks down to 16, and the last 15 or fewer tokens one at a time. That is
   why short prompts gain less.
 - **16 at once is plain tinygrad's best:** larger chunks don't compile in two minutes there. Its own default for this
   model on NVIDIA is one token at a time.
-- **Compile time:** 48 seconds with the passes for all chunk sizes, 11 for plain tinygrad at 16.
+- **Compile time:** 42 seconds with the passes for all chunk sizes, 12 for plain tinygrad at 16.
 - **Same text** as plain tinygrad after 5 of 5 test prompts, 64 tokens each. The chart is from the rounds, which use random
   weights. [Every length and chunk size](docs/EVALUATION.md#prompt-length-and-chunk-size)
-- **Held out,** random weights: on the first 4 layers of Qwen3.5-4B, reading went from 674 to 5,997 and writing from 44 to
-  95.
+- **Held out,** random weights: on the first 4 layers of Qwen3.5-4B, reading went from 674 to 6,469 tokens per second
+  and writing from 44 to 98.
 
 **Single attention programs.** Average speedup (geometric mean) on 9 programs that no agent worked on, 4 new attention
 types and 5 new sizes:
@@ -85,7 +85,7 @@ happened](docs/EVALUATION.md#the-rounds-on-an-intel-npu)
    masks, overflow, infinities, NaNs, a tiny Qwen, and 40 new random programs per hand-in.
 4. **Time.** Old and new passes take turns on the same GPU. A change stays if the practice programs get 1.03x faster on
    average, or the model gets 1.03x faster at reading or writing, or the passes get 10 lines shorter. Nothing may drop
-   below 0.97x. Close calls get more fresh starts.
+   below 0.97x, and neither may a second model with other layer sizes. Close calls get more fresh starts.
 5. **Feedback.** If it is sent back, the agent hears why and can hand in twice more. At the end it writes a few lessons
    for the next agent.
 
@@ -97,6 +97,8 @@ passed all 257 checks and made reading 1.24x faster in the final timing. It also
 which the loop didn't measure then and does now.
 
 The agent is only used to improve the passes. Compiling a program runs no agent and no search.
+
+The loop changes too. [What each run taught us about it](docs/LOOP.md) lists what went wrong and what we changed.
 
 ## Two ideas from the agents
 
@@ -188,9 +190,11 @@ flowchart TB
 
 ## Limitations
 
-- **A known fault on NVIDIA.** [two_halves](docs/PASSES.md#the-passes) can give wrong answers without a warning when a token
-  has enormous numbers that the weights multiply by 0, next to ordinary ones. At a million times larger the answer is still
-  right, at a trillion times it's about 52% off. That's very unlikely in a real model. A repair is underway.
+- **Two known faults on NVIDIA.** [two_halves](docs/PASSES.md#the-passes) can give wrong answers without a warning when a
+  token has enormous numbers that the weights multiply by 0, next to ordinary ones. At a million times larger the answer
+  is still right, at a trillion times it's about 52% off. Ordinary numbers next to extremely tiny ones are the same case.
+  Products of three factors can also overflow where plain tinygrad's don't. Both are very unlikely in a real model. A
+  repair is underway.
 - On NVIDIA, PyTorch is faster on most attention programs. Only two laptop GPUs were tested.
 - The passes are tested, not proven correct.
 - The model speeds are for one model family, on one GPU.

@@ -584,6 +584,7 @@ class Run:
                 over_plain=result.get("over_plain", {}).get(self.chip),
                 gain=result.get("speedup", {}).get(self.chip),
                 model_result=result.get("model_result"),
+                guard_result=result.get("guard_result"),
                 tries=[{k: t[k] for k in keys if k in t} for t in tries(folder)],
                 sessions=len(sessions(folder)),
                 used=used,
@@ -796,7 +797,7 @@ def one_round(run, waiting, command, max_tokens, minutes, setup, only, shapes):
 
 
 NEEDED = "build charts checks compiler ideas improve loop measure models programs npu".split()
-NEEDED += ["npu_runner", "npu_lm", "look", "ask"]
+NEEDED += ["npu_runner", "npu_lm", "look", "ask", "breaker"]
 
 
 def workspace(folder):

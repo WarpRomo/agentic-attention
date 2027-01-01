@@ -9,7 +9,8 @@ and the additions themselves lose about as much. Two fast multiplies still beat 
 16 bits can't hold large or tiny numbers, so each token is first scaled by its own largest number.
 If an answer still isn't finite (an infinity or NaN somewhere), it is worked out again in 32 bits.
 
-A team of 32 lanes takes up to 32 tokens and 64 rows at once, so everything read is used often.
+A team of 32 lanes takes up to 32 tokens and 64 rows at once, so everything read is used often. With
+few tokens that isn't possible, and plain loops are faster. So those are left to `share_reads`.
 """
 
 from functools import reduce
@@ -27,6 +28,7 @@ PAIR = (0, 1)
 TILE = 16  # rows, and numbers per row, of one matrix instruction. It does 8 tokens.
 TOP = 2.0**15  # the largest number of a token becomes this. 16 bits go up to 65504
 TINY = 1e-30  # so that a token of only zeros isn't divided by 0
+FEW = 64  # with fewer tokens than this, plain loops are faster
 BUSY = 128  # teams that are enough to keep the chip busy
 
 
@@ -50,7 +52,7 @@ def early(ast, chip):
         return None
     x, w = found
     rows = [r for r in w.ranges if r not in x.ranges and (r.vmax + 1) % TILE == 0]
-    tokens = [r for r in x.ranges if r not in w.ranges and r.vmax + 1 >= 16]
+    tokens = [r for r in x.ranges if r not in w.ranges and r.vmax + 1 >= FEW]
     if not rows or not tokens:
         return None
     row, token = (max(rs, key=lambda r: r.vmax) for rs in (rows, tokens))

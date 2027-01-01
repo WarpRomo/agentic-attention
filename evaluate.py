@@ -208,11 +208,10 @@ def model_history(chip, name, starts=5):
     found, failed = {way: {} for way in ways}, set()
     for start in range(starts):
         random.Random(start).shuffle(todo)
-        for way, chunk in todo:
+        for way, chunk in improve.in_turns(todo):
             if (way, chunk) in failed:
                 continue
-            with improve.gpu():
-                one = models.try_size(DEVICES[chip], name, chunk, ways[way], LENGTHS)
+            one = models.try_size(DEVICES[chip], name, chunk, ways[way], LENGTHS)
             if isinstance(one, str):
                 failed.add((way, chunk))
                 found[way][chunk] = one
@@ -240,14 +239,13 @@ def prompts(chip, name, passes, weights, llama=None, starts=5):
     found, order = {way: [] for way in ways}, list(ways)
     for start in range(starts):
         random.Random(start).shuffle(order)
-        for way in order:
-            with improve.gpu():
-                if way in llama_times.SETTINGS:
-                    about = (llama, weights, ways[way], PROMPTS)
-                    one = improve.undisturbed(lambda a=about: llama_times.one_start(*a))
-                else:
-                    about = (*ways[way], PROMPTS, weights)
-                    one = models.try_size(DEVICES[chip], name, *about)
+        for way in improve.in_turns(order):
+            if way in llama_times.SETTINGS:
+                about = (llama, weights, ways[way], PROMPTS)
+                one = improve.undisturbed(lambda a=about: llama_times.one_start(*a))
+            else:
+                about = (*ways[way], PROMPTS, weights)
+                one = models.try_size(DEVICES[chip], name, *about)
             if isinstance(one, str):
                 raise SystemExit(f"{way}: {one}")
             one.pop("code", None)

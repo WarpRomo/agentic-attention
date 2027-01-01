@@ -46,12 +46,15 @@ def fake_times(chip, after, before, *_):
 
 
 def fake_model(device, name, chunk, passes):
-    """Our passes only speed up reading, and chunks of 32 never compile."""
+    """Our passes only speed up reading, and chunks of 32 never compile. The ones that are 1.7x as
+    fast are bad at other sizes."""
     if chunk == 32:
         return "not compiled after 120 seconds"
     ms, fast = 1024 / chunk**0.5, speed(passes) if passes else 0.5
     code = dict(read=str(fast), short="same", write="same")
     times = dict(read=ms / fast, short=50.0, write=32.0)
+    if name == models.GUARD and passes and speed(passes) == 1.7:
+        times["write"], code["write"] = 64.0, "other"
     return dict(chunk=chunk, **times, code=code, compile_seconds=1.0)
 
 

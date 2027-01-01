@@ -41,7 +41,7 @@ half4 a = as_half4(intel_sub_group_block_read_us4(scores + (group<<12) + (team<<
 
 | Pass | Lines | Chips | What it does | Speedup it adds: Intel GPU | NVIDIA GPU |
 |---|---|---|---|---|---|
-| [neighbours](../passes/neighbours.py) | 89 | both GPUs | Neighbouring lanes read neighbouring numbers | 2.04x * | 1.05x |
+| [neighbours](../passes/neighbours.py) | 124 | both GPUs | Neighbouring lanes read neighbouring numbers | 2.04x * | 1.05x |
 | [intel_matmul](../passes/intel_matmul.py) | 81 | Intel GPU | Matrix multiply for 16 lanes that share what they read | 2.56x * | |
 | [block_reads](../passes/block_reads.py) | 78 | Intel GPU | One read serves 16 lanes | 1.17x | |
 | [shared_heads](../passes/shared_heads.py) | 34 | both GPUs | Don't compute repeated heads twice | 1.09x | 1.00x |
@@ -59,9 +59,9 @@ each](EVALUATION.md#the-rounds-on-qwen)):
 | Pass | Lines | Round | What it does | Gain |
 |---|---|---|---|---|
 | [share_reads](../passes/share_reads.py) | 155 | 1, 5 | 32-bit x 16-bit matmuls: lanes split a row, and keep what they read in registers for several rows and up to 16 tokens | reading 2.31x, writing 1.80x, then reading 1.05x |
-| [recurrent](../passes/recurrent.py) | 206 | 2 | Gated DeltaNet and similar recurrences in one kernel, with the state in registers across all tokens | reading 4.07x |
+| [recurrent](../passes/recurrent.py) | 333 | 2 | Gated DeltaNet and similar recurrences in one kernel, with the state in registers across all tokens | reading 4.07x |
 | [growing_length](../passes/growing_length.py) | 52 | 3 | Cancels `x // length` and `x % length` when the length is a run-time variable, so other passes can see the loops | reading 1.21x |
-| [two_halves](../passes/two_halves.py) | 182 | 6 | Splits 32-bit activations into two 16-bit parts, for the matrix units | reading 1.24x |
+| [two_halves](../passes/two_halves.py) | 184 | 6 | Splits 32-bit activations into two 16-bit parts, for the matrix units | reading 1.24x |
 | [one_token](../passes/one_token.py) | 101 | 7 | Fuses norms and gates into the next matmul, for fewer launches per written token | writing 1.09x |
 
 **A known fault in `two_halves`.** It scales each token by its largest number, to fit 32-bit numbers into two 16-bit halves.
@@ -74,7 +74,13 @@ with 1,024 numbers per token and the weights of the large one set to 0, as the t
 | 1e9 | 2.9e-7 | 5.2e-4 |
 | 1e12 | 2.9e-7 | 0.52 |
 
-That's very unlikely in a real model. The checks didn't cover it, and a repair is underway.
+Only the ratio counts. So it also happens when the weights skip the ordinary numbers and use ones that are 1e12 times smaller.
+
+**A second fault, found by an agent** ([breaker.py](../breaker.py)). In a product of three factors, like `x * weight * gate`, the
+pass may multiply `x * gate` first. If that is too large for 32 bits (above 3.4e38) and the whole product isn't, every
+answer is NaN. Seen with `x` around 1e20, `gate` around 1e19 and weights around 1e-3.
+
+Both are very unlikely in a real model. The checks didn't cover them, and a repair is underway.
 
 **From the rounds on the Intel NPU.** It has no kernels to change, so these passes rewrite the graph before Intel's
 compiler gets it:
@@ -83,6 +89,15 @@ compiler gets it:
 |---|---|---|---|
 | [small_changes](../passes/small_changes.py) | 306 | Gated DeltaNet: keeps the old state and a short list of changes, in place of rewriting the state for every token | Qwen layer, 16 tokens: 1.44x alone. Our own program: 1.63x |
 | [whole_steps](../passes/whole_steps.py) | 93 | Sigmoid as one of OpenVINO's operations, and the size of a row with its abs and divide, in place of chains of small steps | Qwen layer, 16 tokens: 1.15x alone, 1.92x with both |
+
+**Changed in four later rounds**, with the gain the loop measured for each
+([the rounds](EVALUATION.md#four-more-rounds)):
+
+- **`recurrent`** updates the state in place, also for a single token (writing 1.13x). And it walks through the tokens in
+  a real loop, where it used to write the code out once per token (reading 1,024 tokens 1.19x).
+- **`neighbours`** lets a team of lanes share a row whose length is only known at run time, like the remembered keys.
+  tinygrad gave each such row to one lane (writing 1.05x).
+- **`two_halves`** leaves fewer than 64 tokens to `share_reads` (reading 120 tokens 1.11x, together with the change above).
 
 **Why `recurrent` helped so much.** For every few tokens, tinygrad started a new kernel that worked out the state again
 from the first token. That made the work grow with the square of the chunk size, and chunks of 32 or more didn't compile

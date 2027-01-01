@@ -42,11 +42,19 @@ NAMES = dict(
 MODELS = {  # from each model's config.json. Every fourth layer is normal attention.
     "qwen3.5-0.8b": dict(num_blocks=24, dim=1024, hidden_dim=3584, n_heads=8, n_kv_heads=2),
     "qwen3.5-4b-4-layers": None,  # held out
+    # Not a real model. It's here so that a change can't be good for the first one's sizes only.
+    "other-sizes": dict(num_blocks=4, dim=3072, hidden_dim=8192, n_heads=12, n_kv_heads=4),
     "tiny": dict(num_blocks=4, dim=64, hidden_dim=96, n_heads=2, n_kv_heads=1),
     "tiny-shared": dict(num_blocks=4, dim=64, hidden_dim=96, n_heads=4, n_kv_heads=2),
 }
 # Key heads, value heads, and their size
-MEMORY = {"qwen3.5-0.8b": (16, 16, 128), "tiny": (2, 2, 32), "tiny-shared": (2, 2, 32)}
+MEMORY = {
+    "qwen3.5-0.8b": (16, 16, 128),
+    "other-sizes": (8, 16, 128),
+    "tiny": (2, 2, 32),
+    "tiny-shared": (2, 2, 32),
+}
+GUARD = "other-sizes"  # while a model is made faster, this one must not get slower
 VOCABULARY = {"tiny": 256, "tiny-shared": 256}  # the others: 248320
 
 
@@ -394,7 +402,7 @@ def tiny_answers(name, chunk, seed=0):
     return fn, list(weights)
 
 
-TEXTS = [  # all longer than 32 tokens
+TEXTS = [
     "The old lighthouse had been dark for twenty years when Mara found the key. It "
     "was under a stone by the door, wrapped in a page from a diary. She read the "
     "first line twice, and then she",
@@ -415,7 +423,7 @@ TEXTS = [  # all longer than 32 tokens
 ]
 
 
-FIRST = (  # comes before a text that has to be longer
+FIRST = (  # comes before every text, so that it fills a few chunks
     "The town had a market every Tuesday. Farmers came before sunrise with carts of apples, onions "
     "and cheese, and by noon most of it was gone. The baker kept a list of who owed what, written "
     "in pencil on the back of an old map. Nobody had ever seen him rub out a name. In the winter "
@@ -432,13 +440,13 @@ def same_text(path, chunk, passes, count=64):
     """Read a few texts with the real weights, and write on, in plain tinygrad and with passes.
 
     Plain tinygrad reads at most 16 tokens at once, because larger chunks take too long to compile.
-    For large chunks other texts come before each one, so that it's long enough.
+    Another text comes before each one, so that it's long enough, and for large chunks all of them.
     """
     from tinygrad.llm.tokenizer import SimpleTokenizer
 
     model, about = real(path)
     words = SimpleTokenizer.from_gguf_kv(about)
-    found, code, texts = {}, {}, TEXTS
+    found, code, texts = {}, {}, [f"{FIRST}\n\n{text}" for text in TEXTS]
     if chunk > CHUNKS[0]:
         around = [TEXTS[i + 1 :] + TEXTS[: i + 1] for i in range(len(TEXTS))]
         texts = ["\n\n".join([FIRST, *x]) for x in around]
