@@ -36,7 +36,7 @@ flowchart TB
 - **See where the time goes.** [build.py](build.py) times every kernel of an attention function, ours or your own.
 - **Let an agent look for a new pass,** for attention programs or a whole model. [How to start one](#try-it)
 - **Speed up attention in your own tinygrad program,** on an NVIDIA or Intel GPU, with [two lines of Python](docs/SETUP.md#in-your-own-tinygrad-program).
-- **Speed up masked or sigmoid attention in your own PyTorch model,** on an NVIDIA GPU, with [one line of Python](#in-pytorch).
+- **Speed up your own PyTorch model** if it has masks, sigmoid attention or short inputs such as images, on an NVIDIA GPU, with [one line of Python](#in-pytorch).
 - **Let an agent try to break a pass.** With [breaker.py](breaker.py), agents found wrong answers and crashes that our checks had missed.
 
 ## Results
@@ -142,12 +142,16 @@ PyTorch kernel that skips what is hidden. Your code stays the same. A small mode
 
 | As it is | `torch.compile` | With the pass |
 |---|---|---|
-| 41.5 ms | 33.1 ms | 13.3 ms |
+| 41.3 ms | 32.8 ms | 13.0 ms |
 
-A second pass runs attention with a sigmoid as one kernel, 1.3x to 3.4x faster than `torch.compile`, PyTorch's best way
-for it. An agent in the loop wrote it. Apple's hand-made [FlashSigmoid](https://arxiv.org/abs/2409.04431) has the same basic idea.
+Agents in the loop wrote three more passes. Speedups are over `torch.compile`, PyTorch's best way for these programs:
 
-- **For masks, the fast kernels are PyTorch's,** mostly [FlexAttention](https://arxiv.org/abs/2412.05496). The pass is 12 to 31% slower than
+- **Sigmoid attention in one kernel:** 1.3x to 3.4x faster. Apple's hand-made [FlashSigmoid](https://arxiv.org/abs/2409.04431) has the same basic idea.
+- **Whole vision transformers:** 1.08x to 1.29x faster, with less padding and fewer trips to memory.
+
+Good to know:
+
+- **For masks, the fast kernels are PyTorch's,** mostly [FlexAttention](https://arxiv.org/abs/2412.05496). The pass is 15 to 28% slower than
   calling them by hand.
 - **It leaves the rest alone:** training, masks that come from data, and attention written in a way it doesn't recognise.
 - **Tested with PyTorch 2.16.0.** It uses a private part of PyTorch, so other versions may not work.
@@ -157,7 +161,7 @@ for it. An agent in the loop wrote it. Apple's hand-made [FlashSigmoid](https://
 ### Improve the passes
 
 **To let an agent improve the tinygrad passes,** open the repo in Claude Code and ask it to. It follows
-[these instructions](.claude/skills/improve-passes/SKILL.md). A round can take up to 1.35 million
+[these instructions](.claude/skills/improve-passes/SKILL.md). A round can take up to 2 million
 tokens ([every round](docs/EVALUATION.md#the-rounds-on-qwen)).
 
 ## Limitations

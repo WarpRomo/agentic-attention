@@ -7,650 +7,695 @@
  "date": "2027-01-01",
  "example, ms, three starts of pytorch/example.py": {
   "as it is": [
-   41.58,
    41.32,
-   41.52
+   41.31,
+   41.61
   ],
   "torch.compile": [
-   33.88,
-   33.04,
-   33.1
+   32.75,
+   32.71,
+   33.64
   ],
   "with our passes": [
-   13.34,
-   13.24,
-   13.31
+   12.96,
+   12.81,
+   13.09
   ]
  },
  "starts": [
   {
    "normal": {
-    "as it is": 1.6718,
-    "compiled": 0.6522,
-    "by hand 1": 0.6202,
-    "by hand 1, compiled": 0.6482,
-    "ours": 0.646,
+    "as it is": 1.6967,
+    "compiled": 0.6534,
+    "by hand 1": 0.6361,
+    "by hand 1, compiled": 0.6533,
+    "ours": 0.6587,
     "passes": []
    },
    "causal": {
-    "as it is": 2.7186,
-    "compiled": 1.2763,
-    "by hand 1": 0.4056,
-    "by hand 1, compiled": 0.4216,
-    "ours": 0.4529,
+    "as it is": 2.7344,
+    "compiled": 1.2935,
+    "by hand 1": 0.4189,
+    "by hand 1, compiled": 0.4436,
+    "ours": 0.4778,
     "passes": [
      "skip_hidden"
     ]
    },
    "causal-1000-tokens": {
-    "as it is": 3.2121,
-    "compiled": 1.3988,
-    "by hand 1": 0.4267,
-    "by hand 1, compiled": 0.4471,
-    "ours": 0.4977,
+    "as it is": 3.2097,
+    "compiled": 1.4046,
+    "by hand 1": 0.4372,
+    "by hand 1, compiled": 0.459,
+    "ours": 0.4932,
     "passes": [
      "skip_hidden"
     ]
    },
    "sliding-window": {
-    "as it is": 5.2489,
-    "compiled": 1.9656,
-    "by hand 1": 17.9973,
-    "by hand 1, compiled": 0.1797,
-    "ours": 0.2169,
+    "as it is": 5.2497,
+    "compiled": 1.9765,
+    "by hand 1": 18.173,
+    "by hand 1, compiled": 0.1816,
+    "ours": 0.2201,
     "passes": [
      "skip_hidden"
     ]
    },
    "sliding-window-given": {
-    "as it is": 1.3054,
-    "compiled": 1.2179,
-    "by hand 1": 18.9278,
-    "by hand 1, compiled": 0.1651,
-    "ours": 0.2025,
+    "as it is": 1.3243,
+    "compiled": 1.2373,
+    "by hand 1": 18.0402,
+    "by hand 1, compiled": 0.1692,
+    "ours": 0.2068,
     "passes": [
      "skip_hidden"
     ]
    },
    "grouped-query": {
-    "as it is": 1.9823,
-    "compiled": 0.6697,
-    "by hand 1": 0.6606,
-    "by hand 1, compiled": 0.6712,
-    "ours": 0.675,
+    "as it is": 1.9788,
+    "compiled": 0.6727,
+    "by hand 1": 0.6705,
+    "by hand 1, compiled": 0.6742,
+    "ours": 0.6906,
     "passes": []
    },
    "linear": {
-    "as it is": 0.7497,
-    "compiled": 0.2278,
-    "ours": 0.2285,
+    "as it is": 0.7453,
+    "compiled": 0.2283,
+    "ours": 0.2294,
     "passes": []
    },
    "gated-deltanet-token": {
-    "as it is": 0.1841,
-    "compiled": 0.0907,
+    "as it is": 0.1969,
+    "compiled": 0.0946,
     "ours": 0.093,
     "passes": []
    },
    "sigmoid": {
-    "as it is": 2.4447,
-    "compiled": 1.4191,
+    "as it is": 2.442,
+    "compiled": 1.4147,
+    "ours": 0.7199,
+    "passes": [
+     "fuse_sigmoid"
+    ]
+   },
+   "sigmoid-small-heads": {
+    "as it is": 3.7233,
+    "compiled": 2.0228,
+    "ours": 0.6933,
+    "passes": [
+     "fuse_sigmoid"
+    ]
+   },
+   "sigmoid-causal": {
+    "as it is": 3.1168,
+    "compiled": 1.4053,
+    "ours": 0.47,
+    "passes": [
+     "fuse_sigmoid"
+    ]
+   },
+   "vit-base": {
+    "as it is": 11.8219,
+    "compiled": 10.5848,
+    "ours": 9.7708,
+    "passes": [
+     "fuse_linear",
+     "trim_attention"
+    ]
+   },
+   "vit-base-one-image": {
+    "as it is": 3.0399,
+    "compiled": 2.4572,
+    "ours": 1.9094,
+    "passes": [
+     "fuse_linear",
+     "trim_attention"
+    ]
+   },
+   "vit-large-6-layers": {
+    "as it is": 6.7798,
+    "compiled": 6.3273,
+    "ours": 5.6773,
+    "passes": [
+     "fuse_linear",
+     "trim_attention"
+    ]
+   },
+   "relu-squared": {
+    "as it is": 2.0654,
+    "compiled": 1.2904,
+    "ours": 1.2587,
+    "passes": []
+   },
+   "silu-windowed": {
+    "as it is": 4.0727,
+    "compiled": 1.9355,
+    "ours": 1.9715,
+    "passes": []
+   },
+   "sigmoid-long": {
+    "as it is": 4.8226,
+    "compiled": 2.5331,
+    "ours": 0.7531,
+    "passes": [
+     "fuse_sigmoid"
+    ]
+   },
+   "sigmoid-odd-size": {
+    "as it is": 2.1177,
+    "compiled": 1.2282,
+    "ours": 0.8517,
+    "passes": [
+     "fuse_sigmoid"
+    ]
+   },
+   "cosine": {
+    "as it is": 1.8941,
+    "compiled": 0.6889,
+    "by hand 1": 0.8103,
+    "by hand 1, compiled": 0.6899,
+    "ours": 0.6899,
+    "passes": []
+   },
+   "packed": {
+    "as it is": 5.1139,
+    "compiled": 1.9631,
+    "by hand 1": 18.7888,
+    "by hand 1, compiled": 0.1362,
+    "ours": 0.186,
+    "passes": [
+     "skip_hidden"
+    ]
+   },
+   "padded": {
+    "as it is": 0.8993,
+    "compiled": 0.8711,
+    "by hand 1": 5.8104,
+    "by hand 1, compiled": 0.242,
+    "ours": 0.3024,
+    "passes": [
+     "skip_hidden"
+    ]
+   },
+   "normal-long": {
+    "as it is": 4.4401,
+    "compiled": 0.6969,
+    "by hand 1": 0.684,
+    "by hand 1, compiled": 0.7007,
+    "ours": 0.6994,
+    "passes": []
+   },
+   "causal-short": {
+    "as it is": 1.6729,
+    "compiled": 0.7493,
+    "by hand 1": 0.2721,
+    "by hand 1, compiled": 0.2804,
+    "ours": 0.3189,
+    "passes": [
+     "skip_hidden"
+    ]
+   },
+   "linear-small-heads": {
+    "as it is": 0.4613,
+    "compiled": 0.1933,
+    "ours": 0.1956,
+    "passes": []
+   },
+   "gated-deltanet-token-big": {
+    "as it is": 0.1754,
+    "compiled": 0.0904,
+    "ours": 0.0916,
+    "passes": []
+   },
+   "vit-huge-layer": {
+    "as it is": 0.9016,
+    "compiled": 0.8709,
+    "ours": 0.835,
+    "passes": [
+     "fuse_linear",
+     "trim_attention"
+    ]
+   },
+   "image-windows": {
+    "as it is": 0.7046,
+    "compiled": 0.518,
+    "ours": 0.2874,
+    "passes": [
+     "fuse_linear",
+     "trim_attention"
+    ]
+   }
+  },
+  {
+   "normal": {
+    "as it is": 1.6806,
+    "compiled": 0.6437,
+    "by hand 1": 0.6133,
+    "by hand 1, compiled": 0.6522,
+    "ours": 0.6506,
+    "passes": []
+   },
+   "causal": {
+    "as it is": 2.7304,
+    "compiled": 1.2941,
+    "by hand 1": 0.4062,
+    "by hand 1, compiled": 0.428,
+    "ours": 0.4668,
+    "passes": [
+     "skip_hidden"
+    ]
+   },
+   "causal-1000-tokens": {
+    "as it is": 3.2013,
+    "compiled": 1.3968,
+    "by hand 1": 0.4299,
+    "by hand 1, compiled": 0.4427,
+    "ours": 0.493,
+    "passes": [
+     "skip_hidden"
+    ]
+   },
+   "sliding-window": {
+    "as it is": 5.1624,
+    "compiled": 1.976,
+    "by hand 1": 18.8631,
+    "by hand 1, compiled": 0.1802,
+    "ours": 0.229,
+    "passes": [
+     "skip_hidden"
+    ]
+   },
+   "sliding-window-given": {
+    "as it is": 1.3372,
+    "compiled": 1.2313,
+    "by hand 1": 17.9659,
+    "by hand 1, compiled": 0.1797,
+    "ours": 0.2057,
+    "passes": [
+     "skip_hidden"
+    ]
+   },
+   "grouped-query": {
+    "as it is": 1.9531,
+    "compiled": 0.6732,
+    "by hand 1": 0.6597,
+    "by hand 1, compiled": 0.67,
+    "ours": 0.6755,
+    "passes": []
+   },
+   "linear": {
+    "as it is": 0.7587,
+    "compiled": 0.2349,
+    "ours": 0.2355,
+    "passes": []
+   },
+   "gated-deltanet-token": {
+    "as it is": 0.1771,
+    "compiled": 0.0946,
+    "ours": 0.0928,
+    "passes": []
+   },
+   "sigmoid": {
+    "as it is": 2.1502,
+    "compiled": 1.2939,
+    "ours": 0.7351,
+    "passes": [
+     "fuse_sigmoid"
+    ]
+   },
+   "sigmoid-small-heads": {
+    "as it is": 4.3543,
+    "compiled": 2.3106,
+    "ours": 0.6947,
+    "passes": [
+     "fuse_sigmoid"
+    ]
+   },
+   "sigmoid-causal": {
+    "as it is": 2.7841,
+    "compiled": 1.2897,
+    "ours": 0.4808,
+    "passes": [
+     "fuse_sigmoid"
+    ]
+   },
+   "vit-base": {
+    "as it is": 11.881,
+    "compiled": 10.6299,
+    "ours": 9.9229,
+    "passes": [
+     "fuse_linear",
+     "trim_attention"
+    ]
+   },
+   "vit-base-one-image": {
+    "as it is": 2.5372,
+    "compiled": 2.3166,
+    "ours": 1.8963,
+    "passes": [
+     "fuse_linear",
+     "trim_attention"
+    ]
+   },
+   "vit-large-6-layers": {
+    "as it is": 6.8022,
+    "compiled": 6.4091,
+    "ours": 5.6286,
+    "passes": [
+     "fuse_linear",
+     "trim_attention"
+    ]
+   },
+   "relu-squared": {
+    "as it is": 2.0677,
+    "compiled": 1.2664,
+    "ours": 1.2676,
+    "passes": []
+   },
+   "silu-windowed": {
+    "as it is": 3.9974,
+    "compiled": 1.9194,
+    "ours": 1.9185,
+    "passes": []
+   },
+   "sigmoid-long": {
+    "as it is": 4.8328,
+    "compiled": 2.5204,
+    "ours": 0.7683,
+    "passes": [
+     "fuse_sigmoid"
+    ]
+   },
+   "sigmoid-odd-size": {
+    "as it is": 2.1172,
+    "compiled": 1.2152,
+    "ours": 0.8346,
+    "passes": [
+     "fuse_sigmoid"
+    ]
+   },
+   "cosine": {
+    "as it is": 1.9135,
+    "compiled": 0.6917,
+    "by hand 1": 0.8076,
+    "by hand 1, compiled": 0.6902,
+    "ours": 0.6898,
+    "passes": []
+   },
+   "packed": {
+    "as it is": 5.0195,
+    "compiled": 1.8994,
+    "by hand 1": 18.0093,
+    "by hand 1, compiled": 0.132,
+    "ours": 0.172,
+    "passes": [
+     "skip_hidden"
+    ]
+   },
+   "padded": {
+    "as it is": 0.9362,
+    "compiled": 0.8886,
+    "by hand 1": 5.8374,
+    "by hand 1, compiled": 0.2346,
+    "ours": 0.2997,
+    "passes": [
+     "skip_hidden"
+    ]
+   },
+   "normal-long": {
+    "as it is": 4.4398,
+    "compiled": 0.6899,
+    "by hand 1": 0.6731,
+    "by hand 1, compiled": 0.6881,
+    "ours": 0.6938,
+    "passes": []
+   },
+   "causal-short": {
+    "as it is": 1.4645,
+    "compiled": 0.6741,
+    "by hand 1": 0.2549,
+    "by hand 1, compiled": 0.2624,
+    "ours": 0.3075,
+    "passes": [
+     "skip_hidden"
+    ]
+   },
+   "linear-small-heads": {
+    "as it is": 0.4668,
+    "compiled": 0.2016,
+    "ours": 0.2009,
+    "passes": []
+   },
+   "gated-deltanet-token-big": {
+    "as it is": 0.2541,
+    "compiled": 0.1137,
+    "ours": 0.1167,
+    "passes": []
+   },
+   "vit-huge-layer": {
+    "as it is": 0.9017,
+    "compiled": 0.8629,
+    "ours": 0.8268,
+    "passes": [
+     "fuse_linear",
+     "trim_attention"
+    ]
+   },
+   "image-windows": {
+    "as it is": 0.6942,
+    "compiled": 0.5213,
+    "ours": 0.2962,
+    "passes": [
+     "fuse_linear",
+     "trim_attention"
+    ]
+   }
+  },
+  {
+   "normal": {
+    "as it is": 1.6772,
+    "compiled": 0.6348,
+    "by hand 1": 0.6189,
+    "by hand 1, compiled": 0.6366,
+    "ours": 0.6361,
+    "passes": []
+   },
+   "causal": {
+    "as it is": 2.7241,
+    "compiled": 1.2694,
+    "by hand 1": 0.4048,
+    "by hand 1, compiled": 0.4287,
+    "ours": 0.4655,
+    "passes": [
+     "skip_hidden"
+    ]
+   },
+   "causal-1000-tokens": {
+    "as it is": 3.205,
+    "compiled": 1.402,
+    "by hand 1": 0.4277,
+    "by hand 1, compiled": 0.4432,
+    "ours": 0.4922,
+    "passes": [
+     "skip_hidden"
+    ]
+   },
+   "sliding-window": {
+    "as it is": 5.1067,
+    "compiled": 1.9231,
+    "by hand 1": 17.9591,
+    "by hand 1, compiled": 0.1954,
+    "ours": 0.2179,
+    "passes": [
+     "skip_hidden"
+    ]
+   },
+   "sliding-window-given": {
+    "as it is": 1.3275,
+    "compiled": 1.2304,
+    "by hand 1": 18.9112,
+    "by hand 1, compiled": 0.1657,
+    "ours": 0.211,
+    "passes": [
+     "skip_hidden"
+    ]
+   },
+   "grouped-query": {
+    "as it is": 1.9934,
+    "compiled": 0.6784,
+    "by hand 1": 0.6713,
+    "by hand 1, compiled": 0.679,
+    "ours": 0.6826,
+    "passes": []
+   },
+   "linear": {
+    "as it is": 0.751,
+    "compiled": 0.2314,
+    "ours": 0.2357,
+    "passes": []
+   },
+   "gated-deltanet-token": {
+    "as it is": 0.2631,
+    "compiled": 0.1229,
+    "ours": 0.1151,
+    "passes": []
+   },
+   "sigmoid": {
+    "as it is": 2.1441,
+    "compiled": 1.2939,
     "ours": 0.7189,
     "passes": [
      "fuse_sigmoid"
     ]
    },
    "sigmoid-small-heads": {
-    "as it is": 4.3447,
-    "compiled": 2.3063,
-    "ours": 0.6811,
+    "as it is": 4.347,
+    "compiled": 2.2995,
+    "ours": 0.685,
     "passes": [
      "fuse_sigmoid"
     ]
    },
    "sigmoid-causal": {
-    "as it is": 2.7796,
-    "compiled": 1.285,
-    "ours": 0.4712,
+    "as it is": 3.1206,
+    "compiled": 1.4076,
+    "ours": 0.4781,
     "passes": [
      "fuse_sigmoid"
     ]
    },
    "vit-base": {
-    "as it is": 11.8312,
-    "compiled": 10.6006,
-    "ours": 10.7681,
-    "passes": []
+    "as it is": 12.0814,
+    "compiled": 10.8658,
+    "ours": 10.0215,
+    "passes": [
+     "fuse_linear",
+     "trim_attention"
+    ]
    },
    "vit-base-one-image": {
-    "as it is": 2.5534,
-    "compiled": 2.3181,
-    "ours": 2.3212,
-    "passes": []
+    "as it is": 2.9497,
+    "compiled": 2.4603,
+    "ours": 1.9026,
+    "passes": [
+     "fuse_linear",
+     "trim_attention"
+    ]
    },
    "vit-large-6-layers": {
-    "as it is": 6.7692,
-    "compiled": 6.289,
-    "ours": 6.3076,
-    "passes": []
+    "as it is": 6.8378,
+    "compiled": 6.3741,
+    "ours": 5.6518,
+    "passes": [
+     "fuse_linear",
+     "trim_attention"
+    ]
    },
    "relu-squared": {
-    "as it is": 2.0658,
-    "compiled": 1.2551,
-    "ours": 1.2644,
+    "as it is": 2.0675,
+    "compiled": 1.2603,
+    "ours": 1.2596,
     "passes": []
    },
    "silu-windowed": {
-    "as it is": 4.1061,
-    "compiled": 1.9549,
-    "ours": 1.9276,
+    "as it is": 4.1447,
+    "compiled": 1.9832,
+    "ours": 1.9866,
     "passes": []
    },
    "sigmoid-long": {
-    "as it is": 4.8204,
-    "compiled": 2.5081,
-    "ours": 0.7501,
+    "as it is": 4.829,
+    "compiled": 2.5167,
+    "ours": 0.7492,
     "passes": [
      "fuse_sigmoid"
     ]
    },
    "sigmoid-odd-size": {
-    "as it is": 2.1166,
-    "compiled": 1.224,
-    "ours": 0.8408,
+    "as it is": 1.776,
+    "compiled": 1.0763,
+    "ours": 0.8339,
     "passes": [
      "fuse_sigmoid"
     ]
    },
    "cosine": {
-    "as it is": 2.097,
-    "compiled": 0.6997,
-    "by hand 1": 0.8116,
-    "by hand 1, compiled": 0.6973,
-    "ours": 0.703,
-    "passes": []
-   },
-   "packed": {
-    "as it is": 4.9758,
-    "compiled": 1.9022,
-    "by hand 1": 17.8643,
-    "by hand 1, compiled": 0.1372,
-    "ours": 0.1688,
-    "passes": [
-     "skip_hidden"
-    ]
-   },
-   "padded": {
-    "as it is": 0.9335,
-    "compiled": 0.8928,
-    "by hand 1": 5.804,
-    "by hand 1, compiled": 0.2373,
-    "ours": 0.3044,
-    "passes": [
-     "skip_hidden"
-    ]
-   },
-   "normal-long": {
-    "as it is": 4.4075,
-    "compiled": 0.6847,
-    "by hand 1": 0.6717,
-    "by hand 1, compiled": 0.6887,
-    "ours": 0.6873,
-    "passes": []
-   },
-   "causal-short": {
-    "as it is": 1.6732,
-    "compiled": 0.7254,
-    "by hand 1": 0.2505,
-    "by hand 1, compiled": 0.2704,
-    "ours": 0.3026,
-    "passes": [
-     "skip_hidden"
-    ]
-   },
-   "linear-small-heads": {
-    "as it is": 0.4542,
-    "compiled": 0.1945,
-    "ours": 0.1949,
-    "passes": []
-   },
-   "gated-deltanet-token-big": {
-    "as it is": 0.1707,
-    "compiled": 0.1048,
-    "ours": 0.0935,
-    "passes": []
-   },
-   "vit-huge-layer": {
-    "as it is": 0.895,
-    "compiled": 0.8592,
-    "ours": 0.858,
-    "passes": []
-   },
-   "image-windows": {
-    "as it is": 0.6897,
-    "compiled": 0.5075,
-    "ours": 0.5102,
-    "passes": []
-   }
-  },
-  {
-   "normal": {
-    "as it is": 1.6786,
-    "compiled": 0.652,
-    "by hand 1": 0.627,
-    "by hand 1, compiled": 0.6408,
-    "ours": 0.6456,
-    "passes": []
-   },
-   "causal": {
-    "as it is": 2.7225,
-    "compiled": 1.2837,
-    "by hand 1": 0.4108,
-    "by hand 1, compiled": 0.4296,
-    "ours": 0.4605,
-    "passes": [
-     "skip_hidden"
-    ]
-   },
-   "causal-1000-tokens": {
-    "as it is": 3.204,
-    "compiled": 1.3978,
-    "by hand 1": 0.4199,
-    "by hand 1, compiled": 0.4465,
-    "ours": 0.4875,
-    "passes": [
-     "skip_hidden"
-    ]
-   },
-   "sliding-window": {
-    "as it is": 5.26,
-    "compiled": 1.98,
-    "by hand 1": 18.8279,
-    "by hand 1, compiled": 0.1789,
-    "ours": 0.2159,
-    "passes": [
-     "skip_hidden"
-    ]
-   },
-   "sliding-window-given": {
-    "as it is": 1.3163,
-    "compiled": 1.2252,
-    "by hand 1": 18.9243,
-    "by hand 1, compiled": 0.1683,
-    "ours": 0.1993,
-    "passes": [
-     "skip_hidden"
-    ]
-   },
-   "grouped-query": {
-    "as it is": 1.9886,
-    "compiled": 0.6753,
-    "by hand 1": 0.6708,
-    "by hand 1, compiled": 0.6867,
-    "ours": 0.6787,
-    "passes": []
-   },
-   "linear": {
-    "as it is": 0.7607,
-    "compiled": 0.2341,
-    "ours": 0.2335,
-    "passes": []
-   },
-   "gated-deltanet-token": {
-    "as it is": 0.1821,
-    "compiled": 0.1012,
-    "ours": 0.095,
-    "passes": []
-   },
-   "sigmoid": {
-    "as it is": 2.4448,
-    "compiled": 1.4187,
-    "ours": 0.7179,
-    "passes": [
-     "fuse_sigmoid"
-    ]
-   },
-   "sigmoid-small-heads": {
-    "as it is": 3.7121,
-    "compiled": 2.0189,
-    "ours": 0.6873,
-    "passes": [
-     "fuse_sigmoid"
-    ]
-   },
-   "sigmoid-causal": {
-    "as it is": 3.114,
-    "compiled": 1.4033,
-    "ours": 0.4726,
-    "passes": [
-     "fuse_sigmoid"
-    ]
-   },
-   "vit-base": {
-    "as it is": 11.7728,
-    "compiled": 10.6156,
-    "ours": 10.5939,
-    "passes": []
-   },
-   "vit-base-one-image": {
-    "as it is": 2.8779,
-    "compiled": 2.3921,
-    "ours": 2.3843,
-    "passes": []
-   },
-   "vit-large-6-layers": {
-    "as it is": 6.7806,
-    "compiled": 6.2429,
-    "ours": 6.2691,
-    "passes": []
-   },
-   "relu-squared": {
-    "as it is": 2.0633,
-    "compiled": 1.2522,
-    "ours": 1.2506,
-    "passes": []
-   },
-   "silu-windowed": {
-    "as it is": 3.9956,
-    "compiled": 1.9183,
-    "ours": 1.9118,
-    "passes": []
-   },
-   "sigmoid-long": {
-    "as it is": 4.8141,
-    "compiled": 2.5155,
-    "ours": 0.7484,
-    "passes": [
-     "fuse_sigmoid"
-    ]
-   },
-   "sigmoid-odd-size": {
-    "as it is": 2.1186,
-    "compiled": 1.2286,
-    "ours": 0.8393,
-    "passes": [
-     "fuse_sigmoid"
-    ]
-   },
-   "cosine": {
-    "as it is": 1.8861,
-    "compiled": 0.6814,
-    "by hand 1": 0.7964,
-    "by hand 1, compiled": 0.6848,
-    "ours": 0.6836,
-    "passes": []
-   },
-   "packed": {
-    "as it is": 5.012,
-    "compiled": 1.9177,
-    "by hand 1": 17.9084,
-    "by hand 1, compiled": 0.1248,
-    "ours": 0.1696,
-    "passes": [
-     "skip_hidden"
-    ]
-   },
-   "padded": {
-    "as it is": 0.9269,
-    "compiled": 0.8766,
-    "by hand 1": 5.5559,
-    "by hand 1, compiled": 0.2293,
-    "ours": 0.3014,
-    "passes": [
-     "skip_hidden"
-    ]
-   },
-   "normal-long": {
-    "as it is": 4.424,
-    "compiled": 0.693,
-    "by hand 1": 0.6668,
-    "by hand 1, compiled": 0.6986,
-    "ours": 0.6947,
-    "passes": []
-   },
-   "causal-short": {
-    "as it is": 1.6572,
-    "compiled": 0.7212,
-    "by hand 1": 0.2567,
-    "by hand 1, compiled": 0.2621,
-    "ours": 0.3059,
-    "passes": [
-     "skip_hidden"
-    ]
-   },
-   "linear-small-heads": {
-    "as it is": 0.4611,
-    "compiled": 0.191,
-    "ours": 0.1901,
-    "passes": []
-   },
-   "gated-deltanet-token-big": {
-    "as it is": 0.1747,
-    "compiled": 0.0907,
-    "ours": 0.0897,
-    "passes": []
-   },
-   "vit-huge-layer": {
-    "as it is": 0.8895,
-    "compiled": 0.8581,
-    "ours": 0.861,
-    "passes": []
-   },
-   "image-windows": {
-    "as it is": 0.6825,
-    "compiled": 0.5048,
-    "ours": 0.5034,
-    "passes": []
-   }
-  },
-  {
-   "normal": {
-    "as it is": 1.6724,
-    "compiled": 0.6509,
-    "by hand 1": 0.6194,
-    "by hand 1, compiled": 0.6387,
-    "ours": 0.636,
-    "passes": []
-   },
-   "causal": {
-    "as it is": 2.7469,
-    "compiled": 1.2975,
-    "by hand 1": 0.4083,
-    "by hand 1, compiled": 0.4271,
-    "ours": 0.4589,
-    "passes": [
-     "skip_hidden"
-    ]
-   },
-   "causal-1000-tokens": {
-    "as it is": 3.2086,
-    "compiled": 1.3973,
-    "by hand 1": 0.4249,
-    "by hand 1, compiled": 0.443,
-    "ours": 0.4918,
-    "passes": [
-     "skip_hidden"
-    ]
-   },
-   "sliding-window": {
-    "as it is": 5.1033,
-    "compiled": 1.9514,
-    "by hand 1": 17.981,
-    "by hand 1, compiled": 0.1894,
-    "ours": 0.2281,
-    "passes": [
-     "skip_hidden"
-    ]
-   },
-   "sliding-window-given": {
-    "as it is": 1.3169,
-    "compiled": 1.215,
-    "by hand 1": 18.928,
-    "by hand 1, compiled": 0.1678,
-    "ours": 0.2027,
-    "passes": [
-     "skip_hidden"
-    ]
-   },
-   "grouped-query": {
-    "as it is": 1.9833,
-    "compiled": 0.6693,
-    "by hand 1": 0.6619,
-    "by hand 1, compiled": 0.6698,
-    "ours": 0.6712,
-    "passes": []
-   },
-   "linear": {
-    "as it is": 0.7483,
-    "compiled": 0.2318,
-    "ours": 0.236,
-    "passes": []
-   },
-   "gated-deltanet-token": {
-    "as it is": 0.2614,
-    "compiled": 0.111,
-    "ours": 0.1194,
-    "passes": []
-   },
-   "sigmoid": {
-    "as it is": 2.1402,
-    "compiled": 1.294,
-    "ours": 0.7153,
-    "passes": [
-     "fuse_sigmoid"
-    ]
-   },
-   "sigmoid-small-heads": {
-    "as it is": 4.3528,
-    "compiled": 2.3047,
-    "ours": 0.6886,
-    "passes": [
-     "fuse_sigmoid"
-    ]
-   },
-   "sigmoid-causal": {
-    "as it is": 2.7765,
-    "compiled": 1.2758,
-    "ours": 0.4751,
-    "passes": [
-     "fuse_sigmoid"
-    ]
-   },
-   "vit-base": {
-    "as it is": 11.8235,
-    "compiled": 10.627,
-    "ours": 10.569,
-    "passes": []
-   },
-   "vit-base-one-image": {
-    "as it is": 3.0784,
-    "compiled": 2.4133,
-    "ours": 2.3916,
-    "passes": []
-   },
-   "vit-large-6-layers": {
-    "as it is": 6.7875,
-    "compiled": 6.2566,
-    "ours": 6.3217,
-    "passes": []
-   },
-   "relu-squared": {
-    "as it is": 2.0641,
-    "compiled": 1.2606,
-    "ours": 1.2612,
-    "passes": []
-   },
-   "silu-windowed": {
-    "as it is": 3.9858,
-    "compiled": 1.9137,
-    "ours": 1.9152,
-    "passes": []
-   },
-   "sigmoid-long": {
-    "as it is": 4.813,
-    "compiled": 2.5176,
-    "ours": 0.7477,
-    "passes": [
-     "fuse_sigmoid"
-    ]
-   },
-   "sigmoid-odd-size": {
-    "as it is": 1.7815,
-    "compiled": 1.0883,
-    "ours": 0.8332,
-    "passes": [
-     "fuse_sigmoid"
-    ]
-   },
-   "cosine": {
-    "as it is": 2.1102,
-    "compiled": 0.6967,
-    "by hand 1": 0.8127,
-    "by hand 1, compiled": 0.6986,
+    "as it is": 2.0978,
+    "compiled": 0.6943,
+    "by hand 1": 0.8078,
+    "by hand 1, compiled": 0.7058,
     "ours": 0.6996,
     "passes": []
    },
    "packed": {
-    "as it is": 4.9835,
-    "compiled": 1.9111,
-    "by hand 1": 17.9428,
-    "by hand 1, compiled": 0.1296,
-    "ours": 0.1732,
+    "as it is": 5.0234,
+    "compiled": 1.9746,
+    "by hand 1": 17.8285,
+    "by hand 1, compiled": 0.1349,
+    "ours": 0.1728,
     "passes": [
      "skip_hidden"
     ]
    },
    "padded": {
-    "as it is": 0.8928,
-    "compiled": 0.8677,
-    "by hand 1": 5.8111,
-    "by hand 1, compiled": 0.2347,
+    "as it is": 0.9095,
+    "compiled": 0.8847,
+    "by hand 1": 5.8021,
+    "by hand 1, compiled": 0.2364,
+    "ours": 0.3009,
+    "passes": [
+     "skip_hidden"
+    ]
+   },
+   "normal-long": {
+    "as it is": 4.4206,
+    "compiled": 0.685,
+    "by hand 1": 0.6698,
+    "by hand 1, compiled": 0.6912,
+    "ours": 0.7025,
+    "passes": []
+   },
+   "causal-short": {
+    "as it is": 1.6682,
+    "compiled": 0.7246,
+    "by hand 1": 0.2468,
+    "by hand 1, compiled": 0.2617,
     "ours": 0.3023,
     "passes": [
      "skip_hidden"
     ]
    },
-   "normal-long": {
-    "as it is": 4.4194,
-    "compiled": 0.6862,
-    "by hand 1": 0.6705,
-    "by hand 1, compiled": 0.6866,
-    "ours": 0.6854,
-    "passes": []
-   },
-   "causal-short": {
-    "as it is": 1.6551,
-    "compiled": 0.7269,
-    "by hand 1": 0.2452,
-    "by hand 1, compiled": 0.2631,
-    "ours": 0.3032,
-    "passes": [
-     "skip_hidden"
-    ]
-   },
    "linear-small-heads": {
-    "as it is": 0.4637,
-    "compiled": 0.1994,
-    "ours": 0.199,
+    "as it is": 0.4648,
+    "compiled": 0.2089,
+    "ours": 0.2006,
     "passes": []
    },
    "gated-deltanet-token-big": {
-    "as it is": 0.1833,
+    "as it is": 0.2609,
     "compiled": 0.0976,
-    "ours": 0.0939,
+    "ours": 0.0991,
     "passes": []
    },
    "vit-huge-layer": {
-    "as it is": 0.8914,
-    "compiled": 0.8617,
-    "ours": 0.8599,
-    "passes": []
+    "as it is": 0.8967,
+    "compiled": 0.8703,
+    "ours": 0.825,
+    "passes": [
+     "fuse_linear",
+     "trim_attention"
+    ]
    },
    "image-windows": {
-    "as it is": 0.6872,
-    "compiled": 0.508,
-    "ours": 0.5097,
-    "passes": []
+    "as it is": 0.6956,
+    "compiled": 0.5145,
+    "ours": 0.2911,
+    "passes": [
+     "fuse_linear",
+     "trim_attention"
+    ]
    }
   }
  ]

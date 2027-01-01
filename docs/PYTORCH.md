@@ -2,12 +2,14 @@
 
 Back to the [README](../README.md).
 
-The same kind of passes, for PyTorch's own compiler, and the same agent loop. There are two:
+The same kind of passes, for PyTorch's own compiler, and the same agent loop. There are four:
 
 - **`skip_hidden`** skips what a mask hides, in attention with a softmax. It was written directly with Claude Code, not in
   the loop.
 - **`fuse_sigmoid`** does attention with a sigmoid in one kernel. An agent in the loop wrote it ([the
   round](LOOP.md#the-first-round-in-pytorch-on-sigmoid-attention)).
+- **`fuse_linear`** and **`trim_attention`** save padding and trips to memory in vision transformers and other short inputs. An
+  agent wrote these two as well ([the round](LOOP.md#a-round-on-vision-transformers-in-pytorch)).
 
 ## Use it on your own model
 
@@ -34,7 +36,7 @@ With a sliding window, each token only looks at the last few hundred. Ordinary c
 then hides most of them. If the mask only depends on sizes, the pass works it out while compiling. Then it picks a kernel
 that skips what is hidden:
 
-- **a plain causal mask:** PyTorch's built-in attention, told that it's causal
+- **a plain causal mask:** PyTorch's built-in attention, told that it's causal (ordinary code in 32 bits goes to FlexAttention)
 - **any other mask:** [FlexAttention](https://pytorch.org/blog/flexattention/), which skips hidden blocks of 128 by 128
 
 **The fast kernels are PyTorch's.** Calling them yourself is a bit faster still. The pass does it for code that
@@ -61,17 +63,30 @@ The kernel is its own, written in Triton. It recognises the usual ways to write 
 **What it leaves alone:** 32-bit numbers, more than 256 numbers per token and head, masks with gaps or that come in as an input, and
 training.
 
+### `fuse_linear` and `trim_attention`
+
+In a vision transformer, big matrix multiplies take most of the time, and NVIDIA's library already runs them about as fast as the
+chip can. These two passes save the work around them:
+
+- **Less padding.** The library works on 64 rows at a time, and PyTorch's built-in attention on 128 tokens. An image of 197
+  tokens costs as much as 256. Our kernels use a smaller tile for what is left over.
+- **Fewer trips to memory.** `fuse_linear` adds the bias and does the GELU or ReLU while the numbers are still in registers. It
+  rounds wherever PyTorch rounds.
+
+**What they leave alone:** 32-bit numbers, multiplies with nothing to fuse and no padding to save, attention with a mask or where
+padding costs less than 20%, a scale of zero or less, and training.
+
 ## Checks
 
-Each answer is compared with the same program without the passes, and with a more exact one. The 889 checks cover masks
-written in different ways, odd sizes, infinities and NaNs, a small model, and 250 random programs. All are right.
-`skip_hidden` changes 93 of them and `fuse_sigmoid` 268, and the others show that the passes stay out of the way.
+Each answer is compared with the same program without the passes, and with a more exact one. The 1492 checks cover masks
+written in different ways, odd sizes, infinities and NaNs, small models, and 250 random programs. All are right.
+`skip_hidden` changes 123 of them, `fuse_sigmoid` 275, `fuse_linear` 310 and `trim_attention` 140.
 
 ```
-python pytorch/checks.py --random 250 --seed 30000
+python pytorch/checks.py --random 250 --seed 70000
 ```
 
-**Two known differences:**
+**Three known differences:**
 
 - **Very large scores.** In 16 bits, a score over 65,504 becomes infinity, and then ordinary code often gives NaN. PyTorch's
   fast kernels work scores out in 32 bits, so with the pass the answer can be a number there, close to the exact one. In
@@ -79,6 +94,8 @@ python pytorch/checks.py --random 250 --seed 30000
   gave fewer of them.
 - **Several infinities.** If the same number of `v` is infinite in several tokens, and a query sees some of those and not
   others, the answer can be infinity where ordinary code gives NaN.
+- **Matrix multiplies near the limit of 16 bits.** With few rows, NVIDIA's library can give NaN for an answer that fits. `fuse_linear`
+  gives the number. There the checks compare with the same steps done exactly.
 
 ## Speed
 
@@ -87,23 +104,23 @@ python pytorch/checks.py --random 250 --seed 30000
 
 | | ms |
 |---|---|
-| As it is | 41.5 |
-| `torch.compile` | 33.1 |
-| **`torch.compile` with the passes** | **13.3** |
+| As it is | 41.3 |
+| `torch.compile` | 32.8 |
+| **`torch.compile` with the passes** | **13.0** |
 
 **Masks,** in ms. These programs are changed by `skip_hidden`:
 
 | Program | As it is | `torch.compile` | With the pass | Fast kernel by hand |
 |---|---|---|---|---|
-| causal | 2.72 | 1.28 | **0.46** | 0.41 |
-| causal-1000-tokens | 3.21 | 1.40 | **0.49** | 0.42 |
-| sliding-window | 5.25 | 1.97 | **0.22** | 0.18 |
-| sliding-window-given | 1.32 | 1.22 | **0.20** | 0.17 |
-| packed | 4.98 | 1.91 | **0.17** | 0.13 |
-| padded | 0.93 | 0.88 | **0.30** | 0.23 |
-| causal-short | 1.66 | 0.73 | **0.30** | 0.25 |
+| causal | 2.73 | 1.29 | **0.47** | 0.41 |
+| causal-1000-tokens | 3.21 | 1.40 | **0.49** | 0.43 |
+| sliding-window | 5.16 | 1.98 | **0.22** | 0.18 |
+| sliding-window-given | 1.33 | 1.23 | **0.21** | 0.17 |
+| packed | 5.02 | 1.96 | **0.17** | 0.13 |
+| padded | 0.91 | 0.88 | **0.30** | 0.24 |
+| causal-short | 1.67 | 0.72 | **0.31** | 0.25 |
 
-That is 4.4x as fast as `torch.compile` on average, and 12 to 31% slower than calling PyTorch's fast kernel by hand. The
+That is 4.4x as fast as `torch.compile` on average, and 15 to 28% slower than calling PyTorch's fast kernel by hand. The
 difference is extra work: skipping hidden tokens also skips their NaNs and infinities, and the pass puts those back.
 
 **Sigmoid attention,** in ms, changed by `fuse_sigmoid`. These are the fastest of three starts, for every column, because `torch.compile`'s
@@ -114,12 +131,26 @@ time jumps by 10 to 14% from start to start on four of them, and ours doesn't. P
 | Program | As it is | `torch.compile` | With the pass | |
 |---|---|---|---|---|
 | sigmoid | 2.14 | 1.29 | **0.72** | 1.8x |
-| sigmoid-small-heads | 3.71 | 2.02 | **0.68** | 3.0x |
-| sigmoid-causal | 2.78 | 1.28 | **0.47** | 2.7x |
-| sigmoid-long | 4.81 | 2.51 | **0.75** | 3.4x |
-| sigmoid-odd-size | 1.78 | 1.09 | **0.83** | 1.3x |
+| sigmoid-small-heads | 3.72 | 2.02 | **0.69** | 3.0x |
+| sigmoid-causal | 2.78 | 1.29 | **0.47** | 2.7x |
+| sigmoid-long | 4.82 | 2.52 | **0.75** | 3.4x |
+| sigmoid-odd-size | 1.78 | 1.08 | **0.83** | 1.3x |
 
-The other 15 programs are left alone. Their times stay within 1% of `torch.compile`, except for two that take about 0.1 ms, where it's up to 7%.
+**Vision transformers,** in ms, changed by `fuse_linear` and `trim_attention`. `torch.compile` is PyTorch's best way for all of them. It already
+calls PyTorch's fast attention. The agent never saw the last 2:
+
+| Program | As it is | `torch.compile` | With the passes | |
+|---|---|---|---|---|
+| vit-base | 11.88 | 10.63 | **9.92** | 1.08x |
+| vit-base-one-image | 2.95 | 2.46 | **1.90** | 1.29x |
+| vit-large-6-layers | 6.80 | 6.37 | **5.65** | 1.13x |
+| vit-huge-layer | 0.90 | 0.87 | **0.83** | 1.04x |
+| image-windows | 0.70 | 0.52 | **0.29** | 1.77x |
+
+The first three are whole models with random weights: ViT-Base with 8 images and with one, and 6 layers of ViT-Large with 4.
+`vit-huge-layer` is the attention of one layer, and `image-windows` attention in windows of 7 by 7.
+
+The other 10 programs are left alone. Their times stay within 2% of `torch.compile`.
 
 Medians of [three starts](../results/pytorch-pass.json), except for sigmoid attention, with `python pytorch/measure.py` and `--held-out`. We wrote all
 of these programs ourselves, so this isn't a blind test.

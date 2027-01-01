@@ -116,7 +116,7 @@ flowchart TB
 | [checks.py](../checks.py), [measure.py](../measure.py) | Correctness and timing |
 | [npu.py](../npu.py), [npu_lm.py](../npu_lm.py) | Optional: the same programs, and a language model, on an Intel NPU |
 | [programs.py](../programs.py), [models.py](../models.py) | Practice programs and whole models |
-| [pytorch/](../pytorch) | The same parts for PyTorch: [two passes](PYTORCH.md), their checks and their timing. The same agent loop runs on it |
+| [pytorch/](../pytorch) | The same parts for PyTorch: [four passes](PYTORCH.md), their checks and their timing. The same agent loop runs on it |
 | [compilers.py](../compilers.py), [judging.py](../judging.py), [parts.py](../parts.py) | What both compilers share |
 | [held_out.py](../held_out.py), [evaluate.py](../evaluate.py) | Programs agents never get, and the final tests |
 

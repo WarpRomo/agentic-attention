@@ -3,7 +3,8 @@
 A causal or sliding-window mask hides most query-key pairs, but written-out attention computes them
 all. So does the built-in attention when it gets a mask. PyTorch has a kernel that skips whole
 blocks, FlexAttention, for code written for it. This pass works a mask out while compiling, if it
-only depends on sizes, and calls that kernel. A plain causal mask goes to the built-in attention.
+only depends on sizes, and calls that kernel. A plain causal mask goes to the built-in attention,
+except in 32 bits, where one hidden infinity turns all of its answer into NaN.
 
 One case is left where the answer can differ: if the same number of v is infinite in several tokens,
 and a query sees some of those and not others, it can be infinity where plain code gives NaN.
@@ -106,7 +107,10 @@ def with_mask(n):
         n.kwargs.get("attn_mask"), torch.fx.Node
     ):
         return None
-    scale = n.kwargs.get("scale") or shape(n.args[0])[-1] ** -0.5
+    if (scale := n.kwargs.get("scale")) is None:
+        scale = shape(n.args[0])[-1] ** -0.5
+    if not isinstance(scale, (int, float)) or scale <= 0:
+        return None
     return *n.args, scale, n.kwargs["attn_mask"], False
 
 
@@ -142,15 +146,16 @@ def graph(graph):
             causal = sees.shape[0] == sees.shape[1] and torch.equal(
                 sees, torch.ones_like(sees).tril()
             )
+            easy = causal and not (hides and kinds == {("cuda", torch.float)})
             blocks = create_block_mask(
                 lambda b, h, i, j: sees[i, j], None, None, *sees.shape, sees.device
             )
             used = blocks.kv_num_blocks.sum() + blocks.full_kv_num_blocks.sum()
             total = -(-sees.shape[0] // 128) * -(-sees.shape[1] // 128)
-        if used > (1 - LEAST) * total or (not causal and shapes[0][3] < SMALLEST):
+        if used > (1 - LEAST) * total or (not easy and shapes[0][3] < SMALLEST):
             continue
         with graph.inserting_before(n):
-            if causal:
+            if easy:
                 new = call(graph, builtin, q, k, v, is_causal=True, scale=scale)
             else:
                 new = flex(graph, n, qkv, scale, blocks, sees)

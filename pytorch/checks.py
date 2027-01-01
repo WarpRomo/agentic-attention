@@ -20,7 +20,11 @@ from pathlib import Path
 
 import numpy as np
 import torch
+from torch.nn.functional import gelu, relu
+from torch.nn.functional import linear as torch_linear
 from torch.nn.functional import scaled_dot_product_attention as builtin
+from torch.utils._python_dispatch import TorchDispatchMode
+from torch.utils._pytree import tree_map
 
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 import compiler  # noqa: E402
@@ -30,13 +34,23 @@ from judging import wrong, wrong_row  # noqa: E402
 from parts import PlainCrashed, command_line, one_part  # noqa: E402
 from programs import ones, scores_of, window_mask  # noqa: E402
 
-KINDS = ["normal", "large", "huge", "infinity", "nan", "zeros", "infinity in v", "nan in v"]
+KINDS = [
+    "normal",
+    "large",
+    "huge",
+    "infinity",
+    "nan",
+    "zeros",
+    "infinity in v",
+    "nan in v",
+]
 KINDS += [
     "infinity in k",
     "near the limit",
 ]  # some scores fit in 16 bits, and some are just too large
 BIG = {"large": 20, "near the limit": 75, "huge": 200}
 FLOATS = (torch.half, torch.float, torch.bfloat16)
+INF = float("inf")
 DRAWS = 4  # with large numbers, rounding can flip which key wins, so we judge a few draws together
 used = collections.Counter()  # in how many checks each pass changed something
 torch.set_grad_enabled(False)
@@ -56,7 +70,11 @@ def compare(fn, make, passes, noisy=False):
     try:
         plain = torch.cat([answer(fn, args) for args in draws])
         exact = torch.cat([answer(fn, args) for args in wide])
+        if fn in LINEAR:
+            rounded = exact.to(draws[0][0].dtype).double()
+            plain = library_right(fn, draws, plain, rounded)
         length = fn(*draws[0])
+        dtype = (length[0] if isinstance(length, tuple) else length).dtype
         length = length.shape[-1] if isinstance(length, torch.Tensor) and length.ndim else None
     except Exception as problem:
         raise PlainCrashed(f"{type(problem).__name__}: {str(problem)[-300:]}") from problem
@@ -69,13 +87,13 @@ def compare(fn, make, passes, noisy=False):
             changed.extend(compiler.fired)
         return torch.cat(found)
 
-    problem = judge(ours_with(passes), plain, exact, length, noisy)
+    problem = judge(ours_with(passes), plain, exact, length, noisy, dtype)
     used.update(set(changed))
     if problem and not changed:
         return None  # no pass did anything, so this is torch.compile's own
     if problem:
         torch._dynamo.reset()
-        problem = judge(ours_with(passes), ours_with([]), exact, length, noisy)
+        problem = judge(ours_with(passes), ours_with([]), exact, length, noisy, dtype)
     return problem
 
 
@@ -83,7 +101,39 @@ def is_float(a):
     return isinstance(a, torch.Tensor) and a.dtype in FLOATS
 
 
-def judge(ours, plain, exact, length, noisy):
+class EachStep(TorchDispatchMode):
+    """Every step exactly, and then rounded to the type that the program has there."""
+
+    def __torch_dispatch__(self, step, types, args=(), kwargs=None):
+        kwargs = kwargs or {}
+        out = step(*args, **kwargs)
+        small = isinstance(out, torch.Tensor) and out.dtype in (
+            torch.half,
+            torch.bfloat16,
+        )
+        if not small or step.is_view or step._schema.is_mutable:
+            return out
+        wide = tree_map(lambda a: a.double() if is_float(a) else a, (args, kwargs))
+        exact = step(*wide[0], **wide[1])
+        return exact.to(out.dtype) if exact.dtype == torch.double else out
+
+
+def library_right(fn, draws, plain, exact):
+    """plain, but with what the same steps really give where NVIDIA's library gets it wrong.
+
+    With few rows and numbers near the limit of 16 bits, its matrix multiply can give NaN or an
+    infinity of the wrong sign, where the answer is a number.
+    """
+    with EachStep():
+        steps = torch.cat([answer(fn, args) for args in draws])
+    kinds = [torch.stack([x.isnan(), x == INF, x == -INF]) for x in (plain, exact, steps)]
+    lost = (kinds[0] != kinds[1]).any(0) & (kinds[0] != kinds[2]).any(0)
+    return torch.where(lost, steps, plain)
+
+
+def judge(ours, plain, exact, length, noisy, dtype):
+    rounded = exact.to(dtype).double()
+    exact = torch.where(rounded.isinf(), rounded, exact)  # too large for this type: infinity
     found = [x.float().cpu().numpy() for x in (ours, plain, exact)]
     problem = wrong(*found)
     return problem or (wrong_row(*found, length) if length and not noisy else None)
@@ -302,7 +352,109 @@ SIGMOIDS = [switched_off, filled_before, filled_after]
 FORMULAS = [other_way, sigmoid_twice, sigmoid_of_minus, sigmoid_learned, sigmoid_flat]
 FORMULAS += [sigmoid_changed, sigmoid_values_changed]
 FORMULAS += [sigmoid_twisted, in_a_layer, reads_the_weights, reads_the_scores]
-UNEVEN = [(3, 64, 64), (1, 64, 48), (2, 48, 80), (2, 61, 125), (1, 250, 101), (1, 16, 16)]
+UNEVEN = [
+    (3, 64, 64),
+    (1, 64, 48),
+    (2, 48, 80),
+    (2, 61, 125),
+    (1, 250, 101),
+    (1, 16, 16),
+]
+
+
+def builtin_view(q, k, v):
+    """Reads the answer as it lies in memory, which only works if it lies there as usual."""
+    return builtin(q, k, v).view(q.shape[0], -1, v.shape[-1]) * 2
+
+
+def builtin_swapped(q, k, v):
+    return builtin(q, k, v).transpose(1, 2).reshape(q.shape[0], q.shape[2], -1)
+
+
+def builtin_both(q, k, v):
+    y = builtin(q, k, v)
+    return y.transpose(1, 2).flatten(2), y.sum(-1)
+
+
+def builtin_scaled(q, k, v, scale):
+    return builtin(q, k, v, scale=scale)
+
+
+def scaled_window(q, k, v, scale):
+    return builtin(q, k, v, attn_mask=window_mask(q, k), scale=scale)
+
+
+BUILT_IN = [builtin_view, builtin_swapped, builtin_both]
+BUILT_IN += [partial(builtin_scaled, scale=x) for x in (0.3, 0.0, -0.1)]
+
+
+# ---- a matrix multiply, and what comes after it. The bias is a table with one row
+
+
+def linear_gelu(x, w, b):
+    return gelu(x @ w + b[0])
+
+
+def linear_tanh_gelu(x, w, b):
+    return gelu(x @ w + b[0], approximate="tanh")
+
+
+def linear_relu(x, w, b):
+    return relu(b[0] + torch.matmul(x, w))
+
+
+def linear_bias(x, w, b):
+    return x @ w + b[0]
+
+
+def linear_only(x, w, b):
+    return x @ w
+
+
+def linear_layer(x, w, b):
+    """As in torch.nn.Linear."""
+    return gelu(torch_linear(x, w.t().contiguous(), b[0]))
+
+
+def linear_every_second(x, w, b):
+    """The weights aren't next to each other in memory."""
+    return relu(x @ w[:, ::2] + b[0, ::2])
+
+
+def linear_used_twice(x, w, b):
+    y = x @ w
+    return y + gelu(y + b[0])
+
+
+def linear_changed(x, w, b):
+    y = x @ w
+    w.mul_(2)
+    return gelu(y + b[0]) + w[0]
+
+
+def linear_flat(x, w, b):
+    return gelu(x[0] @ w + b[0])
+
+
+def linear_layer_bias(x, w, b):
+    return torch_linear(x, w.t().contiguous(), b[0])
+
+
+LINEAR = [
+    linear_flat,
+    linear_layer_bias,
+    linear_gelu,
+    linear_tanh_gelu,
+    linear_relu,
+    linear_bias,
+    linear_only,
+    linear_layer,
+]
+LINEAR += [linear_every_second, linear_used_twice, linear_changed]
+
+
+def name_of(fn):
+    return f"{fn.func.__name__} {fn.keywords}" if isinstance(fn, partial) else fn.__name__
 
 
 def random_program(seed):
@@ -321,15 +473,23 @@ def random_program(seed):
     plain = [programs.normal, programs.sigmoid, *FORMULAS]
     if pick.random() < 0.6:
         way, name = pick.choice([*WRITTEN, *SIGMOIDS[1:]]), pick.choice(names)
-        fn, text = partial(way, mask=(MASKS | LEFT_ALONE)[name]), f"{way.__name__}, {name}"
+        fn, text = (
+            partial(way, mask=(MASKS | LEFT_ALONE)[name]),
+            f"{way.__name__}, {name}",
+        )
     else:
         fn = pick.choice(plain)
         text = fn.__name__
         if fn is in_a_layer:
             wide = dim
-            # There its second attention is off by a lot even if it's exact: its queries are rounded
-            kind = "large" if kind == "near the limit" else kind
-    shapes = [(batch, heads, queries, dim), (batch, heads, keys, dim), (batch, heads, keys, wide)]
+            # With large numbers plain code gives NaN in nearly all rows, and rounding between the
+            # two attentions moves the rest a lot, so there is nothing to compare with.
+            kind = "normal" if kind in BIG else kind
+    shapes = [
+        (batch, heads, queries, dim),
+        (batch, heads, keys, dim),
+        (batch, heads, keys, wide),
+    ]
 
     def make(draw):
         return tensors(shapes, kind, [seed, draw], dtype)
@@ -356,6 +516,13 @@ def everything(suite, randoms=40, seed=0):
             make = partial(make_inputs, shapes, "infinity in k", torch.half)
             text = f"{way.__name__}, mask: {name}, infinity in k"
             yield text, partial(way, mask=mask), make, False
+    for fn in (programs.causal, programs.sliding_window, programs.sliding_window_given):
+        for kind in KINDS:
+            make = partial(make_inputs, programs.qkv(600, 2, 32), kind, torch.float)
+            yield f"{fn.__name__}, in 32 bits, {kind}", fn, make, kind in BIG
+    for scale in (0.3, 0.0, -0.1):
+        make = partial(make_inputs, programs.qkv(600, 2, 32), "normal", torch.half)
+        yield f"masked, scale {scale}", partial(scaled_window, scale=scale), make, False
     for way in SIGMOIDS:
         for name, mask in (MASKS | LEFT_ALONE).items():
             for kind in KINDS:
@@ -372,18 +539,59 @@ def everything(suite, randoms=40, seed=0):
         for fn in (programs.normal, programs.sigmoid, *FORMULAS):
             make = partial(make_inputs, shapes, "normal", torch.half)
             yield f"{fn.__name__}, {size}", fn, make, False
+    for fn in BUILT_IN:
+        for queries, keys in ((197, 197), (100, 257), (17, 65), (600, 600)):
+            for kind in KINDS:
+                shapes = [(2, 3, queries, 40)] + [(2, 3, keys, 40)] * 2
+                make = partial(make_inputs, shapes, kind, torch.half)
+                yield (
+                    f"{name_of(fn)}, {queries} x {keys}, {kind}",
+                    fn,
+                    make,
+                    kind in BIG,
+                )
+    for fn in LINEAR:
+        for rows, k, n in ((197, 100, 70), (40, 33, 64), (9, 768, 200)):
+            for kind in KINDS:
+                shapes = [(2, rows, k), (k, n), (1, n)]
+                make = partial(
+                    make_inputs,
+                    shapes,
+                    kind,
+                    torch.bfloat16 if rows == 40 else torch.half,
+                )
+                yield (
+                    f"{fn.__name__}, {2 * rows} x {k} x {n}, {kind}",
+                    fn,
+                    make,
+                    kind in BIG,
+                )
     full = programs.qkv(600, 2, 32)
     for way in WRITTEN:
         make = partial(with_mask, full)
-        yield f"{way.__name__}, mask: an input", partial(from_outside, way=way), make, False
+        yield (
+            f"{way.__name__}, mask: an input",
+            partial(from_outside, way=way),
+            make,
+            False,
+        )
         make = partial(make_inputs, full, "normal", torch.half)
-        yield f"{way.__name__}, mask: per head", partial(way, mask=per_head), make, False
+        yield (
+            f"{way.__name__}, mask: per head",
+            partial(way, mask=per_head),
+            make,
+            False,
+        )
     for tokens in (129, 255, 256, 257, 512, 1000, 1025):  # around the blocks of 128
         for fn in (programs.sliding_window, programs.causal, unusual_scale):
             make = partial(make_inputs, programs.qkv(tokens, 2, 48), "normal", torch.half)
             yield f"{fn.__name__}, {tokens} tokens", fn, make, False
     for numbers in (4, 15, 16):  # per head. Some kernels don't take fewer than 16
-        for fn in (programs.sliding_window, programs.sliding_window_given, programs.causal):
+        for fn in (
+            programs.sliding_window,
+            programs.sliding_window_given,
+            programs.causal,
+        ):
             make = partial(make_inputs, programs.qkv(600, 2, numbers), "normal", torch.half)
             yield f"{fn.__name__}, {numbers} numbers per head", fn, make, False
     make = partial(make_inputs, [(2, 6, 600, 32)] + [(2, 2, 600, 32)] * 2, "normal", torch.half)
@@ -418,7 +626,10 @@ def run_from(folder, held_out, randoms, seed, part, of):
     passes = compiler.saved(folder) if folder else compiler.saved()
     checks = everything(suite_of(held_out), randoms, seed)
     yield from one_part(checks, lambda fn, make, noisy: compare(fn, make, passes, noisy), part, of)
-    for name, times in used.items():  # a pass that never does anything is never wrong either
+    for (
+        name,
+        times,
+    ) in used.items():  # a pass that never does anything is never wrong either
         print(f"USED   {name} in {times} checks")
 
 

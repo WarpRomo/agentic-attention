@@ -31,6 +31,22 @@ written down before a run starts. Newest first.
   (separate). The limit is 0.97x, so the loop would have sent it back.
 - **A step by a person:** we found this, not the loop.
 
+## A round on vision transformers in PyTorch
+
+- **Question:** is anything left for a pass when NVIDIA's library does 86% of the work?
+- **Yes, around the library.** The agent tried twelve tile shapes for the multiply itself, and none was clearly faster. Then it saved padding, and
+  trips to memory for the bias and the GELU. Whole models got 1.08x to 1.29x faster than PyTorch at its best, accepted with the second hand-in.
+- **The first hand-in was too exact.** It left out a rounding step. That was a bit better on average, but small models with random weights
+  are so sensitive that some answers moved far away. The agent found this with 60 random models, and put the rounding back.
+- **The checks had gaps.** Reading the accepted passes, we found two mistakes: `.view()` right after attention crashed, and a scale of 0 was
+  taken for no scale. New checks for these two passes then found a third, one rounding too many with `nn.Linear`, and a new random program
+  an old one in `skip_hidden`, which gave NaN for 32-bit causal attention with an infinite key. *Changed:* over 500 new checks.
+- **The judge was wrong too.** It compared 16-bit answers with an exact answer that wasn't rounded to 16 bits, so it refused an infinity where
+  that is right. And near that limit NVIDIA's library gives wrong NaNs itself. *Changed:* the exact answer is rounded first, and where the library is
+  wrong, the same steps done exactly count.
+- **Steps by a person:** we repaired the four mistakes by hand, each in a few lines. The times are from after the repair.
+- **Waiting less works.** The round used 539,343 new tokens of a limit of 1 million. The agent came back from a long wait 3 times, not 11.
+
 ## The first round in PyTorch, on sigmoid attention
 
 - **Question:** does the loop work on a compiler it wasn't built for? And can an agent bring a whole kernel of its own into PyTorch, under
