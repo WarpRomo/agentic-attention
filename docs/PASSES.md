@@ -108,8 +108,11 @@ cache, room for 8,192 (grouped heads) or 4,096 (separate heads), and 128 numbers
   34 ms with grouped heads and 54 of the 61 ms with separate ones, to skip very little.
 - **Without that one pass,** the two cases with 2 new tokens take 9.4 and 6.8 ms. To do that, delete `passes/skip_masked.py`.
   Programs with a fixed causal or sliding-window mask then lose what it gains.
-- **`shared_heads` costs the rest** with grouped heads. On NVIDIA it also makes one new token 1.5 to 1.7 times slower when a cache
-  for 8,192 tokens is nearly full.
+- **`shared_heads` costs the rest** with grouped heads.
+- **On NVIDIA,** one new token with grouped heads is 1.5 to 1.7 times slower with the passes when a cache for 8,192 tokens is nearly
+  full. There it isn't one pass: `shared_heads` and `one_token` each make this case about twice as slow on their own, and
+  without `shared_heads` it gets slower still. `neighbours` alone makes it twice as fast as plain tinygrad (1.15 against
+  2.26 ms, one start). So don't delete a pass for this one.
 - **Why no round noticed:** the loop checks the answers of programs with a cache, but times none of them.
 
 These are medians within one start. The cases with 2 new tokens were repeated in a second start, and NVIDIA's nearly full
