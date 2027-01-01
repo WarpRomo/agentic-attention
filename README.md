@@ -190,10 +190,9 @@ flowchart TB
 
 ## Limitations
 
-- **Three known faults in [two_halves](docs/PASSES.md#the-passes), on NVIDIA only.** It can give wrong answers without a warning:
-  when all numbers of a token share a large offset and the answer is a small difference between them (2% off at an offset
-  of 1e6), next to numbers over a billion times larger that the weights skip, and when a product of three factors
-  overflows halfway. To switch it off, delete `passes/two_halves.py`. A repair is underway.
+- **Two known faults in [two_halves](docs/PASSES.md#the-passes), on NVIDIA only.** It can give wrong answers without a warning
+  next to numbers over a billion times larger that the weights skip, and when a product of three factors overflows
+  halfway. To switch it off, delete `passes/two_halves.py`. A repair is underway.
 - On NVIDIA, PyTorch is faster on most attention programs. Only two laptop GPUs were tested.
 - The passes are tested, not proven correct.
 - The model speeds are for one model family, on one GPU.

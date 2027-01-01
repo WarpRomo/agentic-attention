@@ -80,14 +80,15 @@ Only the ratio counts. So it also happens when the weights skip the ordinary num
 pass may multiply `x * gate` first. If that is too large for 32 bits (above 3.4e38) and the whole product isn't, every
 answer is NaN. Seen with `x` around 1e20, `gate` around 1e19 and weights around 1e-3.
 
-**A third fault, also found by the agent,** needs the least extreme numbers. The pass keeps about 22 of 24 bits of each number.
-When all numbers of a token share a large offset and the weights take the difference of two of them, the offset cancels and the
-rounding stays. With an offset of 1e6 and differences around 1, answers were off by 0.06, about 2% of the largest one, where plain
-tinygrad was exact. The error grows with the offset, so by our estimate it's about 0.006 at 1e5.
+Both are very unlikely in a real model. Our checks covered neither, and a repair is underway. **To switch the pass off,**
+delete `passes/two_halves.py`. No other pass needs it, and the matmuls then run without the matrix units, so reading gets
+slower.
 
-The first two are very unlikely in a real model. We haven't checked how often the third comes up. Our checks covered none of them,
-and a repair is underway. **To switch the pass off,** delete `passes/two_halves.py`. No other pass needs it, and the matmuls then
-run without the matrix units, so reading gets slower.
+**Not a fault, though we first listed it as one:** when all numbers of a token share a large offset and the answer is a small
+difference between two of them, the pass is less exact than plain tinygrad. At an offset of 1e6 it was off by 0.06, where plain
+tinygrad was exact. That is half a unit of rounding of the products, which are about 1e6. Plain 32-bit math is only exact
+there because each row just subtracts two numbers. With ordinary weights and the same offset, a plain 32-bit sum is itself off
+by up to 0.86.
 
 **From the rounds on the Intel NPU.** It has no kernels to change, so these passes rewrite the graph before Intel's
 compiler gets it:
