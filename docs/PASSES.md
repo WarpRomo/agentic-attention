@@ -82,8 +82,8 @@ answer is NaN. Seen with `x` around 1e20, `gate` around 1e19 and weights around 
 `intel_matmul` does the same.** Without that one pass the check is right, and with only that pass it fails.
 
 Both are very unlikely in a real model. Our checks covered neither, and a repair is underway. **To switch a pass off,**
-delete its file: `passes/two_halves.py` for NVIDIA, `passes/intel_matmul.py` for Intel. No other pass needs them. Matmuls then get
-slower.
+delete its file. For NVIDIA that's `passes/two_halves.py`. For Intel, delete `passes/intel_matmul.py` and
+`passes/skip_masked.py` together, because the second one needs the first. Matmuls then get slower.
 
 **A known crash in `recurrent`,** also found by an agent. A program that overwrites a recurrent memory and uses the answers
 together with the old memory stops with "cycle detected in assign graph". So does one that overwrites an input between two tokens. Plain tinygrad
