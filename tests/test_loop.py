@@ -512,6 +512,27 @@ def test_times_that_a_game_disturbed_do_not_count(monkeypatch):
     assert times["read"] == {"before": 100.0, "after": 50.0}
 
 
+def test_a_model_whose_code_did_not_change_is_not_timed_again(monkeypatch):
+    """One start shows that the code is the same. If any part of it isn't, everything is timed."""
+    started = []
+
+    def size(device, name, chunk, passes):
+        started.append(passes)
+        code = dict(read="a", short="a", write="b" if passes == "other" else "a")
+        return dict(chunk=chunk, read=90.0, short=90.0, write=90.0, code=code, compile_seconds=1.0)
+
+    monkeypatch.setattr(models, "try_size", size)
+    before = {128: size("", "", 128, "old") | dict(read=100.0)}
+    started.clear()
+    both = {"before": "old", "after": "same", "plain": None}
+    times, problem, sizes, _ = models.compare("CUDA", "tiny", both, {"before": before})
+    assert started == ["same"] and problem is None and sizes["after"] == before
+    assert times["read"] == {"before": 100.0, "after": 100.0}
+    started.clear()
+    models.compare("CUDA", "tiny", {"before": "old", "after": "other"}, {"before": before})
+    assert started.count("other") > 3
+
+
 def test_close_calls_get_more_starts_and_all_of_them_count(monkeypatch):
     """The first start looks too slow, but it was the odd one out."""
     after = iter([10.4, 9.6, 9.6, 9.7, 9.5])

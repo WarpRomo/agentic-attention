@@ -276,6 +276,24 @@ def best(sizes):
     )
 
 
+def same_code(device, name, versions, known):
+    """If `after` runs the same code as `before`, the results per size of both. Otherwise None.
+
+    One start with the largest chunk shows it, because that compiles every smaller one too. Without
+    this, a change that doesn't touch the model took 10 to 20 starts to tell us that it's as fast.
+    """
+    if not {"before", "after"} <= set(versions):
+        return None
+    largest = CHUNKS[-1]
+    old = known.get("before") or {largest: try_size(device, name, largest, versions["before"])}
+    if not isinstance(old.get(largest), dict) or best(old)["chunk"] != largest:
+        return None
+    new = try_size(device, name, largest, versions["after"])
+    if isinstance(new, str) or new["code"] != old[largest]["code"]:
+        return None
+    return {"before": old, "after": old}
+
+
 def compare(device, name, versions, known=None, repeats=3, close=None):
     """Times in ms for reading and writing, for {version: folder of passes or None}.
 
@@ -285,6 +303,9 @@ def compare(device, name, versions, known=None, repeats=3, close=None):
     and all of them count. Returns the times, what went wrong, the results per size, and every run.
     """
     known = known or {}
+    if sizes := same_code(device, name, versions, known):
+        ms = best(sizes["before"])
+        return {w: dict.fromkeys(("before", "after"), ms[w]) for w in TIMED}, None, sizes, {}
     sizes = {v: known.get(v) or every_size(device, name, p) for v, p in versions.items()}
     fastest = {v: best(s) for v, s in sizes.items()}
     if missing := [v for v, r in fastest.items() if r is None]:
