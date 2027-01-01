@@ -50,7 +50,8 @@ limit for every input in the ranges, an input that is further off than `within`,
 couldn't be settled. A limit is for the worst case, so a large one doesn't mean the steps are bad:
 
     bits, sums = 16, 32          # the chip's numbers, and what it adds up in
-    zero_below = 2**-14          # smaller results become 0, as on the NPU. May be left out
+    zero_below = 2**-14          # smaller results become 0. The NPU does this after exp and
+                                 # divide and in sums of products, not after a single * + or -
     exp_error = 6.4e-4           # how far off exp is, next to the result. Measured on the NPU
     within = 0.02                # how far off is still fine. May be left out
     loops = {{"n": 256}}           # the most steps of each loop

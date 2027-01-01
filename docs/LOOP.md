@@ -27,7 +27,8 @@ written down before a run starts. Newest first.
 - **Changed just before the first agent:** when an answer is wrong on the NPU, the check also runs the same operations on
   the CPU. That way an agent can tell a mistake in its formula from what 16 bits and the translation to the chip do to it.
 - **Help from people, known before the start:** the example in the prompt has two measured facts about the chip, how exact its
-  `exp` is and below which size a number becomes 0.
+  `exp` is and below which size a number becomes 0. The second was too broad: a single `*`, `+` or `-` keeps small
+  numbers.
 
 ## Two repair rounds for what the breaking agents found
 
