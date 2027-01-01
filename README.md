@@ -30,11 +30,11 @@ flowchart TB
 
 ## What you can use it for
 
-- **Speed up attention in your own tinygrad program,** on an NVIDIA or Intel GPU, with [two lines of Python](docs/SETUP.md#in-your-own-tinygrad-program).
 - **Make a whole model faster.** On an RTX 5060, Qwen3.5-0.8B reads 1,000 tokens 11.8x as fast as in plain tinygrad.
 - **Run a language model on an Intel NPU:** [Qwen3.5-0.8B with its real weights](docs/EVALUATION.md#a-language-model-on-the-npu).
 - **See where the time goes.** [build.py](build.py) times every kernel of an attention function, ours or your own.
 - **Let an agent look for a new pass,** for attention programs or a whole model. [How to start one](#try-it)
+- **Speed up attention in your own tinygrad program,** on an NVIDIA or Intel GPU, with [two lines of Python](docs/SETUP.md#in-your-own-tinygrad-program).
 - **Let an agent try to break a pass.** With [breaker.py](breaker.py), agents found wrong answers and crashes that our checks had missed.
 
 ## Results
