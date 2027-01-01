@@ -38,7 +38,7 @@ Intel chip. Nothing is timed on a CPU.
 | **average** | | **3.54x** | **1.32x** | | **3.62x** | **1.04x** |
 
 "vs" columns say how many times faster ours is, so below 1x means slower. Averages are geometric means, and leave out
-`causal-1000-tokens`, which was added late. PyTorch gets the faster of its built-in attention and the same formula
+`causal-1000-tokens`, which was added late. PyTorch runs without `torch.compile`, and gets the faster of its built-in attention and the same formula
 written out. Both tables are medians of ten fresh starts ([practice](../results/repeat.json),
 [new](../results/repeat-held-out.json)).
 

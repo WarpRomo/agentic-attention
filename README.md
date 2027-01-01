@@ -51,7 +51,7 @@ The chart shows the model after each of the first seven rounds, with random weig
 | Compared with | Intel GPU | NVIDIA GPU |
 |---|---|---|
 | tinygrad | 2.34x | 2.09x |
-| PyTorch | 1.30x | 0.97x |
+| PyTorch, without `torch.compile` | 1.30x | 0.97x |
 
 On NVIDIA, PyTorch is faster on 6 of the 9.
 
