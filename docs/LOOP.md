@@ -1,0 +1,58 @@
+# What the rounds taught us about the loop
+
+One entry per run: what we wanted to find out, what happened, and what we changed in the system because of it. Speeds are in
+[EVALUATION.md](EVALUATION.md), and the agents' own notes for each other are in [lessons.md](../lessons.md). The question is
+written down before a run starts. Newest first.
+
+## NPU softmax, with questions (running)
+
+- **Question:** during its own work, does an agent ask whether an idea is right, and does it act on the answer? The
+  prompt says that it can ask and how. Nobody tells it to.
+- **What would teach us something:** a question that changes a plan, or the reason why no one asks. More rounds only run
+  if they'd show something new.
+- **Changed just before the first agent:** when an answer is wrong on the NPU, the check also runs the same operations on
+  the CPU. That way an agent can tell a mistake in its formula from what 16 bits and the translation to the chip do to it.
+- **Help from people, known before the start:** the example in the prompt has two measured facts about the chip, how exact its
+  `exp` is and below which size a number becomes 0.
+
+## An agent that looks for wrong answers, first trial (running)
+
+- **Question:** can an agent find a fault by itself that we only found by reading? It gets the published `two_halves`,
+  which has one, and isn't told so.
+- **What would teach us something:** if it finds that fault, or others, such an agent can look at every new pass. If it finds
+  nothing, its tries show where it looked instead.
+- **So far: it found the fault with its first try.** It read the pass and the checks, and wrote a layer where one number per
+  token is 1e13 and the weights skip it. The answers were wrong for all six draws, and plain tinygrad's were right. It had
+  worked out the cause from the code: next to such a number, both 16-bit halves of the others round to 0.
+- **Its second try found a fault that nobody knew:** the pass reorders a product of three factors, which can overflow where
+  plain tinygrad doesn't.
+- **Could it have read about the fault?** No, by its transcript up to the first try. The public README and docs warn about
+  it, but its folder has neither, nor the lessons or git history. It opened only its own folder and tinygrad's source,
+  and didn't use the web. No comment or check it got names the fault.
+- **Help it did have:** we picked the pass and told it to look only there. An existing check with one large number, 1e5 in
+  every token, is close to the fault. So this tests finding a fault in a given pass, not finding out which pass has one.
+
+## Eight rounds on the gap to llama.cpp, on an NVIDIA GPU
+
+- **Question:** what does the loop do with a gap that no single kernel explains?
+- **Right on all our checks, and still wrong.** Round 5 made `two_halves` faster by looking at fewer numbers, and passed
+  everything. Reading the code showed that it lost the small numbers next to large ones that the weights skip. The version
+  before had the same fault with even larger numbers. No check had such numbers.
+  *Changed:* four checks with skipped large numbers. When checks change, the loop now tests its newest passes again and starts
+  with a repair.
+- **The first repair only fixed the case we showed.** It passed with one large number, and failed with many.
+  *Changed:* a new check comes with variations, so that fixing the example isn't enough.
+- **We find such faults too late, by reading.** *Changed:* [breaker.py](../breaker.py), an agent that only looks for wrong
+  answers. Its finds become checks. The entry above is its first trial.
+- **One model is too few.** Rounds 1 to 4 made Qwen3.5-0.8B faster at everything we time. On a model that no agent saw, the
+  gains were smaller, and short prompts may be slower. The loop only timed the one model, so it couldn't notice.
+  *Changed:* a second model with other sizes is timed too, and may not get slower. We chose its sizes after seeing that result.
+- **A pass can quietly do nothing.** In round 3 the new code didn't run at the size it was made for, because the pass fell
+  back to the old code. The agent noticed from a speedup of exactly 1.000x.
+  *Changed:* its unfinished work goes to the next agent, who solved it.
+- **Our own work looked like a game.** The loop waits while another program uses the GPU. Work that had just ended still
+  showed for a moment, so it gave up its turn, and then waited for quiet that never came. Jobs hung for over an hour.
+  *Changed:* it allows a few seconds for that, and only judges while it has the GPU to itself. It also lets others have a
+  turn between the steps of a hand-in.
+- **A person's mistake.** An edit that should have added two checks failed, and the next round started without them. It was
+  stopped after about a minute and doesn't count. *Changed:* nothing in the code. Read the job before starting an agent.

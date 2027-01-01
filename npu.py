@@ -581,12 +581,18 @@ PRACTICE = {
     "gated-deltanet-token": (programs.gated_deltanet_token, programs.token(1, 16, 128)),
     "gated-deltanet-16": (programs.gated_deltanet, programs.recurrent(1, 16, 16, 128, 128)),
 }
-# Layers of a real model with random weights, for --family: (model, tokens it reads at once)
+SOFTMAX = {
+    "normal": PRACTICE["normal"],
+    "causal": PRACTICE["causal"],
+    "grouped-query": (programs.grouped_query, programs.qkv(1024, 8, 64, kv_heads=2)),
+}
+# For --family. A layer of a real model with random weights is (model, tokens it reads at once)
 FAMILIES = {
+    "softmax": SOFTMAX,
     "qwen-gated-deltanet": {
         "qwen-layer-16-tokens": ("qwen3.5-0.8b", 16),
         "qwen-layer-1-token": ("qwen3.5-0.8b", 1),
-    }
+    },
 }
 LAYERS = [("tiny", 1), ("tiny", 8), ("tiny", 16), ("tiny-shared", 13), ("qwen3.5-0.8b", 16)]
 EXTREME = (
@@ -605,8 +611,8 @@ EXTREME = (
 
 def program(runner, name):
     """(a function from passes to steps, its inputs, the exact answer) for a program that counts."""
-    if name in PRACTICE:
-        fn, shapes = PRACTICE[name]
+    if name in PRACTICE | SOFTMAX:
+        fn, shapes = (PRACTICE | SOFTMAX)[name]
         args = programs.inputs(shapes)
         exact = as_row(tuple_of(fn(*(a.float() for a in args))))
         return lambda *more: translate(fn, args, *more), [a.numpy() for a in args], exact
@@ -708,6 +714,22 @@ def check_layer(runner, passes, about, seed=0, again=16):
     return problem
 
 
+def whose_fault(cpu, job, given, plain, exact):
+    """A wrong answer on the NPU: does the CPU get the same operations right?"""
+    import checks
+
+    try:
+        problem = checks.wrong(as_row(cpu(*job, given)[0]), plain, exact)
+    except RuntimeError as stopped:
+        return f"OpenVINO can't run these operations on the CPU either: {str(stopped)[-200:]}"
+    if problem:
+        return "The CPU gets these operations wrong too, so the operations themselves are wrong."
+    return (
+        "OpenVINO's CPU version gets the same operations right, in 32 bits. So the formula is "
+        "right, and the NPU's 16 bits or its compiler make it wrong."
+    )
+
+
 def check(runner, passes, randoms=40, seed=0, part=1, parts=1):
     """The checks of checks.py. The exact answer and plain tinygrad's come from the GPU, as always.
 
@@ -719,6 +741,7 @@ def check(runner, passes, randoms=40, seed=0, part=1, parts=1):
     import checks
     from measure import answer
 
+    cpu = None  # OpenVINO on the CPU, started when something is wrong
     right, wrong, skipped, without = 0, 0, 0, {"ordinary": 0, "extreme": 0}
     for i, (name, fn, make, _) in enumerate(checks.everything(programs.SMALL, randoms, seed)):
         if i % parts != part - 1:
@@ -751,8 +774,9 @@ def check(runner, passes, randoms=40, seed=0, part=1, parts=1):
         if problems[0] is None:
             right += 1
         elif problems[-1] is None:
-            wrong += 1
-            print(f"WRONG  {name}: {problems[0]}", flush=True)
+            wrong, cpu = wrong + 1, cpu or Runner("CPU")
+            whose = whose_fault(cpu, jobs[0], given, plain, exact)
+            print(f"WRONG  {name}: {problems[0]}. {whose}", flush=True)
         else:
             without["extreme" if any(x in name for x in EXTREME) else "ordinary"] += 1
             print(f"NPU    {name}: {problems[-1]}", flush=True)

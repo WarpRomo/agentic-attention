@@ -93,14 +93,31 @@ def compare(fn, make, passes, noisy=False):
     With large numbers, rounding can flip which key wins, so one draw says little. Then we judge 4
     draws together, and if their error is too big, 64 new ones. Those count.
     """
-    problem = judge(fn, make, passes, range(4 if noisy else 1))
+    rows = getattr(fn, "by_row", False)
+    problem = judge(fn, make, passes, range(4 if noisy else 1), rows)
     if problem and noisy and "off by" in problem:
         problem = judge(fn, make, passes, range(4, 68))
     return problem
 
 
-def judge(fn, make, passes, draws):
-    ours, plain, exact = [], [], []
+def wrong_row(ours, plain, exact, length):
+    """A row that is more than 1% off, where plain tinygrad isn't nearly as far off."""
+    rows = [x.astype("f8").reshape(-1, length) for x in (ours, plain, exact)]
+    size = np.sqrt((rows[2] ** 2).mean(1))
+    fine = np.isfinite(np.stack(rows)).all((0, 2)) & (size > 1e-30)
+    off, plain_off = (np.sqrt(((x - rows[2])[fine] ** 2).mean(1)) / size[fine] for x in rows[:2])
+    bad = (off > 0.01) & (off > 20 * plain_off)
+    if not bad.any():
+        return None
+    i = int(np.argmax(np.where(bad, off, 0)))
+    text = f"{bad.sum()} of {len(size)} rows are off, one by {off[i]:.2g} of its size"
+    return f"{text}, and plain tinygrad by {plain_off[i]:.2g}"
+
+
+def judge(fn, make, passes, draws, by_row=False):
+    """What is wrong with the answers for these draws together, or None. by_row is for programs
+    with one answer: it also looks at every row of it."""
+    ours, plain, exact, length = [], [], [], None
     for draw in draws:
         args = make(draw)
         wide = [a.cast(dtypes.float).realize() if a.dtype == dtypes.half else a for a in args]
@@ -111,10 +128,19 @@ def judge(fn, make, passes, draws):
             raise PlainCrashed(f"{type(problem).__name__}: {str(problem)[-300:]}") from problem
         with compiler.use(passes, strict=True):
             ours.append(answer(fn, args))
-    return wrong(*map(np.concatenate, (ours, plain, exact)))
+            if by_row and isinstance(out := fn(*args), Tensor) and out.ndim:
+                length = out.shape[-1]
+    found = [np.concatenate(x) for x in (ours, plain, exact)]
+    return wrong(*found) or (wrong_row(*found, length) if length else None)
 
 
 NOISY = ("large", "huge")
+
+
+def by_row(fn):
+    """Mark a program so that every row of its answer has to be right on its own."""
+    fn.by_row = True
+    return fn
 
 
 def tensors(shapes, kind="normal", seed=0, dtype=dtypes.half):
@@ -289,7 +315,15 @@ def layer_inputs(tokens, size, out, kind, draw):
     return [x.realize(), w.cast(dtypes.half).realize()]
 
 
-LAYER = ["normal", "every size", "one large number", "sums overflow", "infinity", "nan", "zeros"]
+LAYER = [
+    "normal",
+    "every size",
+    "one large number",
+    "sums overflow",
+    "infinity",
+    "nan",
+    "zeros",
+]
 NORM_SIZES = [(1, 256, 512), (1, 1024, 3584), (1, 3584, 1024), (16, 1024, 512)]
 LAYER_SIZES = [(16, 128, 96), (128, 256, 512), (61, 192, 256), (1, 256, 128)]
 
@@ -440,6 +474,10 @@ def everything(suite, randoms=40, seed=0):
     yield "a mask that hides the first block", programs.all_masked, first_block, False
     long = programs.recurrent(1, 2, 256, 32, 32)
     yield "256 tokens of recurrent memory", long_memory, lambda d: tensors(long, seed=d), False
+    # As many tokens as numbers per key and value, so queries and keys look like the memory table.
+    square = programs.recurrent(1, 2, 32, 32, 32)
+    text = "32 tokens of recurrent memory, 32 numbers each"
+    yield text, programs.gated_deltanet, lambda draw: tensors(square, seed=draw), False
     for name in ("tiny", "tiny-shared"):  # the second has heads that share keys, like the real one
         for chunk in (8, 16):
             fn, weights = models.tiny_answers(name, chunk)
@@ -466,6 +504,11 @@ def everything(suite, randoms=40, seed=0):
     for which, name in enumerate(["queries", "keys", "values"]):
         text = f"the answer written over the {name}"
         yield text, over_an_input(which), lambda draw: tensors(many, seed=draw), False
+    for path in sorted((Path(__file__).parent / "breaks").glob("*.py")):  # see breaker.py
+        import breaker
+
+        case = breaker.load(path)
+        yield f"found by an agent: {path.stem}", by_row(case.program), case.make, False
     for i in range(seed, seed + randoms):
         text, *rest = random_program(i)
         yield f"random program {i} ({text})", *rest

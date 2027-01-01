@@ -21,7 +21,8 @@ WAIT, POLL = 480, 2  # seconds
 LONGEST = 200  # characters per line of the plan
 PLAN = ("idea", "if proved", "if broken", "if not settled")
 ABOUT = """
-**You can ask if an idea is always right,** up to {most} times. Write `question.md` in your \
+**You can ask if an idea is always right, or how far off rounding can make it,** up to {most} \
+times together. Write `question.md` in your \
 folder, then run `{command} ask {inside}`. It returns at once, so go on working, and get the \
 answer with `{command} answer {inside}`. If it says "not yet", ask for it again later. The file \
 starts with four lines of at most {longest} characters each:
@@ -43,6 +44,22 @@ import. `before` is right by definition, and `after` is your shortcut:
     def applies(score, hidden): return True      # what your pass checks first. Optional
     def before(score, hidden): ...
     def after(score, hidden): ...
+
+To ask how far off rounding can make a few steps, the block has this form instead. The answer is a \
+limit for every input in the ranges, an input that is further off than `within`, or the step that \
+couldn't be settled. A limit is for the worst case, so a large one doesn't mean the steps are bad:
+
+    bits, sums = 16, 32          # the chip's numbers, and what it adds up in
+    zero_below = 2**-14          # smaller results become 0, as on the NPU. May be left out
+    exp_error = 6.4e-4           # how far off exp is, next to the result. Measured on the NPU
+    within = 0.02                # how far off is still fine. May be left out
+    loops = {{"n": 256}}           # the most steps of each loop
+    inputs = {{"x": (-4, 4, "n"), "w": (0, 1, "n")}}  # smallest, largest, and its loops
+
+    def kernel(x, w): return total(square(x) * w, "n") / 256
+
+It can use + - * / and exp, sqrt, abs, square, maximum(a, b), total(x, loop), top(x, loop) for the \
+largest, and dot(x, y, loop) for a sum whose products aren't rounded first.
 
 The answer is advice: only a hand-in counts, and asking costs none. Your plan and what you do \
 later are noted, and changing the plan is fine.
