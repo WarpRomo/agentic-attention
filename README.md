@@ -192,7 +192,8 @@ flowchart TB
 
 - **Two known faults in [two_halves](docs/PASSES.md#the-passes), on NVIDIA only.** It can give wrong answers without a warning
   next to numbers over a billion times larger that the weights skip, and when a product of three factors overflows
-  halfway. To switch it off, delete `passes/two_halves.py`. A repair is underway.
+  halfway. To switch it off, delete `passes/two_halves.py`. Another pass, `recurrent`, can crash an unusual program.
+  Repairs are underway.
 - On NVIDIA, PyTorch is faster on most attention programs. Only two laptop GPUs were tested.
 - The passes are tested, not proven correct.
 - The model speeds are for one model family, on one GPU.

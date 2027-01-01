@@ -148,3 +148,17 @@ def test_a_program_that_only_translates_without_the_passes_is_wrong(monkeypatch,
     npu.check(Runner(), [Bad])
     said = capsys.readouterr().out
     assert "1 wrong" in said and "only with the passes" in said and "SKIP" not in said
+
+
+def test_it_says_whose_fault_a_wrong_answer_is():
+    fn, shapes = TINY["normal"]
+    args = programs.inputs(shapes)
+    job, given = npu.translate(fn, args), [a.numpy() for a in args]
+
+    def cpu(steps, outs, args):
+        return work_out(steps, outs, args), None
+
+    right = npu.as_row(cpu(*job, given)[0])
+    assert "the formula is right" in npu.whose_fault(cpu, job, given, right, right)
+    other = right + 1
+    assert "operations themselves are wrong" in npu.whose_fault(cpu, job, given, other, other)

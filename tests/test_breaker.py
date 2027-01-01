@@ -1,6 +1,7 @@
 """The agent that looks for wrong answers: what counts as a find. Runs without a GPU."""
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -9,6 +10,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+os.environ.setdefault("DEV", "PYTHON")
 import breaker  # noqa: E402
 
 CASE = """
@@ -36,6 +38,49 @@ def test_mistakes_of_the_case_itself_dont_count(tmp_path, monkeypatch):
     right = outcome(tmp_path, monkeypatch)
     assert right == dict(problems=[None, None])
     assert breaker.decide([right, right]) == (False, "The passes were right for all 4 draws.")
+
+
+def test_the_exact_answer_shows_when_plain_tinygrad_is_off():
+    from tinygrad import Tensor
+
+    import checks
+
+    def program(x):  # in 32 bits, 1e8 + 1 is 1e8
+        return x[:1] + x[1:2] - x[:1]
+
+    made = []
+    checks.answer, real = lambda fn, args: made.append(real(fn, args)) or made[-1], checks.answer
+    try:
+        checks.judge(program, lambda _: [Tensor([1e8, 1.0]).realize()], [], [0], exact_bits=64)
+    finally:
+        checks.answer = real
+    assert made[1][0] == 1 and made[0][0] != 1
+
+
+def test_ordinary_rounding_is_no_fault():
+    from tinygrad import Tensor
+
+    import checks
+
+    def sure(big, weight):  # with a weight of 0 the large number has no say
+        args = [Tensor([[big, 1.0, 2.0]]).realize(), Tensor([[weight], [1.0], [1.0]]).realize()]
+        return breaker.only_rounding(lambda x, w: x @ w, args, [])
+
+    assert sure(1e6, 1.0) and sure(1e6, 0.0)
+
+    real = checks.answer
+    for big, weight, fine in ((1e6, 1.0, True), (1e6, 0.0, False)):
+        calls = []
+
+        def answer(fn, args, calls=calls):  # the first call is the one with the passes
+            calls.append(1)
+            return real(fn, args) + (0.06 if len(calls) == 1 else 0)
+
+        checks.answer = answer
+        try:
+            assert sure(big, weight) is fine
+        finally:
+            checks.answer = real
 
 
 def test_only_what_is_wrong_every_time_counts():

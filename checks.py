@@ -114,13 +114,21 @@ def wrong_row(ours, plain, exact, length):
     return f"{text}, and plain tinygrad by {plain_off[i]:.2g}"
 
 
-def judge(fn, make, passes, draws, by_row=False):
+def widened(x, bits=32):
+    """The same numbers in 32 bits, or in 64."""
+    if x.dtype == dtypes.half or (bits == 64 and x.dtype == dtypes.float):
+        return x.cast(dtypes.double if bits == 64 else dtypes.float).realize()
+    return x
+
+
+def judge(fn, make, passes, draws, by_row=False, exact_bits=32):
     """What is wrong with the answers for these draws together, or None. by_row is for programs
-    with one answer: it also looks at every row of it."""
+    with one answer: it also looks at every row of it. In 32 bits, the exact answer of a 32-bit
+    program is plain tinygrad's own. With exact_bits=64 it also shows if that one is off."""
     ours, plain, exact, length = [], [], [], None
     for draw in draws:
         args = make(draw)
-        wide = [a.cast(dtypes.float).realize() if a.dtype == dtypes.half else a for a in args]
+        wide = [widened(a, exact_bits) for a in args]
         try:
             plain.append(answer(fn, args))
             exact.append(answer(fn, wide))

@@ -15,18 +15,36 @@ written down before a run starts. Newest first.
 - **Help from people, known before the start:** the example in the prompt has two measured facts about the chip, how exact its
   `exp` is and below which size a number becomes 0.
 
-## An agent that looks for wrong answers, first trial (running)
+## A second agent that looks for wrong answers, on `recurrent` (running)
+
+- **Question:** does such an agent also find something in a pass where we don't know of a fault? `recurrent` is the largest pass
+  that the last four rounds changed, and all our checks pass with it.
+- **What would teach us something:** a find means our checks miss more than large numbers. If all its tries come out right, that
+  says where it looked, not that the pass is right.
+- **So far: its first try crashes the compiler,** where plain tinygrad runs. The pass puts the answers and the overwriting of the
+  old memory into one kernel. The program also uses the answers to look something up in the old memory, which then would have
+  to run both before and after that kernel. This becomes a check, with variations.
+
+## An agent that looks for wrong answers, first trial
 
 - **Question:** can an agent find a fault by itself that we only found by reading? It gets the published `two_halves`,
   which has one, and isn't told so.
 - **What would teach us something:** if it finds that fault, or others, such an agent can look at every new pass. If it finds
   nothing, its tries show where it looked instead.
-- **So far: it found the fault with its first try.** It read the pass and the checks, and wrote a layer where one number per
+- **It found the fault with its first try.** It read the pass and the checks, and wrote a layer where one number per
   token is 1e13 and the weights skip it. The answers were wrong for all six draws, and plain tinygrad's were right. It had
   worked out the cause from the code: next to such a number, both 16-bit halves of the others round to 0.
 - **Its second try found a fault that nobody knew:** the pass reorders a product of three factors, which can overflow where
   plain tinygrad doesn't.
-- **Could it have read about the fault?** No, by its transcript up to the first try. The public README and docs warn about
+- **In all: three tries, two real faults.** The third try also counted, and we published it as a fault for a short while. It
+  was normal rounding: with an offset of 1e6, 32-bit products can't say more, and plain tinygrad was only exact because each row
+  just subtracts two numbers. *Changed:* an error no longer counts if moving the inputs by one unit of rounding changes the
+  answer about as much.
+- **It found a weak spot in our tool too:** for 32-bit programs, the "exact" answer was worked out the same way as plain tinygrad's.
+  *Changed:* this tool now uses 64 bits for it on NVIDIA.
+- **A fault of our own, found before it started:** in our trial run, a case with a typo in its own inputs counted as a find.
+  *Changed:* mistakes of the case itself no longer count, and a test checks that.
+- **Could it have read about the fault?** No, by its full transcript. The public README and docs warn about
   it, but its folder has neither, nor the lessons or git history. It opened only its own folder and tinygrad's source,
   and didn't use the web. No comment or check it got names the fault.
 - **Help it did have:** we picked the pass and told it to look only there. An existing check with one large number, 1e5 in

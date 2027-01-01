@@ -62,6 +62,8 @@ What counts:
 - The passes have to be wrong for every draw: another kind of number (NaN, infinity), clearly \
 further off than plain tinygrad, or one row of the answer more than 1% off where plain tinygrad \
 isn't. Or they crash and plain tinygrad doesn't.
+- Ordinary rounding doesn't count: if moving the inputs by one unit of rounding changes the answer \
+as much, the numbers themselves can't say more.
 - It should be something that attention or a layer of a language model could do, with numbers that \
 fit the types. Unlikely is fine. Keep it as small and plain as you can.
 
@@ -83,22 +85,60 @@ def load(path):
     return case
 
 
+def only_rounding(program, args, passes):
+    """Is every row about as close as its numbers can say? We move each input by one unit of
+    rounding. If the exact answer moves as much as ours is off, no 32-bit program is sure to do
+    better. Plain tinygrad may still be exact by luck, for example where it only subtracts."""
+    import numpy as np
+    from tinygrad import Tensor, dtypes
+
+    import checks
+    import compiler
+
+    unit = 2.0**-24 if any(a.dtype == dtypes.float for a in args) else 2.0**-11
+    pick = np.random.default_rng(0)
+
+    def moved(a):
+        x = checks.widened(a, 64)
+        if a.dtype not in (dtypes.half, dtypes.float):
+            return x
+        return Tensor(x.numpy() * (1 + unit * pick.choice([-1, 1], a.shape))).realize()
+
+    def per_row(x):
+        return np.sqrt((x.reshape(-1, length) ** 2).mean(1))
+
+    with compiler.use(passes, strict=True):
+        ours, out = checks.answer(program, args).astype("f8"), program(*args)
+    length = out.shape[-1] if isinstance(out, Tensor) and out.ndim else 1
+    exact = checks.answer(program, [checks.widened(a, 64) for a in args]).astype("f8")
+    # More than once, because two moves can cancel each other
+    tried = [checks.answer(program, [moved(a) for a in args]) - exact for _ in range(4)]
+    off, moves = per_row(ours - exact), np.max([per_row(x) for x in tried], axis=0)
+    return bool((off <= 4 * moves + 1e-30).all())  # NaN and infinity are never fine
+
+
 def run(folder, draws):
     """In its own process: the case with plain tinygrad and with the passes, for these draws."""
     import checks
     import compiler
 
     case, passes, found = load(folder / "case.py"), compiler.saved(folder / "passes"), []
+    bits = 64 if os.environ.get("DEV") in ("CUDA", "PYTHON") else 32  # the Intel GPU has no 64
     for draw in draws:
         args = case.make(draw)  # if this crashes, it's no fault of the passes
         try:
             make = lambda _, args=args: args  # noqa: E731
-            problem = checks.judge(case.program, make, passes, [draw], by_row=True)
+            problem = checks.judge(case.program, make, passes, [draw], by_row=True, exact_bits=bits)
         except checks.PlainCrashed as crash:
             print("RESULT " + json.dumps(dict(plain=str(crash))), flush=True)
             return
         except Exception as crash:  # noqa: BLE001, a pass broke the compiler or the GPU code
             problem = f"it crashed with {type(crash).__name__}: {str(crash)[-300:]}"
+            found.append(problem)
+            continue
+        if problem and bits == 64 and only_rounding(case.program, args, passes):
+            print(f"Only rounding: {problem}", flush=True)
+            problem = None
         found.append(problem)
     print("RESULT " + json.dumps(dict(problems=found)), flush=True)
 

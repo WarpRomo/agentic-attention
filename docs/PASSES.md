@@ -84,6 +84,10 @@ Both are very unlikely in a real model. Our checks covered neither, and a repair
 delete `passes/two_halves.py`. No other pass needs it, and the matmuls then run without the matrix units, so reading gets
 slower.
 
+**A known crash in `recurrent`,** also found by an agent. A program that overwrites a recurrent memory and uses the answers
+together with the old memory stops with "cycle detected in assign graph". Plain tinygrad runs it. It never gives a wrong answer,
+and none of the models or programs we time does this. Deleting `passes/recurrent.py` avoids it, and a repair is underway.
+
 **Not a fault, though we first listed it as one:** when all numbers of a token share a large offset and the answer is a small
 difference between two of them, the pass is less exact than plain tinygrad. At an offset of 1e6 it was off by 0.06, where plain
 tinygrad was exact. That is half a unit of rounding of the products, which are about 1e6. Plain 32-bit math is only exact
