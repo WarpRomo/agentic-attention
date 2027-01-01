@@ -31,6 +31,25 @@ written down before a run starts. Newest first.
   (separate). The limit is 0.97x, so the loop would have sent it back.
 - **A step by a person:** we found this, not the loop.
 
+## The first round in PyTorch, on sigmoid attention
+
+- **Question:** does the loop work on a compiler it wasn't built for? And can an agent bring a whole kernel of its own into PyTorch, under
+  the same checks?
+- **Both work.** The loop picked the target, wrote the prompt, checked, timed and decided as it does for tinygrad. On the three practice programs
+  the agent's pass is 1.8x to 2.8x faster than the best of PyTorch's own ways (as it is, `torch.compile`, or a fast kernel called by hand), accepted with its third hand-in.
+- **New random programs found an old mistake.** The first hand-in failed one. The agent showed that the mistake was there before its change, in
+  `skip_hidden`: where every key that a token sees is infinite, it gave a number in place of NaN. All our fixed checks had missed it.
+- **The loop then rewarded the wrong thing.** The agent repaired it, and its repair made masked attention 5 to 12% slower. The loop compared that
+  with the speed of the wrong version and sent it back. So the agent took the repair out again. *Changed:* when a check fails, the loop
+  tries it with the passes from before too. If they fail as well, the agent hears that, gets one more hand-in, and may spend time on the
+  repair, but only in programs that the repaired pass works on.
+- **Steps by a person:** we repaired `skip_hidden` ourselves afterwards, and added 254 checks, most of them for the new pass. It passed
+  them unchanged.
+- **Waiting costs tokens.** The round used 2.0 million new tokens, over its limit of 1.5 million. The agent itself reported 184,783. About 1.8 million
+  were its own conversation, written to the cache again each time it came back from a wait of more than five minutes. That happened 11 times, partly
+  because another job of ours hung and had the GPU for an hour. *Changed:* the agent's log is what counts, a watcher stops the agent at the
+  limit while it works, and the prompt says to wait for the end of a job and not to look in between.
+
 ## NPU softmax, with questions
 
 - **Question:** during its own work, does an agent ask whether an idea is right, and does it act on the answer? The

@@ -234,6 +234,57 @@ def test_a_repair_may_cost_speed_but_not_be_slower_than_plain_tinygrad(monkeypat
         assert improve.judge(tmp_path)["kind"] == kind
 
 
+def test_an_old_mistake_is_not_the_agents_fault(monkeypatch, tmp_path):
+    """A random program fails with the passes from before too: one more try, as a repair."""
+    for name in ("before", "passes"):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "a.py").write_text(f'CHIPS = ("CUDA",)\n# {name}\n')
+    job = dict(chip="CUDA", chips=["CUDA"], tries=3)
+    (tmp_path / "job.json").write_text(json.dumps(job))
+    old, new = "random program 7 (x: y): ", "causal, nan: "
+    found = {"passes": [f"{old}3 of 9 values: 0, not nan", f"{new}2 of 9 values: 1"]}
+    found["before"] = [f"{old}4 of 9 values: 0, not nan"]
+    monkeypatch.setattr(improve, "check_on", lambda _, passes, *a, **b: (2, found[passes.name]))
+    record = improve.judge(tmp_path)
+    assert record["kind"] == "wrong answers"
+    assert record["wrong_before"] == {"CUDA": ["random program 7 (x: y)"]}
+    assert "one more hand-in" in record["reason"]
+    after = json.loads((tmp_path / "job.json").read_text())
+    assert (after["tries"], after["broken"]) == (4, ["CUDA"])
+    assert after["found_late"] == ["CUDA"]
+    again = improve.judge(tmp_path)  # only once
+    assert "wrong_before" not in again and "one more hand-in" not in again["reason"]
+    assert again["checks"]["first_random_program"] == after["seed"]
+
+
+def test_an_old_mistake_excuses_only_what_its_repair_touches(monkeypatch, tmp_path):
+    import loop
+
+    for name in ("before", "passes"):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "a.py").write_text(f'CHIPS = ("CUDA",)\n# {name}\n')
+    job = dict(chip="CUDA", chips=["CUDA"], broken=["CUDA"], found_late=["CUDA"])
+    (tmp_path / "job.json").write_text(json.dumps(job))
+    monkeypatch.setattr(improve, "check_all", lambda chips, *_, **__: {c: (1, []) for c in chips})
+    monkeypatch.setattr(improve, "undisturbed", lambda timing, chip=None: timing())
+    times = {"causal": dict(plain=20.0, before=5.0, after=6.0)}
+    monkeypatch.setattr(improve, "time_well", lambda *_: (times, None, [times]))
+    for at_work, kind in ((["a"], "accepted"), (["another"], "slower")):
+        steps = {"causal": dict(steps=[dict(passes=at_work)])}
+        monkeypatch.setattr(loop, "profile", lambda *_, s=steps: s)
+        assert improve.judge(tmp_path)["kind"] == kind
+
+
+def test_an_agent_is_stopped_by_what_its_log_says(tmp_path):
+    usage = dict(input_tokens=5, cache_creation_input_tokens=900, output_tokens=95)
+    line = dict(type="assistant", message=dict(id="m", usage=usage))
+    (log := tmp_path / "log.jsonl").write_text(json.dumps(line) + "\n")
+    assert "STOP THE AGENT: 1,000" in improve.watch(tmp_path, log, 1000)
+    (tmp_path / "lesson.md").write_text("- x")
+    (tmp_path / "decision.json").write_text('{"accepted": false}')
+    assert "decided" in improve.watch(tmp_path, log, 2000)
+
+
 def test_a_late_hand_in_cannot_change_a_decision(tmp_path):
     (tmp_path / "job.json").write_text("{}")
     improve.finish(tmp_path, dict(accepted=False, reason="out of time"))
@@ -297,7 +348,8 @@ def test_a_harness_can_run_the_agents(start):
     output, found = start(rounds=1, agent="harness")
     assert found["stopped"] == "1 rounds done", output
     used = found["rounds"][0]["used"]
-    assert found["rounds"][0]["accepted"] and used["tokens"] == 1234
+    assert found["rounds"][0]["accepted"]
+    assert (used["tokens"], used["reported"]) == (1500, 1234)
     assert used["transcript"]["tokens"] == 1500 and "held_out.py" in used["looked"][0]
     assert len(found["human_steps"]) == 1
 

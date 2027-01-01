@@ -17,6 +17,7 @@ import json
 import math
 import os
 import random
+import re
 import shutil
 import statistics
 import subprocess
@@ -582,7 +583,8 @@ def judge(work, after=None):
     if not chips:
         reason = "The change is only for chips this computer doesn't have."
         return record | dict(accepted=False, kind="no change", reason=reason)
-    record["checks"] = dict(first_random_program=(seed := random.randrange(10**6)), count={})
+    seed = job.get("seed", random.randrange(10**6))
+    record["checks"] = dict(first_random_program=seed, count={})
     # Right answers first. Speed doesn't matter without them. After 8 problems it's clear enough.
     for chip, (count, problems) in check_all(chips, after, seed, enough=8).items():
         record["checks"]["count"][chip] = count
@@ -590,6 +592,12 @@ def judge(work, after=None):
             shown = "\n".join(problems[:8])
             many = f"{len(problems)} checks" if len(problems) < 8 else "8 checks or more"
             reason = f"Wrong on {chip} in {many} (see checks.py):\n{shown}"
+            if chip not in broken and (old := also_before(chip, before, seed, problems)):
+                record["wrong_before"] = {chip: old}
+                new_job = job | dict(broken=[*broken, chip], seed=seed, tries=job["tries"] + 1)
+                new_job["found_late"] = [*job.get("found_late", []), chip]
+                (work / "job.json").write_text(json.dumps(new_job, indent=1))
+                reason += BEFORE.format(names="\n".join(old))
             return record | dict(accepted=False, kind="wrong answers", reason=reason)
     for chip in chips:
         give_way()
@@ -642,7 +650,12 @@ def judge(work, after=None):
         f"{p} on {c}: {gain:.3f}x, and the limit is {SLOWEST}x"
         for c, p, t, gain in rows
         # A repair may cost time. The speed of wrong answers isn't the bar, the plain version's is.
-        if gain < SLOWEST and (not broken or t.get("plain", t["before"]) / t["after"] < SLOWEST)
+        if gain < SLOWEST
+        and (
+            not broken
+            or t.get("plain", t["before"]) / t["after"] < SLOWEST
+            or (c in job.get("found_late", []) and not repaired_in(c, p, before, changed))
+        )
     ]
     table = "\n".join(
         f"{c:5}{p:24}{t['before']:8.2f} ms -> {t['after']:.2f} ms  {gain:.3f}x"
@@ -698,6 +711,41 @@ def most_changed(times, otherwise):
     by = {name: abs(math.log(x["gain"])) for name, x in times.items()}
     most = max(by, key=by.get, default=otherwise)
     return most if by.get(most) else otherwise
+
+
+BEFORE = """
+
+These were wrong before you changed anything, so a mistake was already in the passes you got:
+{names}
+Please repair it too. That may cost time: a program that the repaired pass works on isn't compared
+with its old speed, only with no passes at all. You get one more hand-in for it, and the next ones
+see the same random programs."""
+
+
+def also_before(chip, before, seed, problems):
+    """Which of these checks fail with the passes from before the change too. New random programs
+    can find a mistake that nobody knew of, and it isn't this agent's fault."""
+    give_way()
+    old = {checked(p) for p in check_on(chip, before, seed)[1]}
+    return [name for p in problems if (name := checked(p)) in old]
+
+
+def repaired_in(chip, program, before, changed):
+    """Did a pass that the agent changed already work on this program? Otherwise a repair is no
+    reason for it to get slower."""
+    import loop
+
+    output = before.parent / "steps.json"
+    steps = undisturbed(lambda: loop.profile(chip, before, output, program), chip)[program]["steps"]
+    output.unlink(missing_ok=True)
+    at_work = {name for s in steps for name in s["passes"]}
+    return bool(at_work & {Path(name).stem for name in changed})
+
+
+def checked(problem):
+    """The name of the check, without what went wrong in it."""
+    what = r": (?=\d+ of |\d+ rows|it crashed|at worst|typically|in most)"
+    return re.split(what, problem)[0]
 
 
 def explain(folder, record):
@@ -873,6 +921,17 @@ def used(folder, tokens, transcript=None, hidden=()):
     (folder / "used.json").write_text(json.dumps(note, indent=1) + "\n", encoding="utf-8")
 
 
+def watch(folder, transcript, most, every=20):
+    """Wait until an agent is done, or has used this many new tokens. Says which one it was."""
+    import loop
+
+    while (new := loop.tokens_in([transcript])["tokens"]) < most:
+        if decision(folder) and (folder / "lesson.md").exists():
+            return f"The round is decided. {new:,} new tokens by now."
+        time.sleep(every)
+    return f"STOP THE AGENT: {new:,} new tokens, and the limit is {most:,}."
+
+
 def looked(transcript, hidden=()):
     """Every tool call that names a hidden file, from an agent's own transcript."""
     found = []
@@ -909,6 +968,10 @@ if __name__ == "__main__":
     c.add_argument("tokens", type=int, help="what your harness reports for it. -1 if unknown")
     c.add_argument("--transcript", type=Path, help="the agent's own log, to check what it read")
     c.add_argument("--hidden", nargs="*", default=[], help="more names it shouldn't have read")
+    c = commands.add_parser("watch", help="wait until an agent has used too many tokens")
+    c.add_argument("folder", type=Path)
+    c.add_argument("transcript", type=Path)
+    c.add_argument("--most", type=int, required=True)
     c = commands.add_parser("again", help="judge a hand-in again, after disturbed times")
     c.add_argument("folder", type=Path)
     c.add_argument("why")
@@ -940,6 +1003,8 @@ if __name__ == "__main__":
         )
     elif a.command == "used":
         used(a.folder.resolve(), a.tokens, a.transcript, a.hidden)
+    elif a.command == "watch":
+        print(watch(a.folder.resolve(), a.transcript, a.most))
     elif a.command == "again":
         print(again(a.folder.resolve(), a.why, a.number))
     elif a.command == "human":

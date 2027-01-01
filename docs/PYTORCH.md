@@ -2,8 +2,12 @@
 
 Back to the [README](../README.md).
 
-The same kind of passes, for PyTorch's own compiler. There is one pass, `skip_hidden`. It was written directly with
-Claude Code, and no agent in the loop worked on it.
+The same kind of passes, for PyTorch's own compiler, and the same agent loop. There are two:
+
+- **`skip_hidden`** skips what a mask hides, in attention with a softmax. It was written directly with Claude Code, not in
+  the loop.
+- **`fuse_sigmoid`** does attention with a sigmoid in one kernel. An agent in the loop wrote it ([the
+  round](LOOP.md#the-first-round-in-pytorch-on-sigmoid-attention)).
 
 ## Use it on your own model
 
@@ -22,7 +26,9 @@ It takes the same settings as `torch.compile`. To see which passes changed the l
 Another version may not work: passes use `pre_grad_custom_pass`, a setting inside PyTorch's compiler, and a private field,
 `_param_name_to_source`, for tables that a pass adds.
 
-## What the pass does
+## What the passes do
+
+### `skip_hidden`
 
 With a sliding window, each token only looks at the last few hundred. Ordinary code still works out every score and
 then hides most of them. If the mask only depends on sizes, the pass works it out while compiling. Then it picks a kernel
@@ -43,14 +49,26 @@ wasn't written for them.
   per head (except with a plain causal mask)
 - training: if anything needs a gradient, no pass runs
 
+### `fuse_sigmoid`
+
+Some models use a sigmoid in place of the softmax. `torch.compile` runs that as three kernels, and between them every score goes to
+memory and back. That takes longer than the math. With a sigmoid, a score doesn't depend on the others, so this pass does all three
+steps in one kernel, one small tile of scores at a time. With a causal mask, a sliding window or separate texts, it only
+visits the keys that a token can see.
+
+The kernel is its own, written in Triton. It recognises the usual ways to write the sigmoid, also with a scale and a shift per head.
+
+**What it leaves alone:** 32-bit numbers, more than 256 numbers per token and head, masks with gaps or that come in as an input, and
+training.
+
 ## Checks
 
-Each answer is compared with the same program without the pass, and with a more exact one. The 635 checks cover masks
-written in different ways, odd sizes, infinities and NaNs, a small model, and 250 random programs. All are right. The pass
-changes 97 of them, and the others show that it stays out of the way.
+Each answer is compared with the same program without the passes, and with a more exact one. The 889 checks cover masks
+written in different ways, odd sizes, infinities and NaNs, a small model, and 250 random programs. All are right.
+`skip_hidden` changes 93 of them and `fuse_sigmoid` 268, and the others show that the passes stay out of the way.
 
 ```
-python pytorch/checks.py --random 250 --seed 9000
+python pytorch/checks.py --random 250 --seed 30000
 ```
 
 **Two known differences:**
@@ -71,33 +89,48 @@ python pytorch/checks.py --random 250 --seed 9000
 |---|---|
 | As it is | 41.5 |
 | `torch.compile` | 33.1 |
-| **`torch.compile` with the pass** | **13.4** |
+| **`torch.compile` with the passes** | **13.3** |
 
-**Single programs,** in ms. These are the ones that the pass changes:
+**Masks,** in ms. These programs are changed by `skip_hidden`:
 
 | Program | As it is | `torch.compile` | With the pass | Fast kernel by hand |
 |---|---|---|---|---|
-| causal | 2.73 | 1.29 | **0.46** | 0.41 |
-| causal-1000-tokens | 3.21 | 1.40 | **0.48** | 0.43 |
-| sliding-window | 5.15 | 1.93 | **0.21** | 0.19 |
+| causal | 2.72 | 1.28 | **0.46** | 0.41 |
+| causal-1000-tokens | 3.21 | 1.40 | **0.49** | 0.42 |
+| sliding-window | 5.25 | 1.97 | **0.22** | 0.18 |
 | sliding-window-given | 1.32 | 1.22 | **0.20** | 0.17 |
-| packed | 5.06 | 1.95 | **0.15** | 0.13 |
-| padded | 0.90 | 0.88 | **0.30** | 0.24 |
-| causal-short | 1.66 | 0.73 | **0.29** | 0.25 |
+| packed | 4.98 | 1.91 | **0.17** | 0.13 |
+| padded | 0.93 | 0.88 | **0.30** | 0.23 |
+| causal-short | 1.66 | 0.73 | **0.30** | 0.25 |
 
-That is 4.6x as fast as `torch.compile` on average, and 9 to 28% slower than calling PyTorch's fast kernel by hand. The
+That is 4.4x as fast as `torch.compile` on average, and 12 to 31% slower than calling PyTorch's fast kernel by hand. The
 difference is extra work: skipping hidden tokens also skips their NaNs and infinities, and the pass puts those back.
 
-The other 15 programs hide nothing or hide it in a way that this pass doesn't handle, such as sigmoid attention with a mask.
-Their times stay within 1% of `torch.compile`.
+**Sigmoid attention,** in ms, changed by `fuse_sigmoid`. These are the fastest of three starts, for every column, because `torch.compile`'s
+time jumps by 10 to 14% from start to start on four of them, and ours doesn't. PyTorch has no fast kernel for it, so
+`torch.compile` is its best way, and the speedup is over that. A single kernel for sigmoid attention isn't new: Apple's
+[FlashSigmoid](https://arxiv.org/abs/2409.04431) is one, and we didn't compare with it. The agent never saw the last 2:
 
-Medians of [three starts](../results/pytorch-pass.json), with `python pytorch/measure.py` and `--held-out`. We wrote the pass
-and all of these programs ourselves, so this isn't a blind test.
+| Program | As it is | `torch.compile` | With the pass | |
+|---|---|---|---|---|
+| sigmoid | 2.14 | 1.29 | **0.72** | 1.8x |
+| sigmoid-small-heads | 3.71 | 2.02 | **0.68** | 3.0x |
+| sigmoid-causal | 2.78 | 1.28 | **0.47** | 2.7x |
+| sigmoid-long | 4.81 | 2.51 | **0.75** | 3.4x |
+| sigmoid-odd-size | 1.78 | 1.09 | **0.83** | 1.3x |
+
+The other 15 programs are left alone. Their times stay within 1% of `torch.compile`, except for two that take about 0.1 ms, where it's up to 7%.
+
+Medians of [three starts](../results/pytorch-pass.json), except for sigmoid attention, with `python pytorch/measure.py` and `--held-out`. We wrote all
+of these programs ourselves, so this isn't a blind test.
 
 ## Related work
 
 - **[FlexAttention](https://arxiv.org/abs/2412.05496)** is the kernel that this pass calls. You describe a mask in a small
   function, and it skips blocks.
+- **[FlashSigmoid](https://arxiv.org/abs/2409.04431)** (ICLR 2025) from Apple is a hand-made kernel for sigmoid attention, built on
+  FlashAttention-2. `fuse_sigmoid` has the same basic idea, one kernel that never stores the scores, and applies it to ordinary code. We
+  didn't compare their speeds.
 - **[Flashlight](https://arxiv.org/abs/2511.02043)** (MLSys 2026) is the closest that we found. It turns ordinary attention code, also with
   a mask, into one fused kernel of its own. Its paper says that it doesn't skip hidden blocks.
 - **[Transformers](https://github.com/huggingface/transformers)** makes FlexAttention's block masks itself when you pick

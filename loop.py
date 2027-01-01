@@ -34,8 +34,9 @@ SESSIONS = 3  # how often an interrupted agent is started again on the same roun
 GRACE = 600  # seconds an agent gets after the decision, to write down its lesson
 POLL = 2
 REPORTED = (
-    "What the user's own coding agent reported for each subagent. How it counts isn't known. "
-    "A round's transcript has a second count from the subagent's log, if there is one. "
+    "Counted from each subagent's own log: input, cache writes and output. When an agent waits for "
+    "long, its whole conversation is written to the cache again, and that counts too. Without a "
+    "log, it's what the user's coding agent reported. That is also in `reported`. "
     "Tokens spent outside the loop, for example on building it, are not included."
 )
 COUNTED = (
@@ -561,6 +562,9 @@ class Run:
         if note := noted(folder):  # what the harness said, see improve.py used
             known = note["tokens"] >= 0
             used |= dict(tokens=max(0, note["tokens"]), known=known, exact=known)
+            if (log := note.get("transcript", {})).get("known"):
+                used |= {k: log[k] for k in ("tokens", "cache_reads", "known")}
+                used["reported"] = note["tokens"]
             used |= {k: note[k] for k in ("transcript", "looked") if k in note}
         keys = (
             "number",
@@ -730,7 +734,7 @@ def improve_passes(run, agent, rounds, max_tokens, minutes, setup, only, shapes,
                 if stopped:
                     break
                 if agent == "harness" and not ready(waiting):
-                    return hand_over(run, waiting, setup, only, shapes)
+                    return hand_over(run, waiting, setup, only, shapes, max_tokens)
                 one_round(run, waiting, command, max_tokens, minutes, setup, only, shapes)
                 run.results(agent, limits, None)
         except KeyboardInterrupt:
@@ -761,7 +765,7 @@ def ready(waiting):
     return bool(waiting and noted(waiting[0]))
 
 
-def hand_over(run, waiting, setup, only, shapes):
+def hand_over(run, waiting, setup, only, shapes, max_tokens):
     """Say what the harness should do next. It comes back with the same command afterwards."""
     folder = waiting[0] if waiting else run.next_round(setup, only, shapes)
     job = json.loads((folder / "job.json").read_text())
@@ -773,6 +777,8 @@ def hand_over(run, waiting, setup, only, shapes):
     )
     print(f"   python improve.py used {folder} <tokens> --transcript <its log, if there is one>")
     print("\n3. Run this same command again.")
+    print("\nIf your harness can stop a subagent, run this next to it. It ends at the limit:\n")
+    print(f"   python improve.py watch {folder} <its log> --most {max_tokens}")
 
 
 def one_round(run, waiting, command, max_tokens, minutes, setup, only, shapes):

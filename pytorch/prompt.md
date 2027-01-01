@@ -13,7 +13,7 @@ How to work:
 1. Decide where the time could go down most. It doesn't have to be the slowest step of this one program: a change that helps several kinds of attention is worth more.
 2. Look things up in documentation or source when unsure. Don't rely on memory.
 3. Change `passes/`, and write your idea in `idea.txt` as one plain line of at most 12 words.{look}
-4. Hand it in: `{command} hand-in {inside}`. The compiler first checks the answers: every program, odd sizes, unusual masks, numbers that overflow, infinities and NaNs, and 40 random programs that are new each time. Then it times everything. It can take {minutes} minutes, so use a longer timeout than that, or run it in the background and wait for it if your tools can't wait that long. It also waits while another program, like a game, uses the GPU. {back}
+4. Hand it in: `{command} hand-in {inside}`. The compiler first checks the answers: every program, odd sizes, unusual masks, numbers that overflow, infinities and NaNs, and 40 random programs that are new each time. Then it times everything. It can take {minutes} minutes, so use a longer timeout than that, or run it in the background. If your tools wake you when a background command ends, stop and wait for that. Don't look in between: each time you come back after a few minutes costs as much as reading everything again. It also waits while another program, like a game, uses the GPU, and that is no reason to look either. {back}
 5. If nothing is worth doing, say so: `{command} nothing {inside} "why"`. That's a fine answer.
 {ask}
 It is accepted if the {judged} get at least 1.03x faster on average, or it saves at least 10 lines without losing speed. No program may get slower than 0.97x.

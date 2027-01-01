@@ -2,8 +2,8 @@
 
 An agentic system for improving ML compilers, focused on attention, the core step of most language models. AI agents write compiler
 passes, which are steps that rewrite a program to run faster. Checks and timing on the real chip decide which ones stay. It works on GPUs
-and an NPU, and programs also run on CPUs. The agents' passes plug into [tinygrad](https://github.com/tinygrad/tinygrad). There is also one
-pass for [PyTorch](docs/PYTORCH.md), written without the agent loop.
+and an NPU, and programs also run on CPUs. The passes plug into [tinygrad](https://github.com/tinygrad/tinygrad) and
+[PyTorch](docs/PYTORCH.md).
 
 One of three connected projects. [agentic-kernels](https://github.com/WarpRomo/agentic-kernels) is an agentic system for writing and tuning
 kernels across chips, and [agentic-compute-proofs](https://github.com/WarpRomo/agentic-compute-proofs) checks and proves optimizations in Lean.
@@ -36,7 +36,7 @@ flowchart TB
 - **See where the time goes.** [build.py](build.py) times every kernel of an attention function, ours or your own.
 - **Let an agent look for a new pass,** for attention programs or a whole model. [How to start one](#try-it)
 - **Speed up attention in your own tinygrad program,** on an NVIDIA or Intel GPU, with [two lines of Python](docs/SETUP.md#in-your-own-tinygrad-program).
-- **Speed up masked attention in your own PyTorch model,** on an NVIDIA GPU, with [one line of Python](#in-pytorch).
+- **Speed up masked or sigmoid attention in your own PyTorch model,** on an NVIDIA GPU, with [one line of Python](#in-pytorch).
 - **Let an agent try to break a pass.** With [breaker.py](breaker.py), agents found wrong answers and crashes that our checks had missed.
 
 ## Results
@@ -142,9 +142,12 @@ PyTorch kernel that skips what is hidden. Your code stays the same. A small mode
 
 | As it is | `torch.compile` | With the pass |
 |---|---|---|
-| 41.5 ms | 33.1 ms | 13.4 ms |
+| 41.5 ms | 33.1 ms | 13.3 ms |
 
-- **The fast kernels are PyTorch's,** mostly [FlexAttention](https://arxiv.org/abs/2412.05496). The pass is 9 to 28% slower than
+A second pass runs attention with a sigmoid as one kernel, 1.3x to 3.4x faster than `torch.compile`, PyTorch's best way
+for it. An agent in the loop wrote it. Apple's hand-made [FlashSigmoid](https://arxiv.org/abs/2409.04431) has the same basic idea.
+
+- **For masks, the fast kernels are PyTorch's,** mostly [FlexAttention](https://arxiv.org/abs/2412.05496). The pass is 12 to 31% slower than
   calling them by hand.
 - **It leaves the rest alone:** training, masks that come from data, and attention written in a way it doesn't recognise.
 - **Tested with PyTorch 2.16.0.** It uses a private part of PyTorch, so other versions may not work.
@@ -171,7 +174,7 @@ tokens ([every round](docs/EVALUATION.md#the-rounds-on-qwen)).
 - [What each pass does](docs/PASSES.md) and [every idea the agents tried](docs/IDEAS.md)
 - [What each run taught us about the loop](docs/LOOP.md)
 - [Design, files and sources](docs/DESIGN.md)
-- [The PyTorch pass](docs/PYTORCH.md)
+- [The PyTorch passes](docs/PYTORCH.md)
 - [Related work](docs/PASSES.md#how-it-compares)
 
 Apache 2.0. The code was written with Claude Code.

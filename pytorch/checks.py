@@ -228,6 +228,30 @@ def sigmoid_learned(q, k, v):
     return (scores_of(q, k) * (1 + heads / 8) - heads).sigmoid() @ v
 
 
+def filled_before(q, k, v, mask):
+    """A score of minus infinity is a weight of 0."""
+    return (scores_of(q, k) + 2.0).masked_fill(~mask(q, k), -float("inf")).sigmoid() @ v
+
+
+def filled_after(q, k, v, mask):
+    return (4.0 - scores_of(q, k)).sigmoid().masked_fill(~mask(q, k), 0.0) @ v
+
+
+def sigmoid_changed(q, k, v):
+    """The scores come from the keys as they were before the change."""
+    k = k + 1
+    scores = scores_of(q, k)
+    k.mul_(0.5)
+    return scores.sigmoid() @ (v + k.mean(-2, keepdim=True))
+
+
+def sigmoid_values_changed(q, k, v):
+    v = v + 1
+    weights = scores_of(q, k).sigmoid()
+    v[..., 3:, :] = 0
+    return weights @ v
+
+
 def sigmoid_shared(q, k, v):
     share = q.shape[1] // k.shape[1]
     k, v = (x.repeat_interleave(share, 1) for x in (k, v))
@@ -274,7 +298,9 @@ def unusual_scale(q, k, v):
     return torch.softmax(scores.masked_fill(~window_mask(q, k), -float("inf")), dim=3) @ v
 
 
+SIGMOIDS = [switched_off, filled_before, filled_after]
 FORMULAS = [other_way, sigmoid_twice, sigmoid_of_minus, sigmoid_learned, sigmoid_flat]
+FORMULAS += [sigmoid_changed, sigmoid_values_changed]
 FORMULAS += [sigmoid_twisted, in_a_layer, reads_the_weights, reads_the_scores]
 UNEVEN = [(3, 64, 64), (1, 64, 48), (2, 48, 80), (2, 61, 125), (1, 250, 101), (1, 16, 16)]
 
@@ -294,7 +320,7 @@ def random_program(seed):
     dtype = pick.choice([torch.half, torch.half, torch.bfloat16, torch.float])
     plain = [programs.normal, programs.sigmoid, *FORMULAS]
     if pick.random() < 0.6:
-        way, name = pick.choice(WRITTEN), pick.choice(names)
+        way, name = pick.choice([*WRITTEN, *SIGMOIDS[1:]]), pick.choice(names)
         fn, text = partial(way, mask=(MASKS | LEFT_ALONE)[name]), f"{way.__name__}, {name}"
     else:
         fn = pick.choice(plain)
@@ -330,6 +356,16 @@ def everything(suite, randoms=40, seed=0):
             make = partial(make_inputs, shapes, "infinity in k", torch.half)
             text = f"{way.__name__}, mask: {name}, infinity in k"
             yield text, partial(way, mask=mask), make, False
+    for way in SIGMOIDS:
+        for name, mask in (MASKS | LEFT_ALONE).items():
+            for kind in KINDS:
+                make = partial(make_inputs, programs.qkv(300, 2, 40), kind, torch.half)
+                text = f"{way.__name__}, sigmoid, mask: {name}, {kind}"
+                yield text, partial(way, mask=mask), make, kind in BIG
+    for wide in (255, 256, 300):  # numbers per token
+        for fn in (programs.sigmoid, programs.sigmoid_causal):
+            make = partial(make_inputs, programs.qkv(200, 2, wide), "normal", torch.half)
+            yield f"{fn.__name__}, {wide} numbers per token", fn, make, False
     for batch, queries, keys in UNEVEN:
         shapes = [(batch, 2, queries, 32)] + [(batch, 2, keys, 32)] * 2
         size = f"batch {batch}, {queries} queries, {keys} keys"
