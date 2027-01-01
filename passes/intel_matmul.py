@@ -40,14 +40,20 @@ def plan(k):
     if not choices:
         return False
     _, column, row = max(choices, key=lambda c: c[0])
+    cut(k, along, column, {row: 8 if row.src[0].divides(16) is None else 16})
+    return True
+
+
+def cut(k, along, column, rows):
+    """Each lane takes a column and prepares one number of the sum. rows: how many at once."""
     lane = UOp.range(LANES, -1, AxisType.WARP)
     k.shift_to(column, LANES, AxisType.LOCAL, input_new_rng=lane)
-    k.shift_to(row, 8 if row.src[0].divides(16) is None else 16, AxisType.UPCAST)
+    for row, n in rows.items():
+        k.shift_to(row, n, AxisType.UPCAST)
     _, step = k.shift_to(along, LANES, AxisType.UPCAST)
     total = k.reduceops[0]
     product = hand_out(factors(total), lane, step, total.dtype)
     k.ast = k.ast.substitute({total: total.replace(src=(product, *total.src[1:]))})
-    return True
 
 
 def hand_out(u, lane, step, dtype):

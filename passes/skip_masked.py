@@ -7,6 +7,8 @@ of numbers is masked. If so, the loop over that block runs zero times.
 
 One catch: a masked number still counts if it meets an infinity or NaN, because 0 * inf is NaN. So
 we look through v, the rows' maximums and their sums first. If one is odd, nothing is skipped.
+That reads all of v once, so it only pays when many rows share v. A few new tokens that read a long
+memory hide almost nothing, and reading v an extra time takes longer than the attention itself.
 """
 
 from dataclasses import replace
@@ -14,6 +16,7 @@ from functools import reduce
 from pathlib import Path
 
 from tinygrad.dtype import dtypes
+from tinygrad.helpers import all_int
 from tinygrad.renderer import Estimates
 from tinygrad.uop.ops import AxisType, GroupOp, Ops, UOp
 
@@ -27,6 +30,7 @@ neighbours, matmul, one_kernel = (
 )
 filled, possible = one_kernel.filled, one_kernel.possible
 INF = float("inf")
+ROWS = 32  # with fewer rows than this, looking through v costs more than skipping saves
 
 def note(x, needed):
     """Remember which numbers of x are needed. The division never reaches the finished code."""
@@ -62,6 +66,8 @@ def mask(u, is_inf, others=()):
     is_inf: masked numbers are -inf here, and not 0 yet. others: what they are combined with.
     """
     if u.op is Ops.WHERE and is_inf and filled(u.src[2]) == -INF:
+        if not all_int(u.shape) or len(u.shape) < 2 or u.shape[-2] < ROWS:
+            return None
         # Only a mask that compares positions can rule out a whole block ahead of time.
         compares = (c for c in u.src[0].toposort() if c.op is Ops.CMPLT)
         if not any(dtypes.is_int(c.src[0].dtype) for c in compares):

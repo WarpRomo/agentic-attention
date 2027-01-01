@@ -305,7 +305,31 @@ the program runs. The checks had 21 such programs. We added 8 more, 5 of them cr
 - **Cost:** three hand-ins, 233,650 tokens as reported and 452,884 new in the agent's log. No practice program got faster
   or slower, and Qwen3.5-0.8B's kernels didn't change.
 - **What it changed in the loop.** The agent couldn't see the kernel that crashed and guessed wrong. Agents now have a
-  command for that, [look.py](../look.py). No round has used it yet.
+  command for that, [look.py](../look.py).
+
+## A round for the KV cache
+
+Our own passes made programs with a KV cache slower on the Intel GPU, in one case 9 times. One agent got the loop's report and no hints, and its
+first hand-in was accepted ([its log](../results/cache-round.json)).
+
+| Program, Intel GPU | Before | After |
+|---|---|---|
+| 1 new token | 6.48 ms | 1.25 ms |
+| 1 new token, cache nearly full | 12.63 ms | 2.06 ms |
+| 8 new tokens | 42.82 ms | 2.29 ms |
+| 8 new tokens, separate heads | 67.55 ms | 2.15 ms |
+
+- **How much is real gain:** compared with plain tinygrad, the four went from 0.43x to 5.0x on average. Much of the gain in the last two
+  rows is our own slowdown going away.
+- **Other cases:** the agent never saw 2 or 32 new tokens. On the Intel GPU they got faster too. [All cases](PASSES.md#with-a-kv-cache)
+- **Everything else** kept exactly the same code: the other practice programs on both GPUs, and on NVIDIA also all programs with a
+  cache and Qwen3.5-0.8B.
+- **Right answers:** all 542 checks with the practice programs on Intel and 540 on NVIDIA passed. With the new ones it was 532 and 530. Each has 200 random programs.
+  [agentic-compute-proofs](https://github.com/WarpRomo/agentic-compute-proofs) also compared `skip_masked` with its proved rules, and it
+  followed them on all 57 programs it tried.
+- **Cost:** 163,313 tokens as reported and about 1.0 million new in the agent's log. It took 91 minutes, and for 58 of them the hand-in
+  waited behind another project's stuck job.
+- **Steps by a person:** choosing the cache programs as the target, and ending the run after one round.
 
 ## The rounds on an Intel NPU
 

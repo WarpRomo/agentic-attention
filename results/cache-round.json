@@ -1,0 +1,100 @@
+{
+ "chip": "CL",
+ "family": "cache",
+ "agent": "harness",
+ "limits": {
+  "rounds": 1,
+  "max_tokens": 2000000,
+  "minutes": 180.0,
+  "patience": 2
+ },
+ "stopped": "1 rounds done",
+ "finished": "2027-01-01 04:32:02 -0800",
+ "total": {
+  "rounds": 1,
+  "rounds_accepted": 1,
+  "tries": 1,
+  "tries_accepted": 1,
+  "sent_back": {},
+  "tokens": 163313,
+  "cache_reads": 0,
+  "dollars_estimate": 0.0,
+  "tokens_exact": null
+ },
+ "what_tokens_include": "What the user's own coding agent reported for each subagent. How it counts isn't known. A round's transcript has a second count from the subagent's log, if there is one. Tokens spent outside the loop, for example on building it, are not included.",
+ "human_steps": [
+  {
+   "time": "2027-01-01 02:39:35 -0800",
+   "what": "started the run"
+  }
+ ],
+ "broken_at_start": {},
+ "speed_at_start": 0.4252,
+ "model": {
+  "model": null,
+  "default_speed": null,
+  "plain_speed": null,
+  "speed": null
+ },
+ "rounds": [
+  {
+   "round": 1,
+   "target": "cache-8-tokens-all-heads",
+   "why": "r_16_1048576 takes 53.81 ms, all of plain tinygrad 9.65",
+   "accepted": true,
+   "kind": "accepted",
+   "reason": "Accepted.\nCL   cache-1-token               6.48 ms -> 1.25 ms  5.160x\nCL   cache-1-token-nearly-full   12.63 ms -> 2.06 ms  6.125x\nCL   cache-8-tokens             42.82 ms -> 2.29 ms  19.024x\nCL   cache-8-tokens-all-heads   67.55 ms -> 2.15 ms  32.451x\nCUDA cache-1-token               1.25 ms -> 1.25 ms  1.000x\nCUDA cache-1-token-nearly-full    4.05 ms -> 4.05 ms  1.000x\nCUDA cache-8-tokens              2.44 ms -> 2.44 ms  1.000x\nCUDA cache-8-tokens-all-heads    2.68 ms -> 2.68 ms  1.000x",
+   "idea": "Cut up kernels over partly filled tables; skip needless checks of v.",
+   "kept": "handoff-01/try-1",
+   "over_plain": 4.9479,
+   "gain": 11.8184,
+   "model_result": null,
+   "guard_result": null,
+   "tries": [
+    {
+     "number": 1,
+     "idea": "Cut up kernels over partly filled tables; skip needless checks of v.",
+     "accepted": true,
+     "kind": "accepted",
+     "reason": "Accepted.\nCL   cache-1-token               6.48 ms -> 1.25 ms  5.160x\nCL   cache-1-token-nearly-full   12.63 ms -> 2.06 ms  6.125x\nCL   cache-8-tokens             42.82 ms -> 2.29 ms  19.024x\nCL   cache-8-tokens-all-heads   67.55 ms -> 2.15 ms  32.451x\nCUDA cache-1-token               1.25 ms -> 1.25 ms  1.000x\nCUDA cache-1-token-nearly-full    4.05 ms -> 4.05 ms  1.000x\nCUDA cache-8-tokens              2.44 ms -> 2.44 ms  1.000x\nCUDA cache-8-tokens-all-heads    2.68 ms -> 2.68 ms  1.000x",
+     "speedup": {
+      "CL": 11.8184,
+      "CUDA": 1.0
+     },
+     "over_plain": {
+      "CL": 4.9479,
+      "CUDA": 1.0349
+     },
+     "checks": {
+      "first_random_program": 855681,
+      "count": {
+       "CL": 382,
+       "CUDA": 380
+      }
+     },
+     "time": "2027-01-01 04:29:08 -0800"
+    }
+   ],
+   "sessions": 0,
+   "used": {
+    "tokens": 163313,
+    "cache_reads": 0,
+    "dollars_estimate": 0.0,
+    "known": true,
+    "exact": true,
+    "transcript": {
+     "tokens": 1007661,
+     "cache_reads": 2897376,
+     "dollars_estimate": 0.0,
+     "known": true,
+     "exact": false
+    },
+    "looked": []
+   },
+   "began": "2027-01-01 02:58:56 -0800",
+   "ended": "2027-01-01 04:32:02 -0800",
+   "lesson": "- *Don't look through `v` for a few new tokens* (`skip_masked`, `graph`, Intel). Finding infinities read all of `v` on one team: 54 of 64 ms, where plain tinygrad takes 9.65 in total. A mask over a long memory hides almost nothing when few rows are new. Now it needs a fixed length and at least `ROWS` = 32 rows. That limit is a guess, not tuned. With the next change, in one hand-in: 5.2x, 6.1x, 19x and 32x on the four cache programs (67.6 to 2.15 ms with all heads). NVIDIA is unchanged.\n- *Cut up kernels over partly filled tables* (`growing_table`, `plan`, Intel). `growing_length` now also runs on Intel, and cancels divisions so the loops are visible. Then the length is rounded up to 16 and `intel_matmul.cut` does the rest. Scores of `cache-8-tokens` took about 0.3 ms in a look; with all heads the old kernel took 5.6.\n- *Keep block reads when a sum is rounded up*: clamp the row number, so the read is always valid, and zero the number afterwards with -0.0. With +0.0, tinygrad's `where_on_load` moves the condition into the read, and block reads stop. `block_reads.even` looks through the clamp.\n- *Not measured or tried*: the softmax maximum and sum now share a row between lanes on Intel too (`neighbours.rounded_up`), but I never saw their times. Looks leave out the middle of long output. Untried: one kernel for the whole softmax, and two columns per lane for `weights @ v`.",
+   "speed_after": 5.025
+  }
+ ]
+}

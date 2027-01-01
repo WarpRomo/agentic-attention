@@ -88,7 +88,7 @@ are 14, and two are only for the NPU:
 %%{init: {"flowchart": {"wrappingWidth": 420}}}%%
 flowchart TB
     A[Attention in Python] -- "graph of the whole computation" --> P1["<b>Rewrite the graph</b><br/>one_kernel, skip_masked, even_sizes,<br/>shared_heads, recurrent, one_token,<br/>small_changes, whole_steps (NPU)"]
-    P1 -- "kernels, as loops" --> P2["<b>Divide the loops across the GPU</b><br/>growing_length, two_halves, share_reads,<br/>neighbours, intel_matmul"]
+    P1 -- "kernels, as loops" --> P2["<b>Divide the loops across the GPU</b><br/>growing_length, two_halves, share_reads,<br/>neighbours, intel_matmul, growing_table"]
     P2 -- "low-level code" --> P3["<b>Change how memory is read</b><br/>block_reads"]
     P3 --> O["GPU code: OpenCL for Intel, PTX for NVIDIA"]
     classDef ours fill:#1f6feb,stroke:#1f6feb,color:#ffffff

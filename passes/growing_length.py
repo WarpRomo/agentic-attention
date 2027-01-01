@@ -12,7 +12,7 @@ from tinygrad.dtype import dtypes
 from tinygrad.uop.ops import Ops, PatternMatcher, UOp, UPat, graph_rewrite
 from tinygrad.uop.symbolic import symbolic
 
-CHIPS = ["CUDA"]
+CHIPS = ["CL", "CUDA"]
 
 
 def how_often(term, length):

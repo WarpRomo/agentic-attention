@@ -324,6 +324,20 @@ def test_a_change_may_not_only_suit_the_model_it_was_made_for(start):
     assert found["rounds"][1]["guard_result"]["ms"]["read"]["before"] > 0
 
 
+def test_it_says_that_it_waits(tmp_path, monkeypatch, capsys):
+    """Once in a while when another job has the lock, and never when it's free."""
+    monkeypatch.setenv("GPU_LOCK", str(tmp_path / "gpu.lock"))
+    monkeypatch.setattr(improve, "TELL", (0.2, 0.2))
+    with improve.gpu():
+        pass
+    assert "waited" not in capsys.readouterr().err
+    other = subprocess.Popen(["flock", str(tmp_path / "gpu.lock"), "sleep", "1.5"])
+    time.sleep(0.5)
+    with improve.gpu():
+        assert other.wait(5) == 0
+    assert capsys.readouterr().err.count("Another job has the GPU") >= 2
+
+
 def test_others_get_a_turn_while_we_judge(tmp_path, monkeypatch):
     """Somebody who waits for the lock gets it at give_way(), and we get it back afterwards."""
     monkeypatch.setenv("GPU_LOCK", str(tmp_path / "gpu.lock"))

@@ -18,6 +18,13 @@ def terms(index):
     return list(index.get_idx().simplify().split_uop(Ops.ADD))
 
 
+def even(u):
+    """Is this part of an address always a multiple of 2?"""
+    if u.op is Ops.WHERE:
+        return even(u.src[1]) and even(u.src[2])
+    return u.divides(2) is not None
+
+
 def code(sink, chip):
     lanes = [r for r in sink.toposort() if r.op is Ops.RANGE and r.arg == (AxisType.LOCAL, 0)]
     if not lanes or lanes[0].vmax + 1 != LANES:
@@ -32,7 +39,7 @@ def code(sink, chip):
         base = [p for p in parts if p.op is not Ops.CONST and p is not lane]
         in_order = lane in parts and not any(lane in p.ranges for p in base)
         always = index.get_valid().op is Ops.CONST
-        aligned = all(p.divides(2) is not None for p in base) and offset % 2 == 0
+        aligned = all(map(even, base)) and offset % 2 == 0
         if buffer.addrspace is AddrSpace.GLOBAL and in_order and aligned and always:
             first = UOp.usum(*base) if base else index.const_like(0)
             groups[buffer, first, offset % LANES][offset // LANES] = u

@@ -22,6 +22,7 @@ import shutil
 import statistics
 import subprocess
 import sys
+import threading
 import time
 from concurrent import futures
 from pathlib import Path
@@ -119,8 +120,28 @@ def gpu(short=False):
 
 
 def take(files):
-    for file in files:
-        fcntl.flock(file, fcntl.LOCK_EX)
+    """Wait for the locks, and say so every few minutes. Silence looks like a stuck job."""
+    began, done = time.time(), threading.Event()
+
+    def tell():
+        wait = TELL[0]
+        while not done.wait(wait):
+            minutes = (time.time() - began) / 60
+            text = f"Another job has the GPU. This one waits for it, {minutes:.0f} min by now."
+            print(text, file=sys.stderr, flush=True)
+            wait = TELL[1]
+
+    teller = threading.Thread(target=tell, daemon=True)
+    teller.start()
+    try:
+        for file in files:
+            fcntl.flock(file, fcntl.LOCK_EX)
+    finally:
+        done.set()
+        teller.join()
+
+
+TELL = 20, 300  # seconds until we first say that we're waiting, and between the next times
 
 
 def let_go(files):

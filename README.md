@@ -133,8 +133,8 @@ tokens ([every round](docs/EVALUATION.md#the-rounds-on-qwen)).
 
 - **Less exact in rare cases:** on NVIDIA, one pass keeps fewer digits of numbers that are far larger than the rest. That shows if they
   cancel each other out. [Examples](docs/PASSES.md#the-passes)
-- **Slower with a KV cache:** adding several tokens at once is 1.7 to 9 times slower than plain tinygrad on the Intel GPU, and one token is
-  up to 1.7 times slower on NVIDIA when the cache is nearly full. [Cause and way around it](docs/PASSES.md#slower-with-a-kv-cache)
+- **Slower with a nearly full KV cache on NVIDIA:** one new token can take 1.6 times as long as in plain tinygrad.
+  [Cause and way around it](docs/PASSES.md#with-a-kv-cache)
 - **Two laptop GPUs tested.** A new kind of GPU needs its own passes.
 - **Tested, not proven correct.** A wrong pass can still slip through.
 

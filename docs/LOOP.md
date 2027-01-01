@@ -4,11 +4,24 @@ One entry per run: what we wanted to find out, what happened, and what we change
 [EVALUATION.md](EVALUATION.md), and the agents' own notes for each other are in [lessons.md](../lessons.md). The question is
 written down before a run starts. Newest first.
 
+## A round for the KV cache
+
+- **Question:** one of our passes helps some programs and slows down others. Can an agent remove the slowdown and keep the gain?
+- **It can, in one round.** The loop picked the program with the largest slowdown, and its report showed that one step took 84% of the time.
+  The agent saw that this step only served a safety check, and worked out when the check can pay off.
+- **Timing the right programs was enough.** The loop needed no new kind of help, only four programs that show the problem. An agent can't
+  fix what the loop doesn't time.
+- **It went further than the slowdown.** With the check gone, it also made lanes share their reads in a partly filled table. That is why the
+  result is faster than plain tinygrad, not just equal.
+- **An agent can't tell a slow check from a stuck one.** Its hand-in waited 58 minutes for the GPU and printed nothing. It did the right
+  thing and reported that. *Changed:* a hand-in now says every few minutes that it's waiting, and for how long.
+- **Steps by a person:** choosing these programs, and ending the run after one round because the question was answered.
+
 ## Measuring before a KV cache round
 
 - **What it should teach us:** is there a problem worth a round, before an agent starts?
 - **What we found:** our own passes make several new tokens up to 9 times slower on the Intel GPU
-  ([numbers and cause](PASSES.md#slower-with-a-kv-cache)). `skip_masked` searches the whole table for infinities and NaN first.
+  ([numbers and cause](PASSES.md#with-a-kv-cache)). `skip_masked` searches the whole table for infinities and NaN first.
 - **What it says about the system:** "nothing got slower" only covers the programs that the loop times. It checked that programs with a
   cache give right answers, but timed none of them.
 - **What we changed:** four programs with a cache are now timed (`--family cache`). And whatever a round works on, the loop also times

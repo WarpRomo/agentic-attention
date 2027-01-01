@@ -42,17 +42,20 @@ half4 a = as_half4(intel_sub_group_block_read_us4(scores + (group<<12) + (team<<
 | Pass | Lines | Chips | What it does | Speedup it adds: Intel GPU | NVIDIA GPU |
 |---|---|---|---|---|---|
 | [neighbours](../passes/neighbours.py) | 124 | both GPUs | Neighbouring lanes read neighbouring numbers | 2.04x * | 1.05x |
-| [intel_matmul](../passes/intel_matmul.py) | 101 | Intel GPU | Matrix multiply for 16 lanes that share what they read | 2.56x * | |
-| [block_reads](../passes/block_reads.py) | 78 | Intel GPU | One read serves 16 lanes | 1.17x | |
+| [intel_matmul](../passes/intel_matmul.py) | 107 | Intel GPU | Matrix multiply for 16 lanes that share what they read | 2.56x * | |
+| [block_reads](../passes/block_reads.py) | 85 | Intel GPU | One read serves 16 lanes | 1.17x | |
 | [shared_heads](../passes/shared_heads.py) | 34 | both GPUs | Don't compute repeated heads twice | 1.09x | 1.00x |
 | [one_kernel](../passes/one_kernel.py) | 409 | NVIDIA GPU | Softmax attention in a single kernel, without the blocks a mask hides | | 1.70x, before round 5 |
-| [skip_masked](../passes/skip_masked.py) | 149 | Intel GPU | Skip blocks that the mask hides | 1.26x | |
+| [skip_masked](../passes/skip_masked.py) | 155 | Intel GPU | Skip blocks that the mask hides | 1.26x | |
 | [even_sizes](../passes/even_sizes.py) | 161 | both GPUs | Round awkward sizes up | 1.27x | 1.47x |
 
 The speedup is what you lose, on average over the 8 practice programs, by switching that one pass off. \*
 `skip_masked` builds on these two, so it goes off with them.
 
-**From the rounds on Qwen3.5-0.8B**, all for NVIDIA. They leave the practice programs' code exactly as it was, so their
+**For programs with a KV cache,** [growing_table](../passes/growing_table.py) (86 lines, Intel GPU) multiplies with a table that is only partly
+filled. [Its numbers](#with-a-kv-cache)
+
+**From the rounds on Qwen3.5-0.8B**, made for NVIDIA. They leave the practice programs' code exactly as it was, so their
 gain is for the model, from the version before to the version with the round's change ([five starts
 each](EVALUATION.md#the-rounds-on-qwen)):
 
@@ -84,35 +87,54 @@ cancel each other out. Measured on the RTX 5060, with 64 numbers per token that 
 overwritten. So a program that puts every token's query or value in the same place, or still needs the old memory together with the answers, runs
 without this pass.
 
-### Slower with a KV cache
+### With a KV cache
 
-On the Intel GPU, a step that adds several tokens to a KV cache is much slower with the passes. With about 4,100 tokens in the
-cache, room for 8,192 (grouped heads) or 4,096 (separate heads), and 128 numbers per head:
+A step that adds new tokens to a KV cache. About 4,100 tokens are in the cache, with room for 8,192 (grouped heads) or 4,096 (separate
+heads), and 128 numbers per head. Medians of three fresh starts:
 
-| New tokens | Heads | Plain tinygrad | With the passes |
-|---|---|---|---|
-| 1 | 32, in groups of 4 | 4.3 ms | 5.5 ms |
-| 2 | 32, in groups of 4 | 6.0 ms | 34.2 ms |
-| 32 | 32, in groups of 4 | 39.9 ms | 67.9 ms |
-| 1 | 32, separate | 4.9 ms | 4.9 ms |
-| 2 | 32, separate | 6.5 ms | 60.3 ms |
-| 32 | 32, separate | 39.3 ms | 93.4 ms |
+**Intel GPU**
 
-- **The cause is `skip_masked`.** Before it skips masked blocks, it looks through the values for infinities and NaN. Here that search
-  covers the whole table, also the part that isn't filled yet, with a single team of 16 lanes. It takes 24 of the
-  34 ms with grouped heads and 54 of the 61 ms with separate ones, to skip very little.
-- **Without that one pass,** the two cases with 2 new tokens take 9.4 and 6.8 ms. To do that, delete `passes/skip_masked.py`.
-  Programs with a fixed causal or sliding-window mask then lose what it gains.
-- **`shared_heads` costs the rest** with grouped heads.
-- **On NVIDIA,** one new token with grouped heads is 1.5 to 1.7 times slower with the passes when a cache for 8,192 tokens is nearly
-  full. `shared_heads` is part of it: on its own it makes this case about twice as slow as plain tinygrad, in both starts we
-  compared. `neighbours` on its own makes it twice as fast, also in both (1.15 and 1.21 ms, against 2.26 and 2.41). Whether deleting
-  `shared_heads` helps isn't settled: that gave 5.75 ms in one start and 1.23 in the other, and 3.33 and 3.77 with all passes.
-- **Why no round noticed:** the loop checked the answers of programs with a cache, but timed none of them. [Now it
-  does](LOOP.md).
+| New tokens | Heads | Plain tinygrad | Before this round | With the passes | Compared with plain |
+|---|---|---|---|---|---|
+| 1 | 32, in groups of 4 | 5.1 ms | 6.5 ms | 1.2 ms | 4.12x |
+| 2 | 32, in groups of 4 | 6.8 ms | 35.6 ms | 1.6 ms | 4.26x |
+| 8 | 32, in groups of 4 | 13.8 ms | 42.7 ms | 2.2 ms | 6.27x |
+| 32 | 32, in groups of 4 | 40.7 ms | 69.2 ms | 4.4 ms | 9.21x |
+| 1 | 32, separate | 6.5 ms | 6.5 ms | 2.4 ms | 2.78x |
+| 2 | 32, separate | 8.4 ms | 63.5 ms | 2.3 ms | 3.73x |
+| 8 | 32, separate | 14.9 ms | 70.0 ms | 2.6 ms | 5.70x |
+| 32 | 32, separate | 40.7 ms | 93.8 ms | 5.0 ms | 8.12x |
 
-These are medians within one start. The cases with 2 new tokens were repeated in a second start, and NVIDIA's nearly full
-cache in three, with the same outcome.
+- **Before, our own pass was the problem.** `skip_masked` looks through all values for infinities and NaN before it skips anything.
+  With a few new tokens that took longer than the attention itself. [An agent](EVALUATION.md#a-round-for-the-kv-cache) changed it to do
+  so only when at least 32 rows share the values and the length is fixed.
+- **`growing_table` is new.** It rounds the filled part of the table up to a multiple of 16, so that lanes can share what they read.
+
+**NVIDIA GPU**
+
+| New tokens | Heads | Plain tinygrad | Before this round | With the passes | Compared with plain |
+|---|---|---|---|---|---|
+| 1 | 32, in groups of 4 | 1.2 ms | 1.3 ms | 1.3 ms | 0.95x |
+| 2 | 32, in groups of 4 | 2.1 ms | 1.5 ms | 1.5 ms | 1.43x |
+| 8 | 32, in groups of 4 | 4.3 ms | 3.1 ms | 3.1 ms | 1.40x |
+| 32 | 32, in groups of 4 | 9.1 ms | 8.5 ms | 8.5 ms | 1.08x |
+| 1 | 32, separate | 1.5 ms | 1.0 ms | 1.0 ms | 1.54x |
+| 2 | 32, separate | 3.1 ms | 1.1 ms | 1.2 ms | 2.64x |
+| 8 | 32, separate | 4.6 ms | 3.5 ms | 3.5 ms | 1.32x |
+| 32 | 32, separate | 9.0 ms | 8.3 ms | 8.3 ms | 1.08x |
+
+The round left the code for NVIDIA as it was, so the two columns in the middle only differ by noise.
+
+**Slower when the cache is nearly full.** One new token with grouped heads on NVIDIA, and 8,100 tokens in a cache with room for 8,192:
+
+| Plain tinygrad | With the passes | Without `shared_heads` |
+|---|---|---|
+| 2.5 ms | 3.9 ms | 1.5 ms |
+
+- **The cause is `shared_heads`.** It lets four heads share their reads, and then only 2 teams of lanes are left for the last step, the
+  weights times the values. Without it there are 8. That kernel on its own takes 1.53 ms with the pass and 0.42 without.
+- **To avoid it,** delete `passes/shared_heads.py`. On NVIDIA the practice programs are as fast without it, on average.
+- **One older run doesn't fit.** There the same case took 5.75 ms without the pass. The four other runs took 1.2 to 1.5 ms.
 
 ### Not a fault
 

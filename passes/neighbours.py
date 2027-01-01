@@ -12,8 +12,8 @@ from places far apart and use a small piece of each line. Here a team stands sid
 Either way one step reads whole lines, once. The same goes for a maximum instead of a sum.
 
 A row can have a length that is only known when the program runs, like the keys a language model
-remembers so far. tinygrad then gives it to one lane, which reads number after number. On NVIDIA
-the length is rounded up here, so a team can share it too. The extra numbers are never read.
+remembers so far. tinygrad then gives it to one lane, which reads number after number. Here the
+length is rounded up, so a team can share it too. The extra numbers are never read.
 """
 
 from tinygrad.codegen.opt import KernelOptError, Opt, OptOps
@@ -43,11 +43,11 @@ def plan(k):
 
     team = LANES[chip] * STEP
     if along.src[0].op is not Ops.CONST:
-        if chip != "CUDA" or along.vmax + 1 < 2 * team:
+        if along.vmax + 1 < 2 * team:
             return False
         if any(along not in i.split_uop(Ops.ADD) for i in reads):
             return False
-        # Rows start anywhere, so a lane can't read 4 neighbours at once. It takes every 32nd.
+        # Rows start anywhere, so a lane can't read 4 neighbours at once. It takes one per team.
         rest, _ = k.shift_to(rounded_up(k, along, team), LANES[chip], AxisType.LOCAL)
         k.shift_to(rest, STEP, AxisType.UPCAST)
         few_groups(k, outputs)
