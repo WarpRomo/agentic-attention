@@ -20,6 +20,8 @@ from pytorch.compiler import call, shape, table, writes
 
 CHIPS = ["CUDA"]
 LEAST = 0.25  # share of 128x128 blocks that the mask has to hide
+SMALLEST = 16  # FlexAttention doesn't take fewer numbers per head
+TYPES = (torch.half, torch.bfloat16, torch.float)
 MATMUL = (operator.matmul, torch.matmul, "matmul")
 CHANGES = ("rand", "normal", "bernoulli", "multinomial", "empty", "dropout", "new_empty", "set_")
 
@@ -113,6 +115,7 @@ def graph(graph):
         if not (found := written_out(n) or with_mask(n)):
             continue
         q, k, v, scale, mask, hides = found
+        qkv = q, k, v
         shapes = [shape(x) for x in (q, k, v)]
         if (
             any(len(s) != 4 or not all(isinstance(x, int) for x in s) for s in shapes)
@@ -120,6 +123,9 @@ def graph(graph):
         ):
             continue
         if shapes[0][:2] != shapes[1][:2] or shapes[0][3] != shapes[1][3]:
+            continue
+        kinds = {(x.meta["example_value"].device.type, x.meta["example_value"].dtype) for x in qkv}
+        if len(kinds) > 1 or not kinds <= {("cuda", t) for t in TYPES}:
             continue
         with unset_fake_temporarily():
             sees = work_out(mask)
@@ -141,13 +147,13 @@ def graph(graph):
             )
             used = blocks.kv_num_blocks.sum() + blocks.full_kv_num_blocks.sum()
             total = -(-sees.shape[0] // 128) * -(-sees.shape[1] // 128)
-        if used > (1 - LEAST) * total:
+        if used > (1 - LEAST) * total or (not causal and shapes[0][3] < SMALLEST):
             continue
         with graph.inserting_before(n):
             if causal:
                 new = call(graph, builtin, q, k, v, is_causal=True, scale=scale)
             else:
-                new = flex(graph, n, (q, k, v), scale, blocks, sees)
+                new = flex(graph, n, qkv, scale, blocks, sees)
             new = call(graph, spoil, new, q, k, v, hides)
         n.replace_all_uses_with(new)
         graph.erase_node(n)

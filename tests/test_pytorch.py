@@ -60,6 +60,13 @@ def test_passes_leave_training_alone():
     assert compiler.fired == [] and args[0].grad is not None
 
 
+def test_a_model_on_the_cpu_is_left_alone():
+    q, k, v = (x.cpu().float() for x in inputs())
+    with torch.no_grad():
+        out = compiler.compile(causal, strict=True)(q, k, v)
+    assert compiler.fired == [] and torch.allclose(out, causal(q, k, v), atol=1e-4)
+
+
 def test_writes_into_memory_survive():
     """PyTorch's own clean-up would drop them, because nothing uses what they return."""
 

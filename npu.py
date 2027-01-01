@@ -779,7 +779,8 @@ def check(runner, passes, randoms=40, seed=0, part=1, parts=1):
             print(f"WRONG  {name}: {problems[0]}. {whose}", flush=True)
         else:
             without["extreme" if any(x in name for x in EXTREME) else "ordinary"] += 1
-            print(f"NPU    {name}: {problems[-1]}", flush=True)
+            text = problems[-1].replace("without passes by", "on the GPU by")
+            print(f"NPU    {name}, also without our passes: {text}", flush=True)
     for i, about in enumerate(LAYERS):
         if i % parts != part - 1:
             continue

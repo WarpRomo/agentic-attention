@@ -39,21 +39,28 @@ wasn't written for them.
 - masks that come in as an input, depend on the data, or are changed in place
 - masks that differ per head or per text in a batch, and masks made of numbers that are added to the scores
 - masks that hide less than a quarter of the blocks, or hide everything from some token
-- attention written in a way it doesn't recognise
+- attention written in a way it doesn't recognise, other number types than 16 and 32 bits, and fewer than 16 numbers
+  per head (except with a plain causal mask)
 - training: if anything needs a gradient, no pass runs
 
 ## Checks
 
-Each answer is compared with the same program without the pass, and with a more exact one. The 537 checks cover masks
+Each answer is compared with the same program without the pass, and with a more exact one. The 582 checks cover masks
 written in different ways, odd sizes, infinities and NaNs, a small model, and 250 random programs. All are right. The pass
 changes 84 of them, and the others show that it stays out of the way.
 
 ```
-python pytorch/checks.py --random 250 --seed 5000
+python pytorch/checks.py --random 250 --seed 9000
 ```
 
-**One known difference.** If the same number of `v` is infinite in several tokens, and a query sees some of those and
-not others, the answer can be infinity where ordinary code gives NaN.
+**Two known differences:**
+
+- **Very large scores.** In 16 bits, a score over 65,504 becomes infinity, and then ordinary code often gives NaN. PyTorch's
+  fast kernels work scores out in 32 bits, so with the pass the answer can be a number there, close to the exact one. In
+  182 cases with large numbers, the pass never gave infinity or NaN where `torch.compile` got a right number, and in 45 it
+  gave fewer of them.
+- **Several infinities.** If the same number of `v` is infinite in several tokens, and a query sees some of those and not
+  others, the answer can be infinity where ordinary code gives NaN.
 
 ## Speed
 

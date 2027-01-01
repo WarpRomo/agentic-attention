@@ -9,6 +9,7 @@ from functools import partial
 
 import torch
 from torch.nn.attention.flex_attention import create_block_mask, flex_attention
+from torch.nn.functional import gelu, layer_norm
 from torch.nn.functional import scaled_dot_product_attention as builtin
 
 DEVICE = "cuda"
@@ -72,6 +73,21 @@ def sigmoid_causal(q, k, v):
     return ((scores_of(q, k) - 4.0).sigmoid() * ones(q, k).tril()) @ v
 
 
+def vit(patches, embed, first, places, *weights):
+    """A whole Vision Transformer, from the patches of some images to its last layer's numbers."""
+    x = patches @ embed
+    x = torch.cat([first.expand(x.shape[0], 1, -1), x], 1) + places
+    images, tokens, size = x.shape
+    for i in range(0, len(weights), 12):
+        n1, b1, qkv, b2, out, b3, n2, b4, up, b5, down, b6 = weights[i : i + 12]
+        y = layer_norm(x, (size,), n1, b1) @ qkv + b2
+        q, k, v = y.view(images, tokens, 3, -1, 64).permute(2, 0, 3, 1, 4)
+        y = builtin(q, k, v).transpose(1, 2).reshape(images, tokens, size)
+        x = x + y @ out + b3
+        x = x + gelu(layer_norm(x, (size,), n2, b4) @ up + b5) @ down + b6
+    return x
+
+
 def all_masked(q, k, v):
     """Only used to check answers: the first rows may look at nothing, so they become NaN."""
     return scores_of(q, k).masked_fill(~ones(q, k).tril(-8), -float("inf")).softmax(-1) @ v
@@ -84,6 +100,15 @@ def qkv(tokens, heads, dim, kv_heads=None):
 
 def token(batch, heads, dim):
     return [(batch, heads, 1, dim)] * 3 + [(batch, heads, dim, dim)]
+
+
+def images(count, tokens, size, layers):
+    """What vit() needs. 768 numbers are one patch: 16 x 16 pixels in 3 colors."""
+    norm, same = [(size,), (size,)], [(size, size), (size,)]
+    mlp = [(size, 4 * size), (4 * size,), (4 * size, size), (size,)]
+    layer = [*norm, (size, 3 * size), (3 * size,), *same, *norm, *mlp]
+    start = [(count, tokens - 1, 768), (768, size), (1, 1, size), (tokens, size)]
+    return start + layer * layers
 
 
 PRACTICE = {
@@ -103,6 +128,11 @@ FAMILIES = {
         "sigmoid": (sigmoid, qkv(1024, 32, 128)),
         "sigmoid-small-heads": (sigmoid, qkv(1024, 64, 64)),
         "sigmoid-causal": (sigmoid_causal, qkv(1024, 32, 128)),
+    },
+    "vit": {  # Base with 224 x 224 pixels, one image of it, and a quarter of Large
+        "vit-base": (vit, images(8, 197, 768, 12)),
+        "vit-base-one-image": (vit, images(1, 197, 768, 12)),
+        "vit-large-6-layers": (vit, images(4, 257, 1024, 6)),
     },
 }
 ALL_FAMILIES = {name: x for family in FAMILIES.values() for name, x in family.items()}
@@ -147,6 +177,8 @@ SMALL = {
     "sigmoid": (sigmoid, qkv(96, 3, 48)),
     "sigmoid-odd": (sigmoid, qkv(77, 5, 40)),
     "sigmoid-causal": (sigmoid_causal, qkv(130, 2, 36)),
+    "vit": (vit, images(2, 50, 128, 2)),
+    "vit-odd": (vit, images(3, 37, 192, 1)),
 }
 
 # Extreme sizes, also run with huge numbers, infinities, NaNs and zeros.
@@ -163,9 +195,12 @@ EDGES = {
     "sigmoid-causal-301": (sigmoid_causal, qkv(301, 2, 60)),
     "linear-256": (linear, qkv(256, 2, 32)),
     "gated-deltanet-token": (gated_deltanet_token, token(2, 2, 32)),
+    "vit-17": (vit, images(1, 17, 64, 1)),
 }
 
 
 def inputs(shapes, dtype=torch.half, seed=0):
+    """Random numbers. A table of weights gets small ones, so a deep model's don't grow."""
     at = torch.Generator(DEVICE).manual_seed(seed)
-    return [torch.randn(s, generator=at, device=DEVICE).to(dtype) for s in shapes]
+    found = [torch.randn(s, generator=at, device=DEVICE) for s in shapes]
+    return [(x / x.shape[0] ** 0.5 if x.ndim == 2 else x).to(dtype) for x in found]

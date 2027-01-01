@@ -31,6 +31,8 @@ from parts import PlainCrashed, command_line, one_part  # noqa: E402
 from programs import ones, scores_of, window_mask  # noqa: E402
 
 KINDS = ["normal", "large", "huge", "infinity", "nan", "zeros", "infinity in v", "nan in v"]
+KINDS += ["near the limit"]  # some scores fit in 16 bits, and some are just too large
+BIG = {"large": 20, "near the limit": 75, "huge": 200}
 FLOATS = (torch.half, torch.float, torch.bfloat16)
 DRAWS = 4  # with large numbers, rounding can flip which key wins, so we judge a few draws together
 used = collections.Counter()  # in how many checks each pass changed something
@@ -88,8 +90,8 @@ def tensors(shapes, kind="normal", seed=0, dtype=torch.half):
     """Inputs of one kind. Bad values in v sit near the end, where most masks hide them."""
     seeds = seed if isinstance(seed, list) else [seed]
     values = [np.random.default_rng([*seeds, i]).normal(size=s) for i, s in enumerate(shapes)]
-    if kind in ("large", "huge"):
-        values = [v * (20 if kind == "large" else 200) for v in values]
+    if kind in BIG:
+        values = [v * BIG[kind] for v in values]
     elif kind == "infinity":
         values[0].flat[3], values[1].flat[5] = np.inf, -np.inf
     elif kind == "nan":
@@ -97,7 +99,7 @@ def tensors(shapes, kind="normal", seed=0, dtype=torch.half):
     elif kind == "zeros":
         values = [v * 0 for v in values]
     elif kind.endswith("in v"):  # 0 * infinity is NaN, so skipping masked work could hide it
-        values[2][0, 0, -min(5, shapes[2][2]), 0] = np.inf if "infinity" in kind else np.nan
+        values[2][..., -min(5, shapes[2][-2]), 0] = np.inf if "infinity" in kind else np.nan
     return [torch.from_numpy(v).to(programs.DEVICE, dtype) for v in values]
 
 
@@ -298,7 +300,7 @@ def random_program(seed):
         return tensors(shapes, kind, [seed, draw], dtype)
 
     text += f", queries {shapes[0]}, keys {shapes[1]}, values {wide}, {dtype}, {kind}"
-    return text, fn, make, kind in ("large", "huge")
+    return text, fn, make, kind in BIG
 
 
 def everything(suite, randoms=40, seed=0):
@@ -310,7 +312,7 @@ def everything(suite, randoms=40, seed=0):
     for name, (fn, shapes) in programs.EDGES.items():
         for kind in KINDS:
             make = partial(make_inputs, shapes, kind, torch.half)
-            yield f"{name}, {kind}", fn, make, kind in ("large", "huge")
+            yield f"{name}, {kind}", fn, make, kind in BIG
     for way in WRITTEN:
         for name, mask in (MASKS | LEFT_ALONE).items():
             shapes = programs.qkv(600, 2, 32)
@@ -332,6 +334,10 @@ def everything(suite, randoms=40, seed=0):
         for fn in (programs.sliding_window, programs.causal, unusual_scale):
             make = partial(make_inputs, programs.qkv(tokens, 2, 48), "normal", torch.half)
             yield f"{fn.__name__}, {tokens} tokens", fn, make, False
+    for numbers in (4, 15, 16):  # per head. Some kernels don't take fewer than 16
+        for fn in (programs.sliding_window, programs.sliding_window_given, programs.causal):
+            make = partial(make_inputs, programs.qkv(600, 2, numbers), "normal", torch.half)
+            yield f"{fn.__name__}, {numbers} numbers per head", fn, make, False
     make = partial(make_inputs, [(2, 6, 600, 32)] + [(2, 2, 600, 32)] * 2, "normal", torch.half)
     yield "a window, heads share keys", grouped_window, make, False
     shared = [(2, 6, 200, 32)] + [(2, 2, 200, 32)] * 2
