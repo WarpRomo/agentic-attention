@@ -4,6 +4,16 @@ One entry per run: what we wanted to find out, what happened, and what we change
 [EVALUATION.md](EVALUATION.md), and the agents' own notes for each other are in [lessons.md](../lessons.md). The question is
 written down before a run starts. Newest first.
 
+## Measuring before a KV cache round
+
+- **What it should teach us:** is there a problem worth a round, before an agent starts?
+- **What we found:** our own passes make several new tokens up to 9 times slower on the Intel GPU
+  ([numbers and cause](PASSES.md#slower-with-a-kv-cache)). `skip_masked` searches the whole table for infinities and NaN first.
+- **What it says about the system:** "nothing got slower" only covers the programs that the loop times. It checked that programs with a
+  cache give right answers, but timed none of them. So they'll become practice programs, and a round can work on
+  this slowdown.
+- **A step by a person:** we found this, not the loop.
+
 ## NPU softmax, with questions (running)
 
 - **Question:** during its own work, does an agent ask whether an idea is right, and does it act on the answer? The

@@ -89,13 +89,43 @@ delete its file. For NVIDIA that's `passes/two_halves.py`. For Intel, delete `pa
 together with the old memory stops with "cycle detected in assign graph". So does one that overwrites an input between two tokens. Plain tinygrad
 runs both. It never gives a wrong answer, and none of the models or programs we time does this. Deleting `passes/recurrent.py` avoids it, and a repair is underway.
 
-**Not a fault, though we first listed it as one:** when all numbers of a token share a large offset and the answer is a small
+### Slower with a KV cache
+
+On the Intel GPU, a step that adds several tokens to a KV cache is much slower with the passes. With about 4,100 tokens in the
+cache, room for 8,192 (grouped heads) or 4,096 (separate heads), and 128 numbers per head:
+
+| New tokens | Heads | Plain tinygrad | With the passes |
+|---|---|---|---|
+| 1 | 32, in groups of 4 | 4.3 ms | 5.5 ms |
+| 2 | 32, in groups of 4 | 6.0 ms | 34.2 ms |
+| 32 | 32, in groups of 4 | 39.9 ms | 67.9 ms |
+| 1 | 32, separate | 4.9 ms | 4.9 ms |
+| 2 | 32, separate | 6.5 ms | 60.3 ms |
+| 32 | 32, separate | 39.3 ms | 93.4 ms |
+
+- **The cause is `skip_masked`.** Before it skips masked blocks, it looks through the values for infinities and NaN. Here that search
+  covers the whole table, also the part that isn't filled yet, with a single team of 16 lanes. It takes 24 of the
+  34 ms with grouped heads and 54 of the 61 ms with separate ones, to skip very little.
+- **Without that one pass,** the two cases with 2 new tokens take 9.4 and 6.8 ms. To do that, delete `passes/skip_masked.py`.
+  Programs with a fixed causal or sliding-window mask then lose what it gains.
+- **`shared_heads` costs the rest** with grouped heads. On NVIDIA it also makes one new token 1.5 to 1.7 times slower when a cache
+  for 8,192 tokens is nearly full.
+- **Why no round noticed:** the loop checks the answers of programs with a cache, but times none of them.
+
+These are medians within one start. The cases with 2 new tokens were repeated in a second start, and NVIDIA's nearly full
+cache in three, with the same outcome.
+
+### Not a fault
+
+**We first listed this as a fault:** when all numbers of a token share a large offset and the answer is a small
 difference between two of them, the pass is less exact than plain tinygrad. At an offset of 1e6 it was off by 0.06, where plain
 tinygrad was exact. That is half a unit of rounding of the products, which are about 1e6. Plain 32-bit math is only exact
 there because each row just subtracts two numbers. With ordinary weights and the same offset, a plain 32-bit sum is itself off
 by up to 0.86.
 
-**From the rounds on the Intel NPU.** It has no kernels to change, so these passes rewrite the graph before Intel's
+### Passes for the Intel NPU
+
+The NPU has no kernels to change, so these passes rewrite the graph before Intel's
 compiler gets it:
 
 | Pass | Lines | What it does | Gain |

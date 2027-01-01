@@ -194,6 +194,8 @@ flowchart TB
   wrong answers next to numbers over a billion times larger that the weights skip. There, and in `intel_matmul` on Intel, a product of
   three factors can overflow halfway and give NaN. On NVIDIA, `recurrent` can crash a program. Repairs are underway, and
   [PASSES.md](docs/PASSES.md#the-passes) says how to avoid each.
+- **Slower with a KV cache on the Intel GPU:** when several new tokens join a cache of about 4,100, the passes make a step 1.7 to 9
+  times slower than plain tinygrad. [Deleting one pass avoids most of it](docs/PASSES.md#slower-with-a-kv-cache).
 - On NVIDIA, PyTorch is faster on most attention programs. Only two laptop GPUs were tested.
 - The passes are tested, not proven correct.
 - The model speeds are for one model family, on one GPU.
