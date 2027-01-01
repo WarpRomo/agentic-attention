@@ -86,8 +86,8 @@ delete its file: `passes/two_halves.py` for NVIDIA, `passes/intel_matmul.py` for
 slower.
 
 **A known crash in `recurrent`,** also found by an agent. A program that overwrites a recurrent memory and uses the answers
-together with the old memory stops with "cycle detected in assign graph". Plain tinygrad runs it. It never gives a wrong answer,
-and none of the models or programs we time does this. Deleting `passes/recurrent.py` avoids it, and a repair is underway.
+together with the old memory stops with "cycle detected in assign graph". So does one that overwrites an input between two tokens. Plain tinygrad
+runs both. It never gives a wrong answer, and none of the models or programs we time does this. Deleting `passes/recurrent.py` avoids it, and a repair is underway.
 
 **Not a fault, though we first listed it as one:** when all numbers of a token share a large offset and the answer is a small
 difference between two of them, the pass is less exact than plain tinygrad. At an offset of 1e6 it was off by 0.06, where plain

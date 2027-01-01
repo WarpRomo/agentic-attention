@@ -24,15 +24,24 @@ written down before a run starts. Newest first.
 - **The checks already found more than the agents did:** two of them fail on the Intel GPU too, where `two_halves` doesn't run.
   There it's `intel_matmul`, which we found by switching the passes off one by one.
 
-## A second agent that looks for wrong answers, on `recurrent` (running)
+## A second agent that looks for wrong answers, on `recurrent`
 
 - **Question:** does such an agent also find something in a pass where we don't know of a fault? `recurrent` is the largest pass
   that the last four rounds changed, and all our checks pass with it.
 - **What would teach us something:** a find means our checks miss more than large numbers. If all its tries come out right, that
   says where it looked, not that the pass is right.
-- **So far: its first try crashes the compiler,** where plain tinygrad runs. The pass puts the answers and the overwriting of the
+- **Its first try crashes the compiler,** where plain tinygrad runs. The pass puts the answers and the overwriting of the
   old memory into one kernel. The program also uses the answers to look something up in the old memory, which then would have
-  to run both before and after that kernel. This becomes a check, with variations.
+  to run both before and after that kernel. This became a check, with variations.
+- **Its fifth try found a second kind of the same crash:** an input is overwritten between two tokens, and the joined kernel needs it
+  both before and after. The agent repairing the first kind doesn't know about this one. So it shows whether that repair
+  is general.
+- **In all: five tries, two crashes.** A third find was normal rounding by our new rule, which its copy of the tool didn't have yet:
+  two numbers of 1e9 cancel, and small ones next to them get lost. In another try plain tinygrad failed too, so it didn't
+  count, and one came out right.
+- **What both agents together say:** 1.5 and 4.8 minutes of reading the code found what about 500 checks per chip didn't. Both
+  found a real fault with their first try. That's two agents and two passes, so an example, not a rate.
+- **What it read,** by its transcript: only its folder, tinygrad's source and the output of its own commands.
 
 ## An agent that looks for wrong answers, first trial
 
