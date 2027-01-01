@@ -31,7 +31,10 @@ from parts import PlainCrashed, command_line, one_part  # noqa: E402
 from programs import ones, scores_of, window_mask  # noqa: E402
 
 KINDS = ["normal", "large", "huge", "infinity", "nan", "zeros", "infinity in v", "nan in v"]
-KINDS += ["near the limit"]  # some scores fit in 16 bits, and some are just too large
+KINDS += [
+    "infinity in k",
+    "near the limit",
+]  # some scores fit in 16 bits, and some are just too large
 BIG = {"large": 20, "near the limit": 75, "huge": 200}
 FLOATS = (torch.half, torch.float, torch.bfloat16)
 DRAWS = 4  # with large numbers, rounding can flip which key wins, so we judge a few draws together
@@ -98,6 +101,9 @@ def tensors(shapes, kind="normal", seed=0, dtype=torch.half):
         values[1].flat[7] = np.nan
     elif kind == "zeros":
         values = [v * 0 for v in values]
+    elif kind == "infinity in k":  # some tokens see no other keys, and then they get NaN
+        half = shapes[1][-2] // 2
+        values[1][..., :4, 0] = values[1][..., -half:, 0] = -np.inf
     elif kind.endswith("in v"):  # 0 * infinity is NaN, so skipping masked work could hide it
         values[2][..., -min(5, shapes[2][-2]), 0] = np.inf if "infinity" in kind else np.nan
     return [torch.from_numpy(v).to(programs.DEVICE, dtype) for v in values]
@@ -293,7 +299,10 @@ def random_program(seed):
     else:
         fn = pick.choice(plain)
         text = fn.__name__
-        wide = dim if fn is in_a_layer else wide
+        if fn is in_a_layer:
+            wide = dim
+            # There its second attention is off by a lot even if it's exact: its queries are rounded
+            kind = "large" if kind == "near the limit" else kind
     shapes = [(batch, heads, queries, dim), (batch, heads, keys, dim), (batch, heads, keys, wide)]
 
     def make(draw):
@@ -318,6 +327,9 @@ def everything(suite, randoms=40, seed=0):
             shapes = programs.qkv(600, 2, 32)
             make = partial(make_inputs, shapes, "normal", torch.half)
             yield f"{way.__name__}, mask: {name}", partial(way, mask=mask), make, False
+            make = partial(make_inputs, shapes, "infinity in k", torch.half)
+            text = f"{way.__name__}, mask: {name}, infinity in k"
+            yield text, partial(way, mask=mask), make, False
     for batch, queries, keys in UNEVEN:
         shapes = [(batch, 2, queries, 32)] + [(batch, 2, keys, 32)] * 2
         size = f"batch {batch}, {queries} queries, {keys} keys"

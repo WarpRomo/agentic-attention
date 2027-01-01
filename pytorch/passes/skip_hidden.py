@@ -154,6 +154,9 @@ def graph(graph):
                 new = call(graph, builtin, q, k, v, is_causal=True, scale=scale)
             else:
                 new = flex(graph, n, qkv, scale, blocks, sees)
+            if hides:
+                seen = None if causal else table(graph, sees.T.to(v.meta["example_value"].dtype))
+                new = call(graph, no_clean_key, new, k, seen)
             new = call(graph, spoil, new, q, k, v, hides)
         n.replace_all_uses_with(new)
         graph.erase_node(n)
@@ -173,6 +176,19 @@ def spoil(answer, q, k, v, hides):
         score = (q * bad).sum(-1, keepdim=True)  # 0 if all keys are fine
         answer = torch.where((score > 0) | score.isnan(), float("nan"), answer)
     return answer
+
+
+def no_clean_key(answer, k, seen):
+    """NaN for a query if each key it sees has an infinity or NaN, as in written-out code.
+
+    The fast kernels can give 0 there. seen says which keys a query sees, or None if it's causal.
+    """
+    clean = k.isfinite().all(-1, keepdim=True)
+    if seen is None:
+        count = clean.cumsum(-2)
+    else:
+        count = (clean.to(k.dtype).transpose(-1, -2) @ seen).transpose(-1, -2)
+    return torch.where(count > 0, answer, float("nan"))
 
 
 def flex(graph, like, qkv, scale, blocks, sees):

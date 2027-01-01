@@ -4,13 +4,14 @@ It shows whether a pass is a general trick or only fits the programs it was made
 """
 
 import torch
-from torch.nn.functional import relu, silu
+from torch.nn.functional import gelu, layer_norm, relu, silu
 from torch.nn.functional import scaled_dot_product_attention as builtin
 
 from programs import (
     BY_HAND,
     causal,
     gated_deltanet_token,
+    images,
     linear,
     normal,
     ones,
@@ -53,6 +54,28 @@ def padded(q, k, v):
     return builtin(q, k, v, attn_mask=mask)
 
 
+def image_layer(x, n1, b1, qkv, b2, out, b3, n2, b4, up, b5, down, b6, heads=16):
+    """One layer of a Vision Transformer: attention, then two matrix multiplies with a GELU."""
+    images, tokens, size = x.shape
+    y = layer_norm(x, (size,), n1, b1) @ qkv + b2
+    q, k, v = y.view(images, tokens, 3, heads, -1).permute(2, 0, 3, 1, 4)
+    y = builtin(q, k, v).transpose(1, 2).reshape(images, tokens, size) @ out + b3
+    return x + y + gelu(layer_norm(x + y, (size,), n2, b4) @ up + b5) @ down + b6
+
+
+def in_windows(x, *weights):
+    """The same layer, but each patch only sees its own square of 7 x 7 patches, as in Swin."""
+    images, rows, columns, size = x.shape
+    y = x.view(images, rows // 7, 7, columns // 7, 7, size).transpose(2, 3)
+    y = image_layer(y.reshape(-1, 49, size), *weights, heads=size // 32)
+    y = y.view(images, rows // 7, columns // 7, 7, 7, size).transpose(2, 3)
+    return y.reshape(x.shape)
+
+
+def one_layer(size):
+    return images(1, 1, size, 1)[4:]
+
+
 HELD_OUT = {
     "relu-squared": (relu_squared, qkv(1024, 32, 128)),
     "silu-windowed": (silu_windowed, qkv(2048, 16, 64)),
@@ -65,6 +88,8 @@ HELD_OUT = {
     "causal-short": (causal, qkv(512, 64, 128)),
     "linear-small-heads": (linear, qkv(4096, 16, 64)),
     "gated-deltanet-token-big": (gated_deltanet_token, token(4, 16, 256)),
+    "vit-huge-layer": (image_layer, [(2, 257, 1280), *one_layer(1280)]),
+    "image-windows": (in_windows, [(4, 56, 56, 128), *one_layer(128)]),
 }
 
 
