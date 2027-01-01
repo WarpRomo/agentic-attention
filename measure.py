@@ -38,7 +38,16 @@ def answer(fn, args):
     out = fn(*args)
     parts = out if isinstance(out, tuple) else (out,)
     parts[0].realize(*parts[1:])
-    return np.concatenate([p.numpy().astype("f4").ravel() for p in parts])
+    return np.concatenate([from_chip(p).astype("f4") for p in parts])
+
+
+def from_chip(x, most=2**22):
+    """All numbers of x in one row. Intel's driver crashes if about 32 MB are copied at once."""
+    row = x.reshape(-1)
+    if row.shape[0] <= most:
+        return row.numpy()
+    pieces = [row[i : i + most] for i in range(0, row.shape[0], most)]
+    return np.concatenate([p.contiguous().realize().numpy() for p in pieces])
 
 
 def check(fn, shapes, passes, dtype=dtypes.half):

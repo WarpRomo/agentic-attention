@@ -32,7 +32,7 @@ import sys
 sys.path[:0] = [{here!r}, {here!r} + "/tests"]
 from pathlib import Path
 import fake_agent, improve, loop, models
-models.try_size, improve.busy = fake_agent.fake_model, lambda: None
+models.try_sizes, improve.busy = fake_agent.fake_models, lambda: None
 loop.profile_model = lambda *_: [[s | dict(count=2) for s in steps] for _ in range(2)]
 loop.POLL = 0.05
 steps = [dict(name="softmax", ms=5.0, passes=[], code="")]
@@ -361,6 +361,22 @@ def test_nobody_has_to_wait_for_all_of_a_long_job(tmp_path, monkeypatch):
     assert seen == [(0, False), (1, True), (2, True)]
 
 
+def test_a_short_job_passes_the_long_ones_in_line(tmp_path, monkeypatch):
+    """Two long jobs wait in line when a short one comes, and it goes first."""
+    monkeypatch.setenv("GPU_LOCK", str(tmp_path / "gpu.lock"))
+    lock, order = tmp_path / "gpu.lock", tmp_path / "order"
+    jobs = []
+    with improve.gpu():
+        for name in ("long 1", "long 2", "short"):
+            line = ["flock", f"{lock}.line"] if name != "short" else []
+            work = ["bash", "-c", f"echo {name} >> {order}; sleep 0.3"]
+            jobs.append(subprocess.Popen([*line, "flock", str(lock), *work]))
+            time.sleep(0.3)
+        improve.give_way()  # and we join the line at its end
+        assert order.read_text().splitlines() == ["short", "long 1", "long 2"]
+    assert [job.wait(5) for job in jobs] == [0, 0, 0]
+
+
 def test_it_waits_while_a_game_uses_the_gpu(monkeypatch, capsys):
     """A short dip isn't enough, and times don't count if the game is back before they end."""
     game, times = [60] * 6 + [5, 40, 5, 5, 5], iter(["bad", "good"])
@@ -503,7 +519,8 @@ def test_times_that_a_game_disturbed_do_not_count(monkeypatch):
         code = dict(read=passes, short=passes, write=passes)
         return dict(chunk=16, read=ms, short=ms, write=ms, code=code, compile_seconds=1.0)
 
-    monkeypatch.setattr(models, "try_size", size)
+    each = lambda device, name, jobs, *_: [size(device, name, *job) for job in jobs]  # noqa: E731
+    monkeypatch.setattr(models, "try_sizes", each)
     code = dict(read="old", short="old", write="old")
     last = {16: dict(chunk=16, read=100.0, short=100.0, write=100.0, code=code)}
     monkeypatch.setattr(models, "CHUNKS", [16])
@@ -521,7 +538,8 @@ def test_a_model_whose_code_did_not_change_is_not_timed_again(monkeypatch):
         code = dict(read="a", short="a", write="b" if passes == "other" else "a")
         return dict(chunk=chunk, read=90.0, short=90.0, write=90.0, code=code, compile_seconds=1.0)
 
-    monkeypatch.setattr(models, "try_size", size)
+    each = lambda device, name, jobs, *_: [size(device, name, *job) for job in jobs]  # noqa: E731
+    monkeypatch.setattr(models, "try_sizes", each)
     before = {128: size("", "", 128, "old") | dict(read=100.0)}
     started.clear()
     both = {"before": "old", "after": "same", "plain": None}

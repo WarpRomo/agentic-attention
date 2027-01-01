@@ -9,9 +9,13 @@ import math
 import statistics
 from pathlib import Path
 
+import picture
+
 RESULTS = Path(__file__).resolve().parent / "results"
 INK, SOFT, GRID, PAGE = "#191919", "#666666", "#e7e7e7", "#ffffff"
 CHIPS = {"intel": ("Intel GPU", "#257de0"), "nvidia": ("NVIDIA GPU", "#f47230")}
+FAINT, LIGHT = "#ececec", "#cfc9ee"
+DARK = {FAINT: "#262c34", LIGHT: "#4a4470", INK: "#efefef"}  # for the pictures of ideas
 WAYS = ("plain", "ours", "torch")
 STEPS = {
     "1-by-hand": ("by hand", ""),
@@ -303,19 +307,67 @@ def qwen():
     loop(found, RESULTS / "qwen.svg")
 
 
+def model():
+    """The README's first picture: a whole model, in plain tinygrad and with the final passes."""
+    runs = load("qwen-repaired")["runs"]
+
+    def middle(way, what):
+        if what == "read":
+            return 1e6 / statistics.median(x["lengths"]["1000"] for x in runs[way])
+        return 32e3 / statistics.median(x["write"] for x in runs[way])
+
+    pairs = [
+        (title, middle("plain", what), middle("repaired", what))
+        for what, title in (("read", "Reading 1,000 tokens"), ("write", "Writing"))
+    ]
+
+    def draw(c):
+        parts = [picture.title(c, "Qwen3.5-0.8B on a laptop GPU, tokens per second")]
+        for top, (title, plain, ours) in zip((66, 176), pairs, strict=True):
+            parts.append(picture.text(c, picture.SIDE, top, title, bold=True))
+            rows = (("Plain tinygrad", plain, c.other, ""), ("With our passes", ours, c.ours, "x"))
+            for at, (name, value, color, more) in enumerate(rows):
+                y, wide = top + 12 + 32 * at, 310 * value / ours
+                more = f" ({ours / plain:.1f}x)" if more else ""
+                parts.append(picture.text(c, picture.SIDE, y + 16, name, color=c.soft))
+                parts.append(picture.bar(c, 150, y, wide, color=color))
+                parts.append(picture.text(c, 158 + wide, y + 16, f"{value:,.0f}{more}", bold=True))
+        small = "Each pair of bars has its own scale."
+        return [*parts, picture.text(c, picture.SIDE, 280, small, picture.SMALL, c.soft)]
+
+    says = ". ".join(
+        f"{title}: {plain:,.0f} tokens per second in plain tinygrad, {ours:,.0f} with our passes"
+        for title, plain, ours in pairs
+    )
+    picture.save(RESULTS / "model", 294, draw, says)
+
+
 def idea(name, chip, program, before, after, draw, notes):
     """One idea an agent had: the work before and after it, and the time each took."""
     history = load(chip)["history"]
     times = [history[version]["ms"][program]["ours"] for version in (before, after)]
-    parts = []
-    for side, (title, note, ms) in enumerate(zip(("Before", "After"), notes, times, strict=True)):
-        x = 40 + side * 370
-        parts += [text(x, 30, title, size=15, weight="600"), *draw(x, 46, side)]
-        parts.append(text(x, 226, note, SOFT, 12))
-        parts.append(box(x, 240, 230 * ms / max(times), 14, CHIPS[chip][1]))
-        digits = 0 if ms >= 10 else 1 if ms >= 3 else 2
-        parts.append(text(x + 230 * ms / max(times) + 8, 252, f"{ms:.{digits}f} ms", weight="600"))
-    save(name, 760, 270, parts)
+
+    def both(c):
+        parts = []
+        for side, (title, note, ms) in enumerate(
+            zip(("Before", "After"), notes, times, strict=True)
+        ):
+            x, wide = picture.SIDE + side * 300, 190 * ms / max(times)
+            tables = "\n".join(draw(x, 46, side))
+            for light, dark in DARK.items() if c is picture.DARK else ():
+                tables = tables.replace(light, dark)
+            digits = 0 if ms >= 10 else 1 if ms >= 3 else 2
+            parts += [
+                picture.text(c, x, 30, title, bold=True),
+                tables,
+                picture.text(c, x, 224, note, picture.SMALL, c.soft),
+                picture.bar(c, x, 236, wide, color=c.ours if side else c.other),
+                picture.text(c, x + wide + 8, 252, f"{ms:.{digits}f} ms", bold=True),
+            ]
+        return parts
+
+    says = f"Before: {notes[0]}, {times[0]:.3g} ms. After: {notes[1]}, {times[1]:.3g} ms"
+    picture.save(RESULTS / name, 270, both, says)
     print(f"{name}: {program} on {chip}, {times[0]:.2f} to {times[1]:.2f} ms")
 
 
@@ -335,7 +387,7 @@ def frame(x, y, size):
 
 def ideas():
     """Pictures of four ideas from agents. Tables are much smaller than real ones."""
-    work, faint = "#8b7fd6", "#ececec"
+    work, faint = "#8b7fd6", FAINT
     lanes = ("#257de0", "#f47230", "#2a9d6f", "#8b7fd6")
 
     def side_by_side(x, y, after):
@@ -346,7 +398,7 @@ def ideas():
                 else (lanes[r] if r < 4 and c == 0 else faint)
             )
 
-        return cells(x, y, 12, 22, color)
+        return cells(x, y, 12, 20, color)
 
     def one_kernel(x, y, after):
         if not after:
@@ -362,62 +414,62 @@ def ideas():
             block = [(r // 2 * 2 + i, c // 2 * 2 + j) for i in (0, 1) for j in (0, 1)]
             if needed(r, c):
                 return work
-            return "#cfc9ee" if not after or any(needed(*b) for b in block) else faint
+            return LIGHT if not after or any(needed(*b) for b in block) else faint
 
         return cells(x, y, 12, 12, color)
 
     def even_sizes(x, y, after):
         if not after:
             return cells(x, y, 10, 10, lambda r, c: work)
-        parts = cells(x, y, 12, 12, lambda r, c: work if r < 10 and c < 10 else "#cfc9ee")
+        parts = cells(x, y, 12, 12, lambda r, c: work if r < 10 and c < 10 else LIGHT)
         return parts + [frame(x + r * 52, y + c * 52, 52) for r in range(3) for c in range(3)]
 
     idea(
-        "idea-neighbours.svg",
+        "idea-neighbours",
         "intel",
         "normal-small-heads",
         "1-by-hand",
         "2-first-agents",
         side_by_side,
         (
-            "4 lanes (one color each) read from 4 far-apart rows",
-            "4 lanes share a row, so one read serves all",
+            "Each lane (a color) reads its own row",
+            "Lanes share a row, so one read is enough",
         ),
     )
     idea(
-        "idea-one-kernel.svg",
+        "idea-one-kernel",
         "nvidia",
         "causal",
         "3-merged",
         "4-round-1",
         one_kernel,
         (
-            "All scores are written to memory and read 3 times",
-            "One block at a time, never written to memory",
+            "All scores go to slow memory and back",
+            "One block at a time, used right away",
         ),
     )
     idea(
-        "idea-skip-masked.svg",
+        "idea-skip-masked",
         "intel",
         "sliding-window",
         "4-round-1",
         "5-round-2",
         skip_masked,
         (
-            "Every score is computed, also the masked ones (light)",
-            "Blocks that are fully masked are skipped (gray)",
+            "Masked scores (light) are computed too",
+            "Fully masked blocks (gray) are skipped",
         ),
     )
     idea(
-        "idea-even-sizes.svg",
+        "idea-even-sizes",
         "nvidia",
         "causal-1000-tokens",
         "6-round-3",
         "7-round-4",
         even_sizes,
         (
-            "The size doesn't divide into blocks, so slow loops run",
-            "Padding (light) makes it fit, so fast blocks run",
+            "Doesn't fit into blocks: slow loops",
+            "Padding (light) makes it fit: fast blocks",
         ),
     )
 
@@ -498,6 +550,7 @@ if __name__ == "__main__":
     rounds()
     ideas()
     qwen()
+    model()
     headline()
     groups()
     tables()

@@ -32,6 +32,7 @@ import compiler
 
 CHUNKS = [16, 32, 64, 128]
 COMPILE = 120  # seconds one chunk size may take to compile. Longer isn't practical.
+TOGETHER = 2  # models that compile side by side. More may not fit in the memory of an 8 GB GPU
 TIMED = ("read", "short", "write")
 SLOWER = 1.15  # if known code is this much slower than last time, the times don't count
 PROMPT, ANSWER = 1024, 32  # tokens to read, and then to write
@@ -190,11 +191,12 @@ def clock(reader, tokens, repeats=5):
     return np.median(np.array(times[1:]) * 1000, axis=0).tolist()
 
 
-def one_size(name, chunk, passes, lengths=(), weights=None):
+def one_size(name, chunk, passes, lengths=(), weights=None, wait=False):
     """Compile and time one chunk size, and the smaller ones it needs. Runs in its own process.
 
     read: a prompt that fills whole chunks. short: one that doesn't, and needs every smaller size.
     lengths: other prompt lengths to read too. weights: a .gguf file, instead of random ones.
+    wait: time it once for every line of input, so that another process can choose when.
     """
     model = real(weights)[0] if weights else build(name)
     print("BUILT", flush=True)
@@ -207,23 +209,46 @@ def one_size(name, chunk, passes, lengths=(), weights=None):
             for size, jitted in reader.readers.items():
                 reader.step(jitted, tokens[:size], at * size).item()
         print(f"COMPILED {time.time() - begin:.1f}", flush=True)
-    read, write = clock(reader, tokens)
-    code = dict(write=fingerprint(reader.write_one))
-    codes = [fingerprint(j) for j in reader.readers.values()] or [code["write"]]
-    code |= dict(read=codes[0], short=[*codes, code["write"]])
-    short = clock(reader, tokens[:SHORT])[0]
-    result = dict(chunk=chunk, read=read, short=short, write=write, code=code)
-    result["memory_gb"] = round(GlobalCounters.mem_used / 1e9, 3)  # weights, state and kernels' own
-    if lengths:
-        result["lengths"] = {n: clock(reader, tokens[:n], 3)[0] for n in lengths}
-    print("RESULT " + json.dumps(result))
+    for _ in sys.stdin if wait else [None]:
+        read, write = clock(reader, tokens)
+        code = dict(write=fingerprint(reader.write_one))
+        codes = [fingerprint(j) for j in reader.readers.values()] or [code["write"]]
+        code |= dict(read=codes[0], short=[*codes, code["write"]])
+        short = clock(reader, tokens[:SHORT])[0]
+        result = dict(chunk=chunk, read=read, short=short, write=write, code=code)
+        result["memory_gb"] = round(GlobalCounters.mem_used / 1e9, 3)  # with state and kernels' own
+        if lengths:
+            result["lengths"] = {n: clock(reader, tokens[:n], 3)[0] for n in lengths}
+        print("RESULT " + json.dumps(result), flush=True)
 
 
 def try_size(device, name, chunk, passes, lengths=(), weights=None):
     """one_size in a new process, on a quiet GPU. Returns its result, or what went wrong."""
+    return try_sizes(device, name, [(chunk, passes)], lengths, weights)[0]
+
+
+def try_sizes(device, name, jobs, lengths=(), weights=None):
+    """try_size for a list of (chunk, passes), TOGETHER at a time.
+
+    They compile side by side, which is most of the work and only needs the processor. Then each is
+    timed alone, while the others wait. Compiling next to a timing would make it up to 8% slower.
+    The first one of a pair is still a few percent slower than a model that is by itself, so this is
+    for finding the best chunk size, and not for deciding which version is faster.
+    """
     import improve
 
-    return improve.undisturbed(lambda: run_size(device, name, chunk, passes, lengths, weights))
+    found = []
+    for at in range(0, len(jobs), TOGETHER):
+        group = jobs[at : at + TOGETHER]
+        starts = [Start(device, name, *job, lengths, weights, len(group)) for job in group]
+        try:
+            problems = [start.compile() for start in starts]
+            for start, problem in zip(starts, problems, strict=True):
+                found.append(problem or improve.undisturbed(start.time))
+        finally:
+            for start in starts:
+                start.end()
+    return found
 
 
 def so_far(output):
@@ -231,41 +256,81 @@ def so_far(output):
     return os.pread(output.fileno(), os.fstat(output.fileno()).st_size, 0).decode(errors="replace")
 
 
-def run_size(device, name, chunk, passes, lengths=(), weights=None):
-    command = [sys.executable, __file__, name, "--chunk", str(chunk)]
-    command += ["--lengths", *map(str, lengths)] if lengths else []
-    command += ["--speed", "--weights", str(weights)] if weights else []
-    command += ["--passes", str(passes)] if passes else ["--plain"]
-    env = os.environ | {"DEV": device, "TUPLE_ORDER": "0"}  # else Python gives up on big kernels
-    with tempfile.TemporaryFile("w+", encoding="utf-8") as output:
-        process = subprocess.Popen(command, env=env, stdout=output, stderr=output)
-        end, built, compiled, text = time.time() + 120, None, None, ""  # 120 to make the weights
-        while process.poll() is None:
-            time.sleep(0.5)
-            text = so_far(output)
-            if not built and "BUILT" in text:
-                built, end = True, time.time() + COMPILE
-            if not compiled and "COMPILED" in text:
-                compiled, end = True, time.time() + 300
+class Start:
+    """A new process that compiles a model, and times it each time we ask."""
+
+    def __init__(self, device, name, chunk, passes, lengths, weights, others):
+        command = [sys.executable, __file__, name, "--chunk", str(chunk), "--wait"]
+        command += ["--lengths", *map(str, lengths)] if lengths else []
+        command += ["--speed", "--weights", str(weights)] if weights else []
+        command += ["--passes", str(passes)] if passes else ["--plain"]
+        env = os.environ | {
+            "DEV": device,
+            "TUPLE_ORDER": "0",
+        }  # else Python gives up on big kernels
+        self.limit = COMPILE if others == 1 else COMPILE * 1.5  # they slow each other down a bit
+        self.output = tempfile.TemporaryFile("w+", encoding="utf-8")  # noqa: SIM115
+        self.process = subprocess.Popen(
+            command, env=env, stdin=subprocess.PIPE, stdout=self.output, stderr=self.output
+        )
+        self.began = time.time()
+
+    def lines(self, word):
+        return [x for x in so_far(self.output).splitlines() if x.startswith(word)]
+
+    def wait_for(self, word, count, seconds):
+        """Waits for so many lines that start with a word. Returns "late", "crashed" or None."""
+        end = time.time() + seconds
+        while len(self.lines(word)) < count:
+            if self.process.poll() is not None:
+                return None if len(self.lines(word)) >= count else "crashed"
             if time.time() > end:
-                process.kill()
-                process.wait()
-                return "too slow to run" if compiled else f"not compiled after {COMPILE} seconds"
-        lines = so_far(output).splitlines()
-    found = [json.loads(x[7:]) for x in lines if x.startswith("RESULT ")]
-    if not found:
-        return "crashed: " + " ".join(x for x in lines[-3:] if not x.startswith("compiling"))[-300:]
-    found[0]["compile_seconds"] = [float(x[9:]) for x in lines if x.startswith("COMPILED ")][0]
-    return found[0]
+                return "late"
+            time.sleep(0.2)
+        return None
+
+    def crash(self):
+        lines = so_far(self.output).splitlines()[-3:]
+        return "crashed: " + " ".join(x for x in lines if not x.startswith("compiling"))[-300:]
+
+    def compile(self):
+        """Returns what went wrong, or None."""
+        problem = self.wait_for("BUILT", 1, self.began + 120 - time.time())  # to make the weights
+        problem = problem or self.wait_for("COMPILED ", 1, self.limit)
+        if problem == "late":
+            self.end()
+            return f"not compiled after {self.limit:.0f} seconds"
+        return self.crash() if problem else None
+
+    def time(self):
+        count = len(self.lines("RESULT ")) + 1
+        try:
+            self.process.stdin.write(b"go\n")
+            self.process.stdin.flush()
+        except OSError:
+            return self.crash()
+        if problem := self.wait_for("RESULT ", count, 300):
+            self.end()
+            return "too slow to run" if problem == "late" else self.crash()
+        result = json.loads(self.lines("RESULT ")[-1].removeprefix("RESULT "))
+        result["compile_seconds"] = float(self.lines("COMPILED ")[0].split()[1])
+        return result
+
+    def end(self):
+        self.process.kill()
+        self.process.wait()
 
 
 def every_size(device, name, passes, chunks=CHUNKS):
     """{chunk size: result}. Stops at the first one that doesn't compile in time."""
-    found = {}
-    for chunk in chunks:
-        found[chunk] = try_size(device, name, chunk, passes)
-        if isinstance(found[chunk], str):
-            break
+    found, most = {}, TOGETHER if passes else 1  # plain tinygrad soon takes too long to compile
+    for at in range(0, len(chunks), most):
+        some = chunks[at : at + most]
+        results = try_sizes(device, name, [(chunk, passes) for chunk in some])
+        for chunk, result in zip(some, results, strict=True):
+            found[chunk] = result
+            if isinstance(result, str):
+                return found
     return found
 
 
@@ -515,15 +580,15 @@ def main():
     )
     parser.add_argument("--weights", type=Path, help="a .gguf file, to compare the text it writes")
     parser.add_argument("--speed", action="store_true", help="with --weights: only time it")
+    parser.add_argument("--wait", action="store_true", help="with --chunk: time it when told to")
     a = parser.parse_args()
     passes = None if a.plain else a.passes
     if a.weights and not a.speed:
         return same_text(a.weights, a.chunk or 16, compiler.saved(passes) if passes else [])
     if a.chunk:
         with contextlib.suppress(KeyboardInterrupt):
-            one_size(
-                a.model, a.chunk, compiler.saved(passes) if passes else [], a.lengths, a.weights
-            )
+            loaded = compiler.saved(passes) if passes else []
+            one_size(a.model, a.chunk, loaded, a.lengths, a.weights, a.wait)
         return
     sizes = every_size(os.environ["DEV"], a.model, passes, [1, *CHUNKS])
     print(show_sizes(sizes))

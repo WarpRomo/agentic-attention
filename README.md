@@ -20,31 +20,41 @@ flowchart TB
     class D ours
 ```
 
-**One loop, different kinds of chip.** Each chip gets the passes that suit it:
+**Each chip gets the passes that suit it:**
 
 | Chip | What works today |
 |---|---|
 | **GPU** (NVIDIA and Intel) | Agents improve the passes. More than 2x faster than plain tinygrad on programs they never saw |
-| **NPU** (Intel) | Runs a language model. Two passes make reading 16 tokens 1.7x faster on the chip, and one token 6% |
+| **NPU** (Intel) | Runs a language model, with two passes of its own |
 | **CPU** | Programs compile and run after a [small setup step](docs/SETUP.md). The passes target GPUs and the NPU |
 
+## What you can use it for
+
+- **Speed up attention in your own tinygrad program,** on an NVIDIA or Intel GPU, with [two lines of Python](docs/SETUP.md#in-your-own-tinygrad-program).
+- **Make a whole model faster.** On an RTX 5060, Qwen3.5-0.8B reads 1,000 tokens 11.8x as fast as in plain tinygrad.
+- **Run a language model on an Intel NPU:** [Qwen3.5-0.8B with its real weights](docs/EVALUATION.md#a-language-model-on-the-npu).
+- **See where the time goes.** [build.py](build.py) times every kernel of an attention function, ours or your own.
+- **Let an agent look for a new pass,** for attention programs or a whole model. [How to start one](#try-it)
+- **Let an agent try to break a pass.** With [breaker.py](breaker.py), agents found wrong answers and crashes that our checks had missed.
+
 ## Results
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="results/model-dark.svg">
+  <img alt="Reading 1,000 tokens: 232 tokens per second in plain tinygrad, 2,741 with our passes. Writing: 45 and 96." src="results/model-light.svg" width="600">
+</picture>
 
 **A whole model.** Qwen3.5-0.8B with its real weights, on an RTX 5060 laptop GPU, in tokens per second:
 
 | | Plain tinygrad | With the agents' passes | llama.cpp |
 |---|---|---|---|
-| Reading 1,024 tokens | 231 | 4,045 (17.5x) | 11,484 |
-| Reading 1,000 tokens | 228 | 3,080 (13.5x) | 10,966 |
-| Reading 100 tokens | 213 | 1,450 (6.8x) | 10,413 |
-| Writing 32 tokens | 44 | 101 (2.3x) | 165 |
+| Reading 1,024 tokens | 236 | 3,453 (14.7x) | 11,484 |
+| Reading 1,000 tokens | 232 | 2,741 (11.8x) | 10,966 |
+| Reading 100 tokens | 216 | 1,349 (6.2x) | 10,413 |
+| Writing 32 tokens | 45 | 96 (2.2x) | 165 |
 
 llama.cpp, a program tuned by hand for language models, is still clearly faster. Short prompts gain less, because the last few
-tokens of a prompt go in one at a time. Plain tinygrad reads 16 tokens at once here, which is its best setting, and ours reads 128.
-
-The chart shows the model after each of the first seven rounds, with random weights:
-
-![Tokens per second after each round, and what was sent back](results/qwen.svg)
+tokens of a prompt go in one at a time. [How the speed grew round by round](docs/DESIGN.md)
 
 **Single attention programs.** Average speedup on 9 programs that no agent worked on, with 4 new kinds of attention and 5 new sizes:
 
@@ -55,11 +65,10 @@ The chart shows the model after each of the first seven rounds, with random weig
 
 On NVIDIA, PyTorch is faster on 6 of the 9.
 
-**Intel NPU.** Two passes cut the time on the chip for 16 tokens of the same model from 278 to 162 ms. With
-the model's memory copied between steps, 16 tokens take about 0.7 s.
+**Intel NPU.** Two passes cut the time on the chip for 16 tokens of the same model from 278 to 162 ms (1.7x). With
+the model's memory copied between steps, 16 tokens take about 0.7 s. [NPU results](docs/EVALUATION.md#the-rounds-on-an-intel-npu)
 
-The model numbers are medians of five fresh starts, the program numbers of ten. [All results, and how they were
-measured](docs/EVALUATION.md)
+[All results, and how they were measured](docs/EVALUATION.md)
 
 ## How a round works
 
@@ -83,20 +92,24 @@ Agents only work on the passes. There are 14. Compiling a program later needs no
 **Lanes share a row.** GPU threads, or lanes, run in teams. tinygrad gave each lane its own row to add up, so a team read from many
 distant places. Now neighbouring lanes read neighbouring numbers in the same row, which the GPU can load together.
 
-![Lanes reading separate rows, then sharing one row](results/idea-neighbours.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="results/idea-neighbours-dark.svg">
+  <img alt="Lanes reading separate rows, then sharing one row" src="results/idea-neighbours-light.svg" width="600">
+</picture>
 
 **Never store the scores.** Attention first works out a large table of scores. This pass uses each block of scores right away, so the
 table never has to go out to slow memory and back. That's the idea behind [Flash Attention](https://arxiv.org/abs/2205.14135).
 
-![All scores stored, then one block at a time](results/idea-one-kernel.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="results/idea-one-kernel-dark.svg">
+  <img alt="All scores stored, then one block at a time" src="results/idea-one-kernel-light.svg" width="600">
+</picture>
 
 The pictures are simplified. [Every idea, kept or not](docs/IDEAS.md)
 
 ## Design choices
 
 - **Agents edit the compiler, not single kernels.** One pass applies to every program it matches, also to new ones.
-- **Tests, not proofs.** An agent can write any rewrite in Python, but a wrong pass can still slip through.
-- **Several fresh starts.** The same code can run several percent faster or slower each time a program starts.
 - **Held-out programs.** The final numbers come from programs the agents never see.
 
 ## Try it
@@ -110,21 +123,20 @@ pip install -r requirements.txt
 python build.py causal --chip nvidia     # or --chip intel
 ```
 
-This compiles an attention program, shows the time of each kernel and saves the GPU code in `out/`.
+This compiles an attention program, times it and saves the GPU code in `out/`.
 
 **To let an agent improve the passes,** open the repo in Claude Code and ask it to improve the passes. It follows
-[these instructions](.claude/skills/improve-passes/SKILL.md). A round takes 150,000 to 340,000 tokens as Claude Code counts them, and up to
-1.35 million by the agents' own logs.
+[these instructions](.claude/skills/improve-passes/SKILL.md). A round can take up to 1.35 million
+tokens ([every round](docs/EVALUATION.md#the-rounds-on-qwen)).
 
 ## Limitations
 
-- **Known faults:** with very unusual numbers or programs, three passes can give wrong answers or crash.
-  [Which ones, and how to avoid them](docs/PASSES.md#the-passes)
+- **Less exact in rare cases:** on NVIDIA, one pass keeps fewer digits of numbers that are far larger than the rest. That shows if they
+  cancel each other out. [Examples](docs/PASSES.md#the-passes)
 - **Slower with a KV cache:** adding several tokens at once is 1.7 to 9 times slower than plain tinygrad on the Intel GPU, and one token is
   up to 1.7 times slower on NVIDIA when the cache is nearly full. [Cause and way around it](docs/PASSES.md#slower-with-a-kv-cache)
-- **Two laptop GPUs tested.** A new kind of GPU needs its own passes. On Intel's NPU, copying the
-  model's memory takes longer than the computing. [NPU results](docs/EVALUATION.md#the-rounds-on-an-intel-npu)
-- **Tested, not proven correct.**
+- **Two laptop GPUs tested.** A new kind of GPU needs its own passes.
+- **Tested, not proven correct.** A wrong pass can still slip through.
 
 ## More
 

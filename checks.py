@@ -9,9 +9,13 @@ Every answer is compared with the exact one, worked out in 32 bits, and with pla
   or plain tinygrad's. They only disagree when 16 bits overflow, and then the exact one is fine too.
 - The numbers have to be about as close to the exact answer as plain tinygrad's are, both at worst
   and typically.
+
+For programs in 32 bits, plain tinygrad's own answer counts as the exact one. With very large
+numbers it can be off itself. Then we work out the exact one in 64 bits, if the chip has them.
 """
 
 import argparse
+import contextlib
 import importlib
 import os
 import random
@@ -25,6 +29,9 @@ from pathlib import Path
 
 import numpy as np
 from tinygrad import Device, Tensor, UOp, dtypes
+from tinygrad.helpers import Context
+from tinygrad.renderer.ptx import asm_for_op
+from tinygrad.uop.ops import Ops
 
 import compiler
 import models
@@ -32,16 +39,7 @@ import programs
 from measure import answer
 from programs import inputs
 
-KINDS = [
-    "normal",
-    "large",
-    "huge",
-    "infinity",
-    "nan",
-    "zeros",
-    "infinity in v",
-    "nan in v",
-]
+KINDS = ["normal", "large", "huge", "infinity", "nan", "zeros", "infinity in v", "nan in v"]
 
 
 def kinds(x):
@@ -70,14 +68,8 @@ def wrong(ours, plain, exact):
     if not both.any():
         return None
     # 16 bits always round a bit, so allow a little more than plain tinygrad's error.
-    for name, size in (
-        ("at worst", lambda x: np.abs(x).max(initial=0)),
-        ("typically", typical),
-    ):
-        error, plain_error = (
-            size(ours[both] - exact[both]),
-            size(plain[fine] - exact[fine]),
-        )
+    for name, size in (("at worst", lambda x: np.abs(x).max(initial=0)), ("typically", typical)):
+        error, plain_error = (size(ours[both] - exact[both]), size(plain[fine] - exact[fine]))
         if error > 1.5 * plain_error + 1e-3 * size(exact[both]) + 1e-3:
             return f"{name} off by {error:.3g}, and plain tinygrad by {plain_error:.3g}"
     return None
@@ -96,7 +88,8 @@ def compare(fn, make, passes, noisy=False):
     rows = getattr(fn, "by_row", False)
     problem = judge(fn, make, passes, range(4 if noisy else 1), rows)
     if problem and noisy and "off by" in problem:
-        problem = judge(fn, make, passes, range(4, 68))
+        full = Device.DEFAULT == "CUDA" and all(a.dtype != dtypes.half for a in make(4))
+        problem = judge(fn, make, passes, range(4, 68), exact_bits=64 if full else 32)
     return problem
 
 
@@ -121,6 +114,36 @@ def widened(x, bits=32):
     return x
 
 
+@contextlib.contextmanager
+def in_64_bits():
+    """tinygrad writes an approximate 64-bit division and root for NVIDIA, which don't exist there.
+    This writes the exact ones, and works out exponentials step by step."""
+    plain = dict(asm_for_op)
+    for op, name in ((Ops.RECIP, "rcp"), (Ops.SQRT, "sqrt")):
+
+        def exact(to, x, dtype, kind, op=op, name=name):
+            return f"{name}.rn.f64 {to}, {x};" if kind == "f64" else plain[op](to, x, dtype, kind)
+
+        asm_for_op[op] = exact
+    try:
+        # In this process and not from the cache on disk, or it may get tinygrad's own after all
+        with Context(TRANSCENDENTAL=2, PARALLEL=0, CACHELEVEL=0):
+            yield
+    finally:
+        asm_for_op.update(plain)
+
+
+def too_often(ours, plain, exact):
+    """Rounding makes a few draws far off, and a fault most of them. So look at the middle draw."""
+    at_worst = [
+        [np.abs(x - e).max() for x, e in zip(all_, exact, strict=True)] for all_ in (ours, plain)
+    ]
+    error, plain_error = (float(np.median(x)) for x in at_worst)
+    if error > 3 * plain_error + 1e-6 * typical(np.concatenate(exact)):
+        return f"in most draws off by {error:.3g} or more, and plain tinygrad by {plain_error:.3g}"
+    return None
+
+
 def judge(fn, make, passes, draws, by_row=False, exact_bits=32):
     """What is wrong with the answers for these draws together, or None. by_row is for programs
     with one answer: it also looks at every row of it. In 32 bits, the exact answer of a 32-bit
@@ -131,7 +154,8 @@ def judge(fn, make, passes, draws, by_row=False, exact_bits=32):
         wide = [widened(a, exact_bits) for a in args]
         try:
             plain.append(answer(fn, args))
-            exact.append(answer(fn, wide))
+            with in_64_bits() if exact_bits == 64 else contextlib.nullcontext():
+                exact.append(answer(fn, wide))
         except Exception as problem:
             raise PlainCrashed(f"{type(problem).__name__}: {str(problem)[-300:]}") from problem
         with compiler.use(passes, strict=True):
@@ -139,7 +163,11 @@ def judge(fn, make, passes, draws, by_row=False, exact_bits=32):
             if by_row and isinstance(out := fn(*args), Tensor) and out.ndim:
                 length = out.shape[-1]
     found = [np.concatenate(x) for x in (ours, plain, exact)]
-    return wrong(*found) or (wrong_row(*found, length) if length else None)
+    if problem := wrong(*found):
+        return problem
+    if exact_bits == 64 and len(draws) > 1 and np.isfinite(found).all():
+        return too_often(ours, plain, exact)
+    return wrong_row(*found, length) if length else None
 
 
 NOISY = ("large", "huge")
@@ -302,6 +330,30 @@ def layer_after_norm(x, weights):
     return (x * (x.square().mean(-1, keepdim=True) + 1e-6).rsqrt()) @ weights.transpose(-1, -2)
 
 
+IGNORED = {  # how large, and which numbers of a token
+    "one ignored": (1e6, lambda i: i == 3),
+    "one enormous": (1e12, lambda i: i == 3),
+    "half ignored": (1e6, lambda i: i % 2 == 0),
+    "most ignored": (1e6, lambda i: i % 8 != 5),
+}
+
+
+def gated_layer(x, weights, gate):
+    """A layer whose products have a third factor, for example a gate per number or per token."""
+    return (x.unsqueeze(-2) * weights * gate).sum(-1)
+
+
+def gated_inputs(tokens, size, out, per_token, large, draw):
+    """With large numbers, x * gate is too large for 32 bits, and x * weights * gate isn't. A pass
+    that multiplies in another order makes every answer NaN or infinite."""
+    x, w = layer_inputs(tokens, size, out, "normal", draw)
+    pick = np.random.default_rng([draw, 2])
+    gate = np.abs(pick.normal(size=(1, tokens, 1, 1) if per_token else (size,))) + 1
+    if large:
+        x, w, gate = (x * 1e20).realize(), (w * 0.02).realize(), gate * 1e19
+    return [x, w, Tensor(gate.astype("f4")).realize()]
+
+
 def layer_inputs(tokens, size, out, kind, draw):
     x = np.random.default_rng([draw, 0]).normal(size=(1, tokens, size))
     w = np.random.default_rng([draw, 1]).normal(size=(out, size)) * 0.05
@@ -309,6 +361,12 @@ def layer_inputs(tokens, size, out, kind, draw):
         x *= 10.0 ** np.linspace(-20, 30, tokens)[None, :, None]
     elif kind == "one large number":
         x[:, :, 3] = 1e5
+    elif kind in IGNORED:
+        # The weights skip the large numbers, so the answer is made of the others alone. A pass that
+        # scales a token by a large number can round those away without anybody noticing.
+        size_of_large, skipped = IGNORED[kind]
+        x[:, :, skipped(np.arange(size))] = size_of_large
+        w[:, skipped(np.arange(size))] = 0
     elif kind == "sums overflow":
         x[:, -2:] = 3e38
         w = np.abs(w)
@@ -327,6 +385,7 @@ LAYER = [
     "normal",
     "every size",
     "one large number",
+    *IGNORED,
     "sums overflow",
     "infinity",
     "nan",
@@ -371,6 +430,53 @@ def all_one_sign(draw):
     return [(x.abs() + 0.01).cast(dtypes.half).realize() for x in (q, k)] + rest
 
 
+def second_look(needs_answers):
+    """A recurrent memory is overwritten, and something still needs what was in it before. If that
+    also needs the answers, one kernel can't both give the answers and overwrite the memory."""
+
+    def fn(q, k, v, state):
+        state = (state + 0).contiguous().realize()  # our own copy, because we write into it
+        memory, found = state, []
+        for t in range(q.shape[2]):
+            key = k[:, :, t].unsqueeze(-2)
+            wrong = v[:, :, t].unsqueeze(-1) - (memory * key).sum(-1, keepdim=True)
+            memory = memory * 0.9 + wrong * key * 0.1
+            found.append((memory * q[:, :, t].unsqueeze(-2)).sum(-1))
+        out = Tensor.stack(*found, dim=2).contiguous()
+        second = ((out if needs_answers else q) @ state.transpose(-1, -2)).contiguous()
+        state.assign(memory)
+        return second, out, state
+
+    return fn
+
+
+def one_place(which):
+    """All tokens' queries, keys or values use one place in memory, which each token overwrites. One
+    kernel for several tokens would need that place as it was at different times."""
+
+    def fn(q, k, v, state):
+        given, memory, found = [q, k, v], state, []
+        place = given[which][:, :, :1].contiguous().realize()
+        for t in range(q.shape[2]):
+            now = [x[:, :, t : t + 1] for x in given]
+            if t:
+                place.assign(now[which])
+            now[which] = place
+            query, key, value = now
+            wrong = value.squeeze(2).unsqueeze(-1) - (memory * key).sum(-1, keepdim=True)
+            memory = memory * 0.9 + wrong * key * 0.1
+            found.append((memory * query).sum(-1).contiguous())
+        return (*found, memory.contiguous())
+
+    return fn
+
+
+def memory_inputs(tokens, draw):
+    pick = np.random.default_rng(draw)
+    shapes = [(1, 2, tokens, 32)] * 3 + [(1, 2, 32, 32)]  # q, k, v and the memory
+    return [Tensor(pick.normal(size=s).astype("f4") * 0.3).realize() for s in shapes]
+
+
 def over_an_input(which):
     """The answer goes into the memory that the queries, keys or values are read from."""
 
@@ -403,10 +509,7 @@ def random_program(seed):
     dim = pick.choice([16, 32, 48, 64, 128, pick.randint(1, 100)])
     kv_heads = pick.choice([h for h in (1, 2, 3) if heads % h == 0])
     kv_heads = kv_heads if fn is programs.grouped_query else heads
-    kind, dtype = (
-        pick.choice(["normal", *KINDS]),
-        pick.choice([dtypes.half] * 3 + [dtypes.float]),
-    )
+    kind, dtype = (pick.choice(["normal", *KINDS]), pick.choice([dtypes.half] * 3 + [dtypes.float]))
     mask = pick.choice(MASKS) if fn is attend else None
     shapes = [(batch, heads, queries, dim)] + [(batch, kv_heads, keys, dim)] * 2
 
@@ -427,12 +530,7 @@ def everything(suite, randoms=40, seed=0):
     """Yields (name, function, a function that makes its inputs, is rounding noisy)."""
     for name, (fn, shapes) in suite.items():
         for bits, dtype in (("16", dtypes.half), ("32", dtypes.float)):
-            yield (
-                f"{name}, {bits} bits",
-                fn,
-                lambda _, s=shapes, d=dtype: inputs(s, d),
-                False,
-            )
+            yield (f"{name}, {bits} bits", fn, lambda _, s=shapes, d=dtype: inputs(s, d), False)
     for name, (fn, shapes) in programs.EDGES.items():
         for kind in KINDS:
 
@@ -453,10 +551,7 @@ def everything(suite, randoms=40, seed=0):
         for kind in MASKS:
 
             def with_mask(draw, s=shapes, k=kind, z=(batch, 2, queries, keys)):
-                return [
-                    *tensors(s, seed=draw),
-                    mask_from_memory(k, *z, dtypes.half, draw),
-                ]
+                return [*tensors(s, seed=draw), mask_from_memory(k, *z, dtypes.half, draw)]
 
             yield f"mask from memory ({kind}), {size}", attend, with_mask, False
     for fn, places in MOVING.items():
@@ -473,15 +568,10 @@ def everything(suite, randoms=40, seed=0):
         makes = partial(table_inputs, sizes, now)
         yield f"{text}, now {now}", partial(programs.cached, now=now), makes, False
     for fn in (partly_changed, partly_changed_in_memory):
-        yield (
-            fn.__name__,
-            fn,
-            lambda draw: tensors([(1, 2, 64, 32)] * 3, seed=draw),
-            False,
-        )
+        yield (fn.__name__, fn, lambda draw: tensors([(1, 2, 64, 32)] * 3, seed=draw), False)
     yield "a mask that hides the first block", programs.all_masked, first_block, False
     long = programs.recurrent(1, 2, 256, 32, 32)
-    yield "256 tokens of recurrent memory", long_memory, lambda d: tensors(long, seed=d), False
+    yield ("256 tokens of recurrent memory", long_memory, lambda d: tensors(long, seed=d), False)
     # As many tokens as numbers per key and value, so queries and keys look like the memory table.
     square = programs.recurrent(1, 2, 32, 32, 32)
     text = "32 tokens of recurrent memory, 32 numbers each"
@@ -495,14 +585,34 @@ def everything(suite, randoms=40, seed=0):
         for kind in LAYER:
             text = "a layer with {} tokens, {} numbers in and {} out".format(*sizes)
             yield f"{text}, {kind}", layer, partial(layer_inputs, *sizes, kind), False
+    for sizes in ((64, 128, 96), (128, 256, 512)):
+        for per_token, large in ((False, False), (False, True), (True, False), (True, True)):
+            text = "a layer with {} tokens, {} numbers in and {} out".format(*sizes)
+            text += f", and a gate per {'token' if per_token else 'number'}"
+            make = partial(gated_inputs, *sizes, per_token, large)
+            yield (
+                text + (", products too large halfway" if large else ""),
+                gated_layer,
+                make,
+                False,
+            )
     for sizes in NORM_SIZES:  # large ones too, because passes plan those differently
         for kind in ("normal", "infinity", "nan", "zeros"):
             text = "a norm and a layer with {} tokens, {} numbers in and {} out".format(*sizes)
-            yield f"{text}, {kind}", layer_after_norm, partial(layer_inputs, *sizes, kind), False
+            yield (f"{text}, {kind}", layer_after_norm, partial(layer_inputs, *sizes, kind), False)
+    for tokens in (1, 4, 16):
+        for needs in (True, False):
+            text = f"the old memory is read after it's overwritten, {tokens} tokens"
+            text += ", together with the answers" if needs else ""
+            yield text, second_look(needs), partial(memory_inputs, tokens), False
+    for which, name in enumerate(("queries", "keys", "values")):
+        for tokens in (2, 4):
+            text = f"all tokens' {name} use one place in memory, {tokens} tokens"
+            yield text, one_place(which), partial(memory_inputs, tokens), False
     yield "a weight below 2 ** -14, infinity in v", programs.normal, tiny_weight, False
     # Each weight is small here. An accepted pass once lost those below 2 ** -14, an error of 1%.
     long_text = [(1, 2, 64, 32), (1, 2, 2048, 32), (1, 2, 2048, 32)]
-    yield "2,048 keys", programs.normal, lambda draw: tensors(long_text, seed=draw), False
+    yield ("2,048 keys", programs.normal, lambda draw: tensors(long_text, seed=draw), False)
     middle = programs.sliding_window, tiny_weight_in_the_middle, False
     yield "a weight below 2 ** -14 in a sliding window, infinity in v", *middle
     yield "infinity in the same place of k and v", programs.normal, no_weight, False
@@ -522,14 +632,7 @@ def everything(suite, randoms=40, seed=0):
         yield f"random program {i} ({text})", *rest
 
 
-UNEVEN = [
-    (3, 64, 64),
-    (1, 64, 48),
-    (2, 48, 80),
-    (2, 61, 125),
-    (1, 250, 101),
-    (1, 16, 16),
-]
+UNEVEN = [(3, 64, 64), (1, 64, 48), (2, 48, 80), (2, 61, 125), (1, 250, 101), (1, 16, 16)]
 
 
 def run(suite, passes, randoms=40, seed=0, part=1, parts=1):
@@ -559,24 +662,14 @@ def in_parallel(device, passes, randoms, seed, parts=4, held_out=False, enough=N
 
     With enough=8 it stops once that many are wrong.
     """
-    command = [
-        sys.executable,
-        __file__,
-        "--passes",
-        str(passes),
-        "--random",
-        str(randoms),
-    ]
+    command = [sys.executable, __file__, "--passes", str(passes), "--random", str(randoms)]
     command += ["--seed", str(seed)] + ["--held-out"] * held_out
     env, started = os.environ | {"DEV": device}, []
     for part in range(1, parts + 1):
         # Into a file, because a full pipe would make the process wait.
         output = tempfile.TemporaryFile("w+", encoding="utf-8")  # noqa: SIM115
         process = subprocess.Popen(
-            [*command, "--part", f"{part}/{parts}"],
-            env=env,
-            stdout=output,
-            stderr=output,
+            [*command, "--part", f"{part}/{parts}"], env=env, stdout=output, stderr=output
         )
         started.append((process, output))
     count, problems, end, stopped = 0, [], time.time() + 300 + 5 * randoms, False

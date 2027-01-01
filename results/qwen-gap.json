@@ -3,20 +3,22 @@
  "family": null,
  "agent": "harness",
  "limits": {
-  "rounds": 12,
+  "rounds": 10,
   "max_tokens": 5000000,
   "minutes": 180.0,
   "patience": 2
  },
- "stopped": "not stopped: these are the first 4 rounds, and later ones aren't published yet",
- "finished": "2026-12-31 10:51:26 -0800",
+ "stopped": "10 rounds done",
+ "finished": "2026-12-31 23:54:03 -0800",
  "total": {
-  "rounds": 4,
-  "rounds_accepted": 4,
-  "tries": 4,
-  "tries_accepted": 4,
-  "sent_back": {},
-  "tokens": 840333,
+  "rounds": 10,
+  "rounds_accepted": 10,
+  "tries": 11,
+  "tries_accepted": 10,
+  "sent_back": {
+   "slower": 1
+  },
+  "tokens": 1813583,
   "cache_reads": 0,
   "dollars_estimate": 0.0,
   "tokens_exact": null
@@ -30,6 +32,30 @@
   {
    "time": "2026-12-31 10:18:00 -0800",
    "what": "added a check with as many tokens as numbers per key, which the agent of round 3 found missing, and unfinished work in not-accepted/ now goes to the next agent"
+  },
+  {
+   "time": "2026-12-31 11:03:59 -0800",
+   "what": "the rules in the prompt now say plainly that improve.py is off limits too, because two agents searched it, and allow simple commands to edit and compare files"
+  },
+  {
+   "time": "2026-12-31 13:09:28 -0800",
+   "what": "read the pass accepted in round 5 and found that it silently loses small numbers next to a very large one that the weights skip. Added two checks for that. The loop now rechecks its passes when the checks change, and asks for a repair first"
+  },
+  {
+   "time": "2026-12-31 13:46:53 -0800",
+   "what": "tested the gap that the agent of round 6 named itself. It is real, so there are two more checks: large numbers that the weights skip at every other place, and at 7 of 8. The accepted repair fails them"
+  },
+  {
+   "time": "2026-12-31 13:48:27 -0800",
+   "what": "the two checks from the step before had not been added, because of a failed edit, so round 7 started as an ordinary round. Its agent was stopped after about a minute, before any hand-in, and the round does not count. The checks are in now"
+  },
+  {
+   "time": "2026-12-31 19:28:46 -0800",
+   "what": "two agents that only look for wrong answers found an overflow in two_halves and a crash in recurrent. Added checks for both, with variations, and copied the newest loop code: a second practice model, turns on the GPU and a better wait for a quiet GPU"
+  },
+  {
+   "time": "2026-12-31 22:25:00 -0800",
+   "what": "Added a check for the second crash that the breaking agent found in recurrent: one place in memory for all queries, keys or values. The repair in round 9 did not know about it and does not fix it."
   }
  ],
  "broken_at_start": {},
@@ -721,6 +747,1230 @@
    "model_after": {
     "read": 4213.8,
     "short": 1173.3,
+    "write": 97.8
+   }
+  },
+  {
+   "round": 5,
+   "target": "qwen3.5-0.8b",
+   "why": "reads 4213.8 and writes 97.8 tokens per second",
+   "accepted": true,
+   "kind": "accepted",
+   "reason": "Accepted.\nCUDA normal                      0.82 ms -> 0.82 ms  1.000x\nCUDA normal-small-heads          0.85 ms -> 0.85 ms  1.000x\nCUDA causal                      0.64 ms -> 0.64 ms  1.000x\nCUDA sliding-window              0.35 ms -> 0.35 ms  1.000x\nCUDA grouped-query               0.82 ms -> 0.82 ms  1.000x\nCUDA linear                      0.47 ms -> 0.47 ms  1.000x\nCUDA gated-deltanet-token        0.23 ms -> 0.23 ms  1.000x\nCUDA causal-1000-tokens          0.89 ms -> 0.89 ms  1.000x\nCUDA reading 1024 tokens       240.47 ms -> 223.97 ms  1.074x\nCUDA reading 120 tokens        106.27 ms -> 105.34 ms  1.009x\nCUDA writing 32                311.23 ms -> 311.23 ms  1.000x",
+   "idea": "Guess each token's scale from 64 numbers instead of reading all twice.",
+   "kept": "handoff-05/try-2",
+   "over_plain": 4.8865,
+   "gain": 1.0,
+   "model_result": {
+    "ms": {
+     "read": {
+      "before": 240.474,
+      "after": 223.966,
+      "plain": 4326.115
+     },
+     "short": {
+      "before": 106.269,
+      "after": 105.338,
+      "plain": 616.823
+     },
+     "write": {
+      "before": 311.23,
+      "after": 311.23,
+      "plain": 714.764
+     }
+    },
+    "sizes": {
+     "16": {
+      "chunk": 16,
+      "read": 848.0853639994166,
+      "short": 149.71324100042693,
+      "write": 308.66528899787227,
+      "code": {
+       "write": "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834",
+       "read": "19e71cefd0cb8cfffec4afe653e0e43e4eb150032e84ee1943e755568c206391",
+       "short": [
+        "19e71cefd0cb8cfffec4afe653e0e43e4eb150032e84ee1943e755568c206391",
+        "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834"
+       ]
+      },
+      "memory_gb": 1.563,
+      "compile_seconds": 9.8
+     },
+     "32": {
+      "chunk": 32,
+      "read": 546.6740900010336,
+      "short": 116.76332300703507,
+      "write": 300.8082890009973,
+      "code": {
+       "write": "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834",
+       "read": "2d928df5d544041c31ff3c9fe4c7a6c6dd6a7e046c925edfdf06278e8ac8929a",
+       "short": [
+        "2d928df5d544041c31ff3c9fe4c7a6c6dd6a7e046c925edfdf06278e8ac8929a",
+        "19e71cefd0cb8cfffec4afe653e0e43e4eb150032e84ee1943e755568c206391",
+        "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834"
+       ]
+      },
+      "memory_gb": 1.572,
+      "compile_seconds": 17.5
+     },
+     "64": {
+      "chunk": 64,
+      "read": 338.1871189994854,
+      "short": 103.92312200565357,
+      "write": 317.41042300564004,
+      "code": {
+       "write": "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834",
+       "read": "64b5419bd9a79f8c38cf70edc145f13e23054714f6c79162193a661fd5ecc75a",
+       "short": [
+        "64b5419bd9a79f8c38cf70edc145f13e23054714f6c79162193a661fd5ecc75a",
+        "2d928df5d544041c31ff3c9fe4c7a6c6dd6a7e046c925edfdf06278e8ac8929a",
+        "19e71cefd0cb8cfffec4afe653e0e43e4eb150032e84ee1943e755568c206391",
+        "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834"
+       ]
+      },
+      "memory_gb": 1.586,
+      "compile_seconds": 27.2
+     },
+     "128": {
+      "chunk": 128,
+      "read": 225.4827450015,
+      "short": 106.18385999987368,
+      "write": 319.03673100168817,
+      "code": {
+       "write": "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834",
+       "read": "681ad798cc52201b5be85eefb197550b7068b2f8ce49403d02c12bdef52c1405",
+       "short": [
+        "681ad798cc52201b5be85eefb197550b7068b2f8ce49403d02c12bdef52c1405",
+        "64b5419bd9a79f8c38cf70edc145f13e23054714f6c79162193a661fd5ecc75a",
+        "2d928df5d544041c31ff3c9fe4c7a6c6dd6a7e046c925edfdf06278e8ac8929a",
+        "19e71cefd0cb8cfffec4afe653e0e43e4eb150032e84ee1943e755568c206391",
+        "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834"
+       ]
+      },
+      "memory_gb": 1.613,
+      "compile_seconds": 40.1
+     }
+    }
+   },
+   "tries": [
+    {
+     "number": 1,
+     "idea": "Guess each token's scale from 64 numbers; teams take more rows.",
+     "accepted": false,
+     "kind": "slower",
+     "reason": "Something got slower: reading 1024 tokens on CUDA: 0.960x, and the limit is 0.97x.\nCUDA normal                      0.82 ms -> 0.82 ms  1.000x\nCUDA normal-small-heads          0.85 ms -> 0.85 ms  1.000x\nCUDA causal                      0.64 ms -> 0.64 ms  1.000x\nCUDA sliding-window              0.35 ms -> 0.35 ms  1.000x\nCUDA grouped-query               0.82 ms -> 0.82 ms  1.000x\nCUDA linear                      0.50 ms -> 0.50 ms  1.000x\nCUDA gated-deltanet-token        0.23 ms -> 0.23 ms  1.000x\nCUDA causal-1000-tokens          0.86 ms -> 0.86 ms  1.000x\nCUDA reading 1024 tokens       240.78 ms -> 250.87 ms  0.960x\nCUDA reading 120 tokens        109.41 ms -> 108.06 ms  1.012x\nCUDA writing 32                312.84 ms -> 312.84 ms  1.000x",
+     "speedup": {
+      "CUDA": 1.0
+     },
+     "over_plain": {
+      "CUDA": 4.9208
+     },
+     "tokens_per_second": {
+      "read": {
+       "before": 4252.8,
+       "after": 4081.8,
+       "plain": 236.7
+      },
+      "short": {
+       "before": 1096.8,
+       "after": 1110.5,
+       "plain": 194.5
+      },
+      "write": {
+       "before": 102.3,
+       "after": 102.3,
+       "plain": 44.8
+      }
+     },
+     "checks": {
+      "first_random_program": 301234,
+      "count": {
+       "CUDA": 338
+      }
+     },
+     "time": "2026-12-31 12:21:06 -0800"
+    },
+    {
+     "number": 2,
+     "idea": "Guess each token's scale from 64 numbers instead of reading all twice.",
+     "accepted": true,
+     "kind": "accepted",
+     "reason": "Accepted.\nCUDA normal                      0.82 ms -> 0.82 ms  1.000x\nCUDA normal-small-heads          0.85 ms -> 0.85 ms  1.000x\nCUDA causal                      0.64 ms -> 0.64 ms  1.000x\nCUDA sliding-window              0.35 ms -> 0.35 ms  1.000x\nCUDA grouped-query               0.82 ms -> 0.82 ms  1.000x\nCUDA linear                      0.47 ms -> 0.47 ms  1.000x\nCUDA gated-deltanet-token        0.23 ms -> 0.23 ms  1.000x\nCUDA causal-1000-tokens          0.89 ms -> 0.89 ms  1.000x\nCUDA reading 1024 tokens       240.47 ms -> 223.97 ms  1.074x\nCUDA reading 120 tokens        106.27 ms -> 105.34 ms  1.009x\nCUDA writing 32                311.23 ms -> 311.23 ms  1.000x",
+     "speedup": {
+      "CUDA": 1.0
+     },
+     "over_plain": {
+      "CUDA": 4.8865
+     },
+     "tokens_per_second": {
+      "read": {
+       "before": 4258.3,
+       "after": 4572.1,
+       "plain": 236.7
+      },
+      "short": {
+       "before": 1129.2,
+       "after": 1139.2,
+       "plain": 194.5
+      },
+      "write": {
+       "before": 102.8,
+       "after": 102.8,
+       "plain": 44.8
+      }
+     },
+     "checks": {
+      "first_random_program": 63024,
+      "count": {
+       "CUDA": 338
+      }
+     },
+     "time": "2026-12-31 12:56:20 -0800"
+    }
+   ],
+   "sessions": 0,
+   "used": {
+    "tokens": 186759,
+    "cache_reads": 0,
+    "dollars_estimate": 0.0,
+    "known": true,
+    "exact": true,
+    "transcript": {
+     "tokens": 719869,
+     "cache_reads": 3800588,
+     "dollars_estimate": 0.0,
+     "known": true,
+     "exact": false
+    },
+    "looked": []
+   },
+   "began": "2026-12-31 11:03:17 -0800",
+   "ended": "2026-12-31 13:10:29 -0800",
+   "lesson": "- *Guess a token's scale from 64 numbers* (`two_halves`, `kernel`, `early` hook, NVIDIA). Every team first went through all numbers of its tokens to find the largest. Now it looks at 4 tiles spread over the token (`LOOKS`) and makes their largest 1. Others may be 65,000 times larger; beyond that the answer isn't finite, and the old 32-bit loop redoes it. Reading 1,024 tokens of Qwen3.5-0.8B: 240.5 -> 224.0 ms (1.074x). 120 tokens: 1.009x, maybe noise. Writing and practice programs are unchanged. `LOOKS` is untuned.\n- *Larger teams probably hurt.* My first hand-in had the same sampling plus 8 tiles of rows per team instead of 4, and `BUSY = 64` instead of 128. Reading fell to 0.960x, and the `two_halves` kernels went from 17.3 to 18.9 ms together. Sampling alone gained, so the team change cost roughly 11%, comparing two separate runs. Which of its two parts hurt is unknown. I had guessed that memory reads were the limit; this speaks against it. My new guess: too few teams run side by side. Not tried: more, smaller teams (`BUSY` above 128).\n- *Checks don't cover everything here.* No check has a token whose 64 sampled numbers are far smaller than the rest. Only infinities, NaNs and overflow reach the 32-bit loop, and those were right. If real weights often gave such tokens, that loop would be slow: I only timed random weights. The largest layer in the checks takes about 0.07 ms with 16 or 128 teams, so a look can't tune team sizes. Only a hand-in times the real ones.\n- *Not tried, for writing:* the two 16-row multiplies per recurrent layer (beta and alpha, 0.94 ms of kernel time per token in the report) in one kernel. `share_reads` can already plan several sums of equal length, so a `graph` pass would have to join them. It would save 18 launches per token. By an older estimate of 12 us each, that is about 0.2 ms of 9.7. Eight single tokens are most of reading 120 tokens, so that should gain too.",
+   "speed_after": 4.715,
+   "model_after": {
+    "read": 4524.4,
+    "short": 1183.7,
+    "write": 97.8
+   }
+  },
+  {
+   "round": 6,
+   "target": "broken checks",
+   "why": "4 checks fail",
+   "accepted": true,
+   "kind": "accepted",
+   "reason": "Accepted: every check passes now.\nCUDA normal                      0.83 ms -> 0.83 ms  1.000x\nCUDA normal-small-heads          0.86 ms -> 0.86 ms  1.000x\nCUDA causal                      0.65 ms -> 0.65 ms  1.000x\nCUDA sliding-window              0.35 ms -> 0.35 ms  1.000x\nCUDA grouped-query               0.83 ms -> 0.83 ms  1.000x\nCUDA linear                      0.51 ms -> 0.51 ms  1.000x\nCUDA gated-deltanet-token        0.22 ms -> 0.22 ms  1.000x\nCUDA causal-1000-tokens          0.89 ms -> 0.89 ms  1.000x\nCUDA reading 1024 tokens       223.58 ms -> 228.51 ms  0.978x\nCUDA reading 120 tokens        107.06 ms -> 106.79 ms  1.003x\nCUDA writing 32                312.22 ms -> 312.22 ms  1.000x",
+   "idea": "Scale tokens by an ordinary number, not the largest; redo lost precision",
+   "kept": "handoff-06/try-1",
+   "over_plain": 4.8384,
+   "gain": 1.0,
+   "model_result": {
+    "ms": {
+     "read": {
+      "before": 223.583,
+      "after": 228.506,
+      "plain": 4326.115
+     },
+     "short": {
+      "before": 107.065,
+      "after": 106.786,
+      "plain": 616.823
+     },
+     "write": {
+      "before": 312.221,
+      "after": 312.221,
+      "plain": 714.764
+     }
+    },
+    "sizes": {
+     "16": {
+      "chunk": 16,
+      "read": 835.3080460001365,
+      "short": 142.35157999792136,
+      "write": 310.9054339947761,
+      "code": {
+       "write": "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834",
+       "read": "19e71cefd0cb8cfffec4afe653e0e43e4eb150032e84ee1943e755568c206391",
+       "short": [
+        "19e71cefd0cb8cfffec4afe653e0e43e4eb150032e84ee1943e755568c206391",
+        "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834"
+       ]
+      },
+      "memory_gb": 1.563,
+      "compile_seconds": 9.7
+     },
+     "32": {
+      "chunk": 32,
+      "read": 562.683777003258,
+      "short": 122.42111799423583,
+      "write": 316.9136680007796,
+      "code": {
+       "write": "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834",
+       "read": "2d928df5d544041c31ff3c9fe4c7a6c6dd6a7e046c925edfdf06278e8ac8929a",
+       "short": [
+        "2d928df5d544041c31ff3c9fe4c7a6c6dd6a7e046c925edfdf06278e8ac8929a",
+        "19e71cefd0cb8cfffec4afe653e0e43e4eb150032e84ee1943e755568c206391",
+        "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834"
+       ]
+      },
+      "memory_gb": 1.572,
+      "compile_seconds": 17.4
+     },
+     "64": {
+      "chunk": 64,
+      "read": 350.81037300551543,
+      "short": 105.62728999502724,
+      "write": 317.23351199616445,
+      "code": {
+       "write": "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834",
+       "read": "bfdefd62de401379c6b3cffd4847c3690de4918fa49a4ab71aaa707369842408",
+       "short": [
+        "bfdefd62de401379c6b3cffd4847c3690de4918fa49a4ab71aaa707369842408",
+        "2d928df5d544041c31ff3c9fe4c7a6c6dd6a7e046c925edfdf06278e8ac8929a",
+        "19e71cefd0cb8cfffec4afe653e0e43e4eb150032e84ee1943e755568c206391",
+        "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834"
+       ]
+      },
+      "memory_gb": 1.586,
+      "compile_seconds": 28.7
+     },
+     "128": {
+      "chunk": 128,
+      "read": 228.8421009943704,
+      "short": 105.95676900265971,
+      "write": 306.22823700105073,
+      "code": {
+       "write": "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834",
+       "read": "c0414018e494d772312321533b505e2c3638ae632db75e495a9286067cd2c0db",
+       "short": [
+        "c0414018e494d772312321533b505e2c3638ae632db75e495a9286067cd2c0db",
+        "bfdefd62de401379c6b3cffd4847c3690de4918fa49a4ab71aaa707369842408",
+        "2d928df5d544041c31ff3c9fe4c7a6c6dd6a7e046c925edfdf06278e8ac8929a",
+        "19e71cefd0cb8cfffec4afe653e0e43e4eb150032e84ee1943e755568c206391",
+        "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834"
+       ]
+      },
+      "memory_gb": 1.613,
+      "compile_seconds": 42.4
+     }
+    }
+   },
+   "tries": [
+    {
+     "number": 1,
+     "idea": "Scale tokens by an ordinary number, not the largest; redo lost precision",
+     "accepted": true,
+     "kind": "accepted",
+     "reason": "Accepted: every check passes now.\nCUDA normal                      0.83 ms -> 0.83 ms  1.000x\nCUDA normal-small-heads          0.86 ms -> 0.86 ms  1.000x\nCUDA causal                      0.65 ms -> 0.65 ms  1.000x\nCUDA sliding-window              0.35 ms -> 0.35 ms  1.000x\nCUDA grouped-query               0.83 ms -> 0.83 ms  1.000x\nCUDA linear                      0.51 ms -> 0.51 ms  1.000x\nCUDA gated-deltanet-token        0.22 ms -> 0.22 ms  1.000x\nCUDA causal-1000-tokens          0.89 ms -> 0.89 ms  1.000x\nCUDA reading 1024 tokens       223.58 ms -> 228.51 ms  0.978x\nCUDA reading 120 tokens        107.06 ms -> 106.79 ms  1.003x\nCUDA writing 32                312.22 ms -> 312.22 ms  1.000x",
+     "speedup": {
+      "CUDA": 1.0
+     },
+     "over_plain": {
+      "CUDA": 4.8384
+     },
+     "tokens_per_second": {
+      "read": {
+       "before": 4580.0,
+       "after": 4481.3,
+       "plain": 236.7
+      },
+      "short": {
+       "before": 1120.8,
+       "after": 1123.7,
+       "plain": 194.5
+      },
+      "write": {
+       "before": 102.5,
+       "after": 102.5,
+       "plain": 44.8
+      }
+     },
+     "checks": {
+      "first_random_program": 641317,
+      "count": {
+       "CUDA": 346
+      }
+     },
+     "time": "2026-12-31 13:41:15 -0800"
+    }
+   ],
+   "sessions": 0,
+   "used": {
+    "tokens": 105955,
+    "cache_reads": 0,
+    "dollars_estimate": 0.0,
+    "known": true,
+    "exact": true,
+    "transcript": {
+     "tokens": 222072,
+     "cache_reads": 1028399,
+     "dollars_estimate": 0.0,
+     "known": true,
+     "exact": false
+    },
+    "looked": []
+   },
+   "began": "2026-12-31 13:13:35 -0800",
+   "ended": "2026-12-31 13:46:54 -0800",
+   "lesson": "- *Scale a token by an ordinary number, not its largest* (`two_halves`, `kernel`, `early` hook, NVIDIA). Accepted. The 4 failures came from one number of 1e6 or more becoming 1: the others fell below what 16 bits hold (steps of 6e-8), and the weights skipped the large one, so only the rounding showed. Now `ordinary` takes the second largest size of 4 neighbours, and the smallest nonzero one of 16 such groups becomes 1. Huge numbers then overflow, and the existing 32-bit loop redoes those answers. Reading 1,024 tokens: 223.6 -> 228.5 ms (0.978x). 120 tokens and writing: unchanged.\n- *A NaN is a cheap way to ask for the 32-bit loop.* If the 64 sampled numbers are all huge, nothing overflows and small numbers are lost silently. So the main loop puts a NaN into any group of 4 whose `ordinary` size is above 0 but below `SMALL` (2 ** -14). The matrix units carry it to that token's answers, without extra waits. No check covers this case, and I never saw it fire. My guess: this test is most of the 2% lost, because it runs for every number. I didn't time it alone.\n- *Known gaps, from reasoning, not tested.* If two or more of every 4 neighbours are huge (but under 65,000 times apart from the sampled size), small numbers beside them can still lose digits unnoticed. Tokens with nearly all zeros, or activations with many tiny values, may run the slow 32-bit loop often. The answers stay right, but the model is timed with random weights, so real ones could be slower. Counting how often the loop runs with real weights would tell.\n- *Not tried:* a cheaper test (largest of 4 instead of second largest, or only one of the teams that share tokens), or other values of `LOOKS` and `SMALL`. In a look, the 128-token layer took 0.067 ms with normal inputs and 0.103 ms with one ignored huge number, so comparing those two shows whether the 32-bit loop runs. `not-accepted/recurrent_128.py` is old and wasn't touched.",
+   "speed_after": 4.715,
+   "model_after": {
+    "read": 4426.9,
+    "short": 1186.8,
+    "write": 97.8
+   }
+  },
+  {
+   "round": 7,
+   "target": "broken checks",
+   "why": "4 checks fail",
+   "accepted": true,
+   "kind": "accepted",
+   "reason": "Accepted: every check passes now.\nCUDA normal                      0.82 ms -> 0.82 ms  1.000x\nCUDA normal-small-heads          0.86 ms -> 0.86 ms  1.000x\nCUDA causal                      0.65 ms -> 0.65 ms  1.000x\nCUDA sliding-window              0.35 ms -> 0.35 ms  1.000x\nCUDA grouped-query               0.82 ms -> 0.82 ms  1.000x\nCUDA linear                      0.51 ms -> 0.51 ms  1.000x\nCUDA gated-deltanet-token        0.21 ms -> 0.21 ms  1.000x\nCUDA causal-1000-tokens          0.89 ms -> 0.89 ms  1.000x\nCUDA reading 1024 tokens       228.43 ms -> 362.84 ms  0.630x\nCUDA reading 120 tokens        107.98 ms -> 117.94 ms  0.916x\nCUDA writing 32                313.64 ms -> 313.64 ms  1.000x",
+   "idea": "Scale tokens by a small number; keep the left-out half finer.",
+   "kept": "handoff-07/try-1",
+   "over_plain": 4.8834,
+   "gain": 1.0,
+   "model_result": {
+    "ms": {
+     "read": {
+      "before": 228.432,
+      "after": 362.842,
+      "plain": 4326.115
+     },
+     "short": {
+      "before": 107.985,
+      "after": 117.936,
+      "plain": 616.823
+     },
+     "write": {
+      "before": 313.636,
+      "after": 313.636,
+      "plain": 714.764
+     }
+    },
+    "sizes": {
+     "16": {
+      "chunk": 16,
+      "read": 843.703029997414,
+      "short": 142.9531350004254,
+      "write": 309.924362001766,
+      "code": {
+       "write": "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834",
+       "read": "19e71cefd0cb8cfffec4afe653e0e43e4eb150032e84ee1943e755568c206391",
+       "short": [
+        "19e71cefd0cb8cfffec4afe653e0e43e4eb150032e84ee1943e755568c206391",
+        "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834"
+       ]
+      },
+      "memory_gb": 1.563,
+      "compile_seconds": 9.5
+     },
+     "32": {
+      "chunk": 32,
+      "read": 546.1345770017942,
+      "short": 120.05704799958039,
+      "write": 302.98973400203977,
+      "code": {
+       "write": "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834",
+       "read": "2d928df5d544041c31ff3c9fe4c7a6c6dd6a7e046c925edfdf06278e8ac8929a",
+       "short": [
+        "2d928df5d544041c31ff3c9fe4c7a6c6dd6a7e046c925edfdf06278e8ac8929a",
+        "19e71cefd0cb8cfffec4afe653e0e43e4eb150032e84ee1943e755568c206391",
+        "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834"
+       ]
+      },
+      "memory_gb": 1.572,
+      "compile_seconds": 17.6
+     },
+     "64": {
+      "chunk": 64,
+      "read": 522.3414260035497,
+      "short": 121.63981499907095,
+      "write": 310.85173299652524,
+      "code": {
+       "write": "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834",
+       "read": "0210f138b8ebb202db4ba1fd4cc538c7c176faef162a96e7d26541d0adac57d0",
+       "short": [
+        "0210f138b8ebb202db4ba1fd4cc538c7c176faef162a96e7d26541d0adac57d0",
+        "2d928df5d544041c31ff3c9fe4c7a6c6dd6a7e046c925edfdf06278e8ac8929a",
+        "19e71cefd0cb8cfffec4afe653e0e43e4eb150032e84ee1943e755568c206391",
+        "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834"
+       ]
+      },
+      "memory_gb": 1.586,
+      "compile_seconds": 29.2
+     },
+     "128": {
+      "chunk": 128,
+      "read": 366.09294100344414,
+      "short": 116.62726899521658,
+      "write": 308.0294829997001,
+      "code": {
+       "write": "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834",
+       "read": "74319bf541deed0946a120e913b41cb808a8e725bdfef75305cbfbaeefa0494f",
+       "short": [
+        "74319bf541deed0946a120e913b41cb808a8e725bdfef75305cbfbaeefa0494f",
+        "0210f138b8ebb202db4ba1fd4cc538c7c176faef162a96e7d26541d0adac57d0",
+        "2d928df5d544041c31ff3c9fe4c7a6c6dd6a7e046c925edfdf06278e8ac8929a",
+        "19e71cefd0cb8cfffec4afe653e0e43e4eb150032e84ee1943e755568c206391",
+        "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834"
+       ]
+      },
+      "memory_gb": 1.613,
+      "compile_seconds": 45.1
+     }
+    }
+   },
+   "tries": [
+    {
+     "number": 1,
+     "idea": "Scale tokens by a small number; keep the left-out half finer.",
+     "accepted": true,
+     "kind": "accepted",
+     "reason": "Accepted: every check passes now.\nCUDA normal                      0.82 ms -> 0.82 ms  1.000x\nCUDA normal-small-heads          0.86 ms -> 0.86 ms  1.000x\nCUDA causal                      0.65 ms -> 0.65 ms  1.000x\nCUDA sliding-window              0.35 ms -> 0.35 ms  1.000x\nCUDA grouped-query               0.82 ms -> 0.82 ms  1.000x\nCUDA linear                      0.51 ms -> 0.51 ms  1.000x\nCUDA gated-deltanet-token        0.21 ms -> 0.21 ms  1.000x\nCUDA causal-1000-tokens          0.89 ms -> 0.89 ms  1.000x\nCUDA reading 1024 tokens       228.43 ms -> 362.84 ms  0.630x\nCUDA reading 120 tokens        107.98 ms -> 117.94 ms  0.916x\nCUDA writing 32                313.64 ms -> 313.64 ms  1.000x",
+     "speedup": {
+      "CUDA": 1.0
+     },
+     "over_plain": {
+      "CUDA": 4.8834
+     },
+     "tokens_per_second": {
+      "read": {
+       "before": 4482.7,
+       "after": 2822.2,
+       "plain": 236.7
+      },
+      "short": {
+       "before": 1111.3,
+       "after": 1017.5,
+       "plain": 194.5
+      },
+      "write": {
+       "before": 102.0,
+       "after": 102.0,
+       "plain": 44.8
+      }
+     },
+     "checks": {
+      "first_random_program": 560979,
+      "count": {
+       "CUDA": 354
+      }
+     },
+     "time": "2026-12-31 14:09:07 -0800"
+    }
+   ],
+   "sessions": 0,
+   "used": {
+    "tokens": 127124,
+    "cache_reads": 0,
+    "dollars_estimate": 0.0,
+    "known": true,
+    "exact": true,
+    "transcript": {
+     "tokens": 218938,
+     "cache_reads": 884692,
+     "dollars_estimate": 0.0,
+     "known": true,
+     "exact": false
+    },
+    "looked": []
+   },
+   "began": "2026-12-31 13:52:07 -0800",
+   "ended": "2026-12-31 14:10:09 -0800",
+   "lesson": "- *Accepted: all checks pass, but reading got much slower.* Only `two_halves` (`kernel`, `early` hook, NVIDIA) changed. Reading 1,024 tokens of Qwen3.5-0.8B: 228.4 -> 362.8 ms (0.630x). 120 tokens: 108.0 -> 117.9 (0.916x). Writing and practice programs: 1.000x. One hand-in of three used. **Winning this speed back is the next job.** The old version is faster but wrong when half or more of a token's numbers are huge and the weights skip them: `ordinary` then picked a huge number as the scale.\n- *What fixed the answers*, all handed in together: (1) the scale is the second smallest nonzero size of a lane's 16 sampled numbers, then the smallest of 4 lanes; (2) what rounding leaves out is stored 2,048 times larger (`FINER`), with its own total; (3) any nonzero number below `SMALL` (2 ** -22 after scaling) puts in a NaN, so the 32-bit loop redoes it. By reasoning, no number loses digits unnoticed now. I didn't test which parts the checks need.\n- *Why it's slower is not known.* In looks, the 128-token, 256 x 512 layer took 0.072 ms against 0.068 before, so small layers with normal inputs hide the loss. Guess 1: the 32-bit loop runs often in the model, because a smaller scale makes large numbers overflow sooner, and products like gate * up hold many tiny numbers. Guess 2: twice as many totals need more registers, so fewer teams run at once. No kernel of the model was timed.\n- *Not tried, in this order:* print or count how often the 32-bit loop runs on model-like inputs (silu(a) * b, 3,584 numbers); redo only the affected answers, or do it with `share_reads`-style reads of 4 numbers, so a redo costs less; a larger scale (say 8 or 64 times the second smallest), since `FINER` leaves room below; `tall` 2 instead of 4 to halve the totals. Test each with \"half ignored\" and \"most ignored\". A check with gated inputs at 128 tokens would show the slowdown early.",
+   "speed_after": 4.715,
+   "model_after": {
+    "read": 2787.0,
+    "short": 1086.7,
+    "write": 97.8
+   }
+  },
+  {
+   "round": 8,
+   "target": "qwen3.5-0.8b",
+   "why": "reads 2787.0 and writes 97.8 tokens per second",
+   "accepted": true,
+   "kind": "accepted",
+   "reason": "Accepted.\nCUDA normal                      0.82 ms -> 0.82 ms  1.000x\nCUDA normal-small-heads          0.86 ms -> 0.86 ms  1.000x\nCUDA causal                      0.64 ms -> 0.64 ms  1.000x\nCUDA sliding-window              0.38 ms -> 0.38 ms  1.000x\nCUDA grouped-query               0.85 ms -> 0.85 ms  1.000x\nCUDA linear                      0.48 ms -> 0.48 ms  1.000x\nCUDA gated-deltanet-token        0.21 ms -> 0.21 ms  1.000x\nCUDA causal-1000-tokens          0.91 ms -> 0.91 ms  1.000x\nCUDA reading 1024 tokens       369.01 ms -> 324.37 ms  1.138x\nCUDA reading 120 tokens        121.10 ms -> 117.02 ms  1.035x\nCUDA writing 32                315.68 ms -> 315.68 ms  1.000x",
+   "idea": "Numbers too large or small get extra matrix-unit rounds, not slow loops.",
+   "kept": "handoff-08/try-1",
+   "over_plain": 4.8482,
+   "gain": 1.0,
+   "model_result": {
+    "ms": {
+     "read": {
+      "before": 369.007,
+      "after": 324.371,
+      "plain": 4326.115
+     },
+     "short": {
+      "before": 121.097,
+      "after": 117.021,
+      "plain": 616.823
+     },
+     "write": {
+      "before": 315.684,
+      "after": 315.684,
+      "plain": 714.764
+     }
+    },
+    "sizes": {
+     "16": {
+      "chunk": 16,
+      "read": 873.6781030020211,
+      "short": 150.34216500498587,
+      "write": 318.2473159977235,
+      "code": {
+       "write": "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834",
+       "read": "19e71cefd0cb8cfffec4afe653e0e43e4eb150032e84ee1943e755568c206391",
+       "short": [
+        "19e71cefd0cb8cfffec4afe653e0e43e4eb150032e84ee1943e755568c206391",
+        "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834"
+       ]
+      },
+      "memory_gb": 1.563,
+      "compile_seconds": 10.3
+     },
+     "32": {
+      "chunk": 32,
+      "read": 575.5070930026704,
+      "short": 122.23742799687898,
+      "write": 331.86765600112267,
+      "code": {
+       "write": "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834",
+       "read": "2d928df5d544041c31ff3c9fe4c7a6c6dd6a7e046c925edfdf06278e8ac8929a",
+       "short": [
+        "2d928df5d544041c31ff3c9fe4c7a6c6dd6a7e046c925edfdf06278e8ac8929a",
+        "19e71cefd0cb8cfffec4afe653e0e43e4eb150032e84ee1943e755568c206391",
+        "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834"
+       ]
+      },
+      "memory_gb": 1.572,
+      "compile_seconds": 19.0
+     },
+     "64": {
+      "chunk": 64,
+      "read": 490.57526599790435,
+      "short": 115.22848500317195,
+      "write": 308.4578790003434,
+      "code": {
+       "write": "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834",
+       "read": "c9176fef6edf89063d292d5896a3902077ff1da72048626b1cf96cb617c95a07",
+       "short": [
+        "c9176fef6edf89063d292d5896a3902077ff1da72048626b1cf96cb617c95a07",
+        "2d928df5d544041c31ff3c9fe4c7a6c6dd6a7e046c925edfdf06278e8ac8929a",
+        "19e71cefd0cb8cfffec4afe653e0e43e4eb150032e84ee1943e755568c206391",
+        "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834"
+       ]
+      },
+      "memory_gb": 1.586,
+      "compile_seconds": 37.1
+     },
+     "128": {
+      "chunk": 128,
+      "read": 320.88376399769913,
+      "short": 114.5414649945451,
+      "write": 307.26823499571765,
+      "code": {
+       "write": "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834",
+       "read": "3fbb1a5ffdeca3744fd5da3a6345bf79af3c6281ee0a020e723dea84e1c71575",
+       "short": [
+        "3fbb1a5ffdeca3744fd5da3a6345bf79af3c6281ee0a020e723dea84e1c71575",
+        "c9176fef6edf89063d292d5896a3902077ff1da72048626b1cf96cb617c95a07",
+        "2d928df5d544041c31ff3c9fe4c7a6c6dd6a7e046c925edfdf06278e8ac8929a",
+        "19e71cefd0cb8cfffec4afe653e0e43e4eb150032e84ee1943e755568c206391",
+        "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834"
+       ]
+      },
+      "memory_gb": 1.613,
+      "compile_seconds": 62.6
+     }
+    }
+   },
+   "tries": [
+    {
+     "number": 1,
+     "idea": "Numbers too large or small get extra matrix-unit rounds, not slow loops.",
+     "accepted": true,
+     "kind": "accepted",
+     "reason": "Accepted.\nCUDA normal                      0.82 ms -> 0.82 ms  1.000x\nCUDA normal-small-heads          0.86 ms -> 0.86 ms  1.000x\nCUDA causal                      0.64 ms -> 0.64 ms  1.000x\nCUDA sliding-window              0.38 ms -> 0.38 ms  1.000x\nCUDA grouped-query               0.85 ms -> 0.85 ms  1.000x\nCUDA linear                      0.48 ms -> 0.48 ms  1.000x\nCUDA gated-deltanet-token        0.21 ms -> 0.21 ms  1.000x\nCUDA causal-1000-tokens          0.91 ms -> 0.91 ms  1.000x\nCUDA reading 1024 tokens       369.01 ms -> 324.37 ms  1.138x\nCUDA reading 120 tokens        121.10 ms -> 117.02 ms  1.035x\nCUDA writing 32                315.68 ms -> 315.68 ms  1.000x",
+     "speedup": {
+      "CUDA": 1.0
+     },
+     "over_plain": {
+      "CUDA": 4.8482
+     },
+     "tokens_per_second": {
+      "read": {
+       "before": 2775.0,
+       "after": 3156.9,
+       "plain": 236.7
+      },
+      "short": {
+       "before": 990.9,
+       "after": 1025.5,
+       "plain": 194.5
+      },
+      "write": {
+       "before": 101.4,
+       "after": 101.4,
+       "plain": 44.8
+      }
+     },
+     "checks": {
+      "first_random_program": 532192,
+      "count": {
+       "CUDA": 354
+      }
+     },
+     "time": "2026-12-31 16:23:52 -0800"
+    }
+   ],
+   "sessions": 0,
+   "used": {
+    "tokens": 290608,
+    "cache_reads": 0,
+    "dollars_estimate": 0.0,
+    "known": true,
+    "exact": true,
+    "transcript": {
+     "tokens": 2408814,
+     "cache_reads": 9580663,
+     "dollars_estimate": 0.0,
+     "known": true,
+     "exact": false
+    },
+    "looked": []
+   },
+   "began": "2026-12-31 14:11:31 -0800",
+   "ended": "2026-12-31 16:25:03 -0800",
+   "lesson": "- *Numbers that don't fit get another round on the matrix units* (`two_halves`, `kernel`, `early` hook, NVIDIA). Before, one number too large or small sent a lane into the 32-bit loop. Now round 1 leaves those out, and only teams that have some do a second round scaled by 2 ** -38, and maybe a third by 2 ** 38. Reading 1,024 tokens of Qwen3.5-0.8B: 369.0 -> 324.4 ms (1.138x). 120 tokens: 1.035x. Writing and practice programs: the same code. One hand-in. The 32-bit loop stays for infinity, NaN and extremes.\n- *About 95 ms of the loss is still there*: before the last precision fix, reading took 228 ms. My guess: extra rounds run often in the model. In the old report two `two_halves` kernels (probably gate and up) took 0.6 ms each, while the down layer, with as many multiplies, took 0.13. I didn't see kernel times after my change. Look at those in the new report first. In looks, a 128-token layer took 0.075 ms normally, and 0.104 with one huge ignored number.\n- *To see whether a rare path runs*, let it write a wrong number (`fine.where(answer, 12345.0)`), set `FEW = 8` and look at \"tiny Qwen3.5, chunks of 16\". The old 32-bit loop did run there. With my version a large number, NaN or infinity was found. Which kernel, and why, is unknown. Suspect, not tested: `kernel` takes the product out of its `where`, so padded tokens (16 become 24) may read past the table. The real model's 128 tokens aren't padded, so its cause may differ.\n- *Traps and open ideas.* I reused the name `total`, so the sum was never replaced and tinygrad made a plain loop. Five looks said \"right\" and meant nothing: check that the code contains `wmma`. Not tried: finding which numbers don't fit in the model, a scale nearer the middle of the range (samples become 1, and 2 ** -23 to 2 ** 15 fits), or fewer registers (`tall` 2). No check uses the small-number round. I only tested it by shifting the scale by 2 ** -30 in one look.",
+   "speed_after": 4.715,
+   "model_after": {
+    "read": 3170.5,
+    "short": 1124.6,
+    "write": 97.8
+   }
+  },
+  {
+   "round": 9,
+   "target": "broken checks",
+   "why": "7 checks fail",
+   "accepted": true,
+   "kind": "accepted",
+   "reason": "Accepted: every check passes now.\nCL   normal                     16.83 ms -> 16.83 ms  1.000x\nCL   normal-small-heads         20.83 ms -> 20.83 ms  1.000x\nCL   causal                     10.40 ms -> 10.40 ms  1.000x\nCL   sliding-window              7.60 ms -> 7.60 ms  1.000x\nCL   grouped-query              21.52 ms -> 21.76 ms  0.997x\nCL   linear                      4.82 ms -> 4.82 ms  1.000x\nCL   gated-deltanet-token        1.34 ms -> 1.34 ms  1.000x\nCL   causal-1000-tokens         12.75 ms -> 12.75 ms  1.000x\nCUDA normal                      0.86 ms -> 0.86 ms  1.000x\nCUDA normal-small-heads          0.87 ms -> 0.87 ms  1.000x\nCUDA causal                      0.66 ms -> 0.66 ms  1.000x\nCUDA sliding-window              0.36 ms -> 0.36 ms  1.000x\nCUDA grouped-query               0.85 ms -> 0.85 ms  1.000x\nCUDA linear                      0.51 ms -> 0.51 ms  1.000x\nCUDA gated-deltanet-token        0.23 ms -> 0.23 ms  1.000x\nCUDA causal-1000-tokens          0.94 ms -> 0.94 ms  1.000x\nCUDA reading 1024 tokens       337.28 ms -> 337.28 ms  1.000x\nCUDA reading 120 tokens        122.47 ms -> 122.47 ms  1.000x\nCUDA writing 32                336.12 ms -> 336.12 ms  1.000x\nCUDA other-sizes, reading 1024 tokens  200.94 ms -> 200.94 ms  1.000x\nCUDA other-sizes, reading 120 tokens  110.37 ms -> 110.37 ms  1.000x\nCUDA other-sizes, writing 32   316.04 ms -> 316.04 ms  1.000x",
+   "idea": "Multiply in the program's order; never overwrite memory a waiting step needs.",
+   "kept": "handoff-09/try-1",
+   "over_plain": 4.9683,
+   "gain": 1.0,
+   "model_result": {
+    "ms": {
+     "read": {
+      "before": 337.281,
+      "after": 337.281,
+      "plain": 4326.115
+     },
+     "short": {
+      "before": 122.475,
+      "after": 122.475,
+      "plain": 616.823
+     },
+     "write": {
+      "before": 336.122,
+      "after": 336.122,
+      "plain": 714.764
+     }
+    },
+    "sizes": {
+     "16": {
+      "chunk": 16,
+      "read": 908.0253080028342,
+      "short": 155.57624600478448,
+      "write": 333.07784399949014,
+      "code": {
+       "write": "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834",
+       "read": "19e71cefd0cb8cfffec4afe653e0e43e4eb150032e84ee1943e755568c206391",
+       "short": [
+        "19e71cefd0cb8cfffec4afe653e0e43e4eb150032e84ee1943e755568c206391",
+        "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834"
+       ]
+      },
+      "memory_gb": 1.563,
+      "compile_seconds": 10.2
+     },
+     "32": {
+      "chunk": 32,
+      "read": 584.5277979969978,
+      "short": 128.12255400058348,
+      "write": 333.74323599855416,
+      "code": {
+       "write": "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834",
+       "read": "2d928df5d544041c31ff3c9fe4c7a6c6dd6a7e046c925edfdf06278e8ac8929a",
+       "short": [
+        "2d928df5d544041c31ff3c9fe4c7a6c6dd6a7e046c925edfdf06278e8ac8929a",
+        "19e71cefd0cb8cfffec4afe653e0e43e4eb150032e84ee1943e755568c206391",
+        "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834"
+       ]
+      },
+      "memory_gb": 1.572,
+      "compile_seconds": 18.7
+     },
+     "64": {
+      "chunk": 64,
+      "read": 504.31144698814023,
+      "short": 120.88859600771684,
+      "write": 325.66292700357735,
+      "code": {
+       "write": "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834",
+       "read": "c9176fef6edf89063d292d5896a3902077ff1da72048626b1cf96cb617c95a07",
+       "short": [
+        "c9176fef6edf89063d292d5896a3902077ff1da72048626b1cf96cb617c95a07",
+        "2d928df5d544041c31ff3c9fe4c7a6c6dd6a7e046c925edfdf06278e8ac8929a",
+        "19e71cefd0cb8cfffec4afe653e0e43e4eb150032e84ee1943e755568c206391",
+        "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834"
+       ]
+      },
+      "memory_gb": 1.586,
+      "compile_seconds": 33.9
+     },
+     "128": {
+      "chunk": 128,
+      "read": 339.28287199523766,
+      "short": 118.78696100029629,
+      "write": 328.40236800257117,
+      "code": {
+       "write": "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834",
+       "read": "3fbb1a5ffdeca3744fd5da3a6345bf79af3c6281ee0a020e723dea84e1c71575",
+       "short": [
+        "3fbb1a5ffdeca3744fd5da3a6345bf79af3c6281ee0a020e723dea84e1c71575",
+        "c9176fef6edf89063d292d5896a3902077ff1da72048626b1cf96cb617c95a07",
+        "2d928df5d544041c31ff3c9fe4c7a6c6dd6a7e046c925edfdf06278e8ac8929a",
+        "19e71cefd0cb8cfffec4afe653e0e43e4eb150032e84ee1943e755568c206391",
+        "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834"
+       ]
+      },
+      "memory_gb": 1.613,
+      "compile_seconds": 55.9
+     }
+    }
+   },
+   "guard_result": {
+    "ms": {
+     "read": {
+      "before": 200.94,
+      "after": 200.94,
+      "plain": 1187.113
+     },
+     "short": {
+      "before": 110.369,
+      "after": 110.369,
+      "plain": 326.105
+     },
+     "write": {
+      "before": 316.043,
+      "after": 316.043,
+      "plain": 748.824
+     }
+    },
+    "sizes": {
+     "16": {
+      "chunk": 16,
+      "read": 716.4650959894061,
+      "short": 139.8814330023015,
+      "write": 339.0335759904701,
+      "code": {
+       "write": "7ac6130d6a468eb597dac41218f5b980ef95cdfb5c1d998798eb38e38aa723e7",
+       "read": "c68c798a97c21f1aae8976a335faa7bb5689159ab3400426dbf6d386e7c5513d",
+       "short": [
+        "c68c798a97c21f1aae8976a335faa7bb5689159ab3400426dbf6d386e7c5513d",
+        "7ac6130d6a468eb597dac41218f5b980ef95cdfb5c1d998798eb38e38aa723e7"
+       ]
+      },
+      "memory_gb": 2.375,
+      "compile_seconds": 7.5
+     },
+     "32": {
+      "chunk": 32,
+      "read": 436.98398298874963,
+      "short": 115.54936099855695,
+      "write": 330.91357500234153,
+      "code": {
+       "write": "7ac6130d6a468eb597dac41218f5b980ef95cdfb5c1d998798eb38e38aa723e7",
+       "read": "6f538b1566b38aca86c4994c411debf19621043811d37cff19aa31c6109b3c4e",
+       "short": [
+        "6f538b1566b38aca86c4994c411debf19621043811d37cff19aa31c6109b3c4e",
+        "c68c798a97c21f1aae8976a335faa7bb5689159ab3400426dbf6d386e7c5513d",
+        "7ac6130d6a468eb597dac41218f5b980ef95cdfb5c1d998798eb38e38aa723e7"
+       ]
+      },
+      "memory_gb": 2.387,
+      "compile_seconds": 14.7
+     },
+     "64": {
+      "chunk": 64,
+      "read": 347.62911600410007,
+      "short": 118.9760400011437,
+      "write": 332.39414800482336,
+      "code": {
+       "write": "7ac6130d6a468eb597dac41218f5b980ef95cdfb5c1d998798eb38e38aa723e7",
+       "read": "34ad4886ab912878bbecf93e53c542df945548480f8ef35183e6c1ea3738dc04",
+       "short": [
+        "34ad4886ab912878bbecf93e53c542df945548480f8ef35183e6c1ea3738dc04",
+        "6f538b1566b38aca86c4994c411debf19621043811d37cff19aa31c6109b3c4e",
+        "c68c798a97c21f1aae8976a335faa7bb5689159ab3400426dbf6d386e7c5513d",
+        "7ac6130d6a468eb597dac41218f5b980ef95cdfb5c1d998798eb38e38aa723e7"
+       ]
+      },
+      "memory_gb": 2.408,
+      "compile_seconds": 29.3
+     },
+     "128": {
+      "chunk": 128,
+      "read": 199.27095599996392,
+      "short": 111.73856999084819,
+      "write": 315.70914799522143,
+      "code": {
+       "write": "7ac6130d6a468eb597dac41218f5b980ef95cdfb5c1d998798eb38e38aa723e7",
+       "read": "05cac65fa14ed0804cd60b695327ea9bb489d511d89cafe22a113d395ab37752",
+       "short": [
+        "05cac65fa14ed0804cd60b695327ea9bb489d511d89cafe22a113d395ab37752",
+        "34ad4886ab912878bbecf93e53c542df945548480f8ef35183e6c1ea3738dc04",
+        "6f538b1566b38aca86c4994c411debf19621043811d37cff19aa31c6109b3c4e",
+        "c68c798a97c21f1aae8976a335faa7bb5689159ab3400426dbf6d386e7c5513d",
+        "7ac6130d6a468eb597dac41218f5b980ef95cdfb5c1d998798eb38e38aa723e7"
+       ]
+      },
+      "memory_gb": 2.446,
+      "compile_seconds": 52.3
+     }
+    }
+   },
+   "tries": [
+    {
+     "number": 1,
+     "idea": "Multiply in the program's order; never overwrite memory a waiting step needs.",
+     "accepted": true,
+     "kind": "accepted",
+     "reason": "Accepted: every check passes now.\nCL   normal                     16.83 ms -> 16.83 ms  1.000x\nCL   normal-small-heads         20.83 ms -> 20.83 ms  1.000x\nCL   causal                     10.40 ms -> 10.40 ms  1.000x\nCL   sliding-window              7.60 ms -> 7.60 ms  1.000x\nCL   grouped-query              21.52 ms -> 21.76 ms  0.997x\nCL   linear                      4.82 ms -> 4.82 ms  1.000x\nCL   gated-deltanet-token        1.34 ms -> 1.34 ms  1.000x\nCL   causal-1000-tokens         12.75 ms -> 12.75 ms  1.000x\nCUDA normal                      0.86 ms -> 0.86 ms  1.000x\nCUDA normal-small-heads          0.87 ms -> 0.87 ms  1.000x\nCUDA causal                      0.66 ms -> 0.66 ms  1.000x\nCUDA sliding-window              0.36 ms -> 0.36 ms  1.000x\nCUDA grouped-query               0.85 ms -> 0.85 ms  1.000x\nCUDA linear                      0.51 ms -> 0.51 ms  1.000x\nCUDA gated-deltanet-token        0.23 ms -> 0.23 ms  1.000x\nCUDA causal-1000-tokens          0.94 ms -> 0.94 ms  1.000x\nCUDA reading 1024 tokens       337.28 ms -> 337.28 ms  1.000x\nCUDA reading 120 tokens        122.47 ms -> 122.47 ms  1.000x\nCUDA writing 32                336.12 ms -> 336.12 ms  1.000x\nCUDA other-sizes, reading 1024 tokens  200.94 ms -> 200.94 ms  1.000x\nCUDA other-sizes, reading 120 tokens  110.37 ms -> 110.37 ms  1.000x\nCUDA other-sizes, writing 32   316.04 ms -> 316.04 ms  1.000x",
+     "speedup": {
+      "CL": 0.9996,
+      "CUDA": 1.0
+     },
+     "over_plain": {
+      "CL": 4.119,
+      "CUDA": 4.9683
+     },
+     "tokens_per_second": {
+      "read": {
+       "before": 3036.0,
+       "after": 3036.0,
+       "plain": 236.7
+      },
+      "short": {
+       "before": 979.8,
+       "after": 979.8,
+       "plain": 194.5
+      },
+      "write": {
+       "before": 95.2,
+       "after": 95.2,
+       "plain": 44.8
+      }
+     },
+     "checks": {
+      "first_random_program": 448266,
+      "count": {
+       "CL": 370,
+       "CUDA": 368
+      }
+     },
+     "time": "2026-12-31 22:18:18 -0800"
+    }
+   ],
+   "sessions": 0,
+   "used": {
+    "tokens": 152015,
+    "cache_reads": 0,
+    "dollars_estimate": 0.0,
+    "known": true,
+    "exact": true,
+    "transcript": {
+     "tokens": 572909,
+     "cache_reads": 2108125,
+     "dollars_estimate": 0.0,
+     "known": true,
+     "exact": false
+    },
+    "looked": []
+   },
+   "began": "2026-12-31 19:41:38 -0800",
+   "ended": "2026-12-31 22:18:57 -0800",
+   "lesson": "- *Keep the program's order when multiplying three factors*. `x * weights * gate` fits in 32 bits, but `x * gate` alone can overflow. `two_halves` (`early`) still gives the matrix units `x * gate`. If an answer isn't finite, its last 32-bit loop now uses the kernel's own `product`. `without` removes the weight and leaves the other factors in their order. `intel_matmul` (`plan`) did the same wrong: `hand_out` now walks the product and broadcasts each part that doesn't depend on the lane, instead of multiplying them all first. That can cost an extra broadcast, which I didn't time.\n- *Don't overwrite a memory if a step that needs the old one also waits for our answers* (`recurrent`, `graph`). tinygrad runs readers of the old memory before the overwrite, so such a step and our kernel wait for each other: \"cycle detected in assign graph\". `old_readers` finds those steps, `stuck` walks back from everything that must run first (`waits` adds earlier merged kernels). If it meets one of our answers, the program is left alone. Not tried: copying the old memory first and still using one kernel. Two memories blocking each other is handled, but not tested.\n- *Speed didn't change*: all practice programs and both models were 1.000x, except `grouped-query` on Intel (0.997x). By an older lesson, exactly 1.000x means the same code, so nothing here was sped up. Winning back the reading speed of `two_halves` is still open, and I didn't look at it.\n- *Possible gap, from reading the code, not tested*: `one_token` turns `sum(w * x * size)` into `sum(w * x) * size`. If x is huge and size tiny, the first sum could overflow where the original doesn't. No check failed on it. A look shows at most 3 of the checks that match your words, so use longer names to see the others. `not-accepted/recurrent_128.py` is old, and I didn't use it.",
+   "speed_after": 4.715,
+   "model_after": {
+    "read": 3170.5,
+    "short": 1124.6,
+    "write": 97.8
+   }
+  },
+  {
+   "round": 10,
+   "target": "broken checks",
+   "why": "4 checks fail",
+   "accepted": true,
+   "kind": "accepted",
+   "reason": "Accepted: every check passes now.\nCUDA normal                      0.84 ms -> 0.84 ms  1.000x\nCUDA normal-small-heads          0.87 ms -> 0.87 ms  1.000x\nCUDA causal                      0.66 ms -> 0.66 ms  1.000x\nCUDA sliding-window              0.38 ms -> 0.38 ms  1.000x\nCUDA grouped-query               0.84 ms -> 0.84 ms  1.000x\nCUDA linear                      0.51 ms -> 0.51 ms  1.000x\nCUDA gated-deltanet-token        0.22 ms -> 0.22 ms  1.000x\nCUDA causal-1000-tokens          0.91 ms -> 0.91 ms  1.000x\nCUDA reading 1024 tokens       323.75 ms -> 323.75 ms  1.000x\nCUDA reading 120 tokens        117.54 ms -> 117.54 ms  1.000x\nCUDA writing 32                318.65 ms -> 318.65 ms  1.000x\nCUDA other-sizes, reading 1024 tokens  200.36 ms -> 200.36 ms  1.000x\nCUDA other-sizes, reading 120 tokens  112.16 ms -> 112.16 ms  1.000x\nCUDA other-sizes, writing 32   315.56 ms -> 315.56 ms  1.000x",
+   "idea": "Don't merge tokens that read one place before and after it's overwritten.",
+   "kept": "handoff-10/try-1",
+   "over_plain": 4.8225,
+   "gain": 1.0,
+   "model_result": {
+    "ms": {
+     "read": {
+      "before": 323.745,
+      "after": 323.745,
+      "plain": 4326.115
+     },
+     "short": {
+      "before": 117.538,
+      "after": 117.538,
+      "plain": 616.823
+     },
+     "write": {
+      "before": 318.653,
+      "after": 318.653,
+      "plain": 714.764
+     }
+    },
+    "sizes": {
+     "16": {
+      "chunk": 16,
+      "read": 860.0498080049874,
+      "short": 153.86465399933513,
+      "write": 320.5144820094574,
+      "code": {
+       "write": "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834",
+       "read": "19e71cefd0cb8cfffec4afe653e0e43e4eb150032e84ee1943e755568c206391",
+       "short": [
+        "19e71cefd0cb8cfffec4afe653e0e43e4eb150032e84ee1943e755568c206391",
+        "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834"
+       ]
+      },
+      "memory_gb": 1.563,
+      "compile_seconds": 11.0
+     },
+     "32": {
+      "chunk": 32,
+      "read": 567.2628370084567,
+      "short": 124.54422900918871,
+      "write": 310.6803080008831,
+      "code": {
+       "write": "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834",
+       "read": "2d928df5d544041c31ff3c9fe4c7a6c6dd6a7e046c925edfdf06278e8ac8929a",
+       "short": [
+        "2d928df5d544041c31ff3c9fe4c7a6c6dd6a7e046c925edfdf06278e8ac8929a",
+        "19e71cefd0cb8cfffec4afe653e0e43e4eb150032e84ee1943e755568c206391",
+        "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834"
+       ]
+      },
+      "memory_gb": 1.572,
+      "compile_seconds": 19.3
+     },
+     "64": {
+      "chunk": 64,
+      "read": 503.9533719973406,
+      "short": 119.98971000139136,
+      "write": 330.92084199597593,
+      "code": {
+       "write": "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834",
+       "read": "c9176fef6edf89063d292d5896a3902077ff1da72048626b1cf96cb617c95a07",
+       "short": [
+        "c9176fef6edf89063d292d5896a3902077ff1da72048626b1cf96cb617c95a07",
+        "2d928df5d544041c31ff3c9fe4c7a6c6dd6a7e046c925edfdf06278e8ac8929a",
+        "19e71cefd0cb8cfffec4afe653e0e43e4eb150032e84ee1943e755568c206391",
+        "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834"
+       ]
+      },
+      "memory_gb": 1.586,
+      "compile_seconds": 34.9
+     },
+     "128": {
+      "chunk": 128,
+      "read": 329.06827999977395,
+      "short": 117.18567799835,
+      "write": 343.3653569954913,
+      "code": {
+       "write": "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834",
+       "read": "3fbb1a5ffdeca3744fd5da3a6345bf79af3c6281ee0a020e723dea84e1c71575",
+       "short": [
+        "3fbb1a5ffdeca3744fd5da3a6345bf79af3c6281ee0a020e723dea84e1c71575",
+        "c9176fef6edf89063d292d5896a3902077ff1da72048626b1cf96cb617c95a07",
+        "2d928df5d544041c31ff3c9fe4c7a6c6dd6a7e046c925edfdf06278e8ac8929a",
+        "19e71cefd0cb8cfffec4afe653e0e43e4eb150032e84ee1943e755568c206391",
+        "c7d04bf722983265c7466ac40d6394d2bea498eedb5c7ee09d0079a154a15834"
+       ]
+      },
+      "memory_gb": 1.613,
+      "compile_seconds": 53.9
+     }
+    }
+   },
+   "guard_result": {
+    "ms": {
+     "read": {
+      "before": 200.364,
+      "after": 200.364,
+      "plain": 1172.056
+     },
+     "short": {
+      "before": 112.155,
+      "after": 112.155,
+      "plain": 327.465
+     },
+     "write": {
+      "before": 315.56,
+      "after": 315.56,
+      "plain": 746.97
+     }
+    },
+    "sizes": {
+     "16": {
+      "chunk": 16,
+      "read": 688.438512996072,
+      "short": 144.26753199950326,
+      "write": 326.9361790007679,
+      "code": {
+       "write": "7ac6130d6a468eb597dac41218f5b980ef95cdfb5c1d998798eb38e38aa723e7",
+       "read": "c68c798a97c21f1aae8976a335faa7bb5689159ab3400426dbf6d386e7c5513d",
+       "short": [
+        "c68c798a97c21f1aae8976a335faa7bb5689159ab3400426dbf6d386e7c5513d",
+        "7ac6130d6a468eb597dac41218f5b980ef95cdfb5c1d998798eb38e38aa723e7"
+       ]
+      },
+      "memory_gb": 2.375,
+      "compile_seconds": 7.5
+     },
+     "32": {
+      "chunk": 32,
+      "read": 480.25746100756805,
+      "short": 124.0793369943276,
+      "write": 343.75100600300357,
+      "code": {
+       "write": "7ac6130d6a468eb597dac41218f5b980ef95cdfb5c1d998798eb38e38aa723e7",
+       "read": "6f538b1566b38aca86c4994c411debf19621043811d37cff19aa31c6109b3c4e",
+       "short": [
+        "6f538b1566b38aca86c4994c411debf19621043811d37cff19aa31c6109b3c4e",
+        "c68c798a97c21f1aae8976a335faa7bb5689159ab3400426dbf6d386e7c5513d",
+        "7ac6130d6a468eb597dac41218f5b980ef95cdfb5c1d998798eb38e38aa723e7"
+       ]
+      },
+      "memory_gb": 2.387,
+      "compile_seconds": 14.6
+     },
+     "64": {
+      "chunk": 64,
+      "read": 354.6462340018479,
+      "short": 118.75544200302102,
+      "write": 345.1909709983738,
+      "code": {
+       "write": "7ac6130d6a468eb597dac41218f5b980ef95cdfb5c1d998798eb38e38aa723e7",
+       "read": "34ad4886ab912878bbecf93e53c542df945548480f8ef35183e6c1ea3738dc04",
+       "short": [
+        "34ad4886ab912878bbecf93e53c542df945548480f8ef35183e6c1ea3738dc04",
+        "6f538b1566b38aca86c4994c411debf19621043811d37cff19aa31c6109b3c4e",
+        "c68c798a97c21f1aae8976a335faa7bb5689159ab3400426dbf6d386e7c5513d",
+        "7ac6130d6a468eb597dac41218f5b980ef95cdfb5c1d998798eb38e38aa723e7"
+       ]
+      },
+      "memory_gb": 2.408,
+      "compile_seconds": 30.6
+     },
+     "128": {
+      "chunk": 128,
+      "read": 204.63926199590787,
+      "short": 119.78950200136751,
+      "write": 336.4640390063869,
+      "code": {
+       "write": "7ac6130d6a468eb597dac41218f5b980ef95cdfb5c1d998798eb38e38aa723e7",
+       "read": "05cac65fa14ed0804cd60b695327ea9bb489d511d89cafe22a113d395ab37752",
+       "short": [
+        "05cac65fa14ed0804cd60b695327ea9bb489d511d89cafe22a113d395ab37752",
+        "34ad4886ab912878bbecf93e53c542df945548480f8ef35183e6c1ea3738dc04",
+        "6f538b1566b38aca86c4994c411debf19621043811d37cff19aa31c6109b3c4e",
+        "c68c798a97c21f1aae8976a335faa7bb5689159ab3400426dbf6d386e7c5513d",
+        "7ac6130d6a468eb597dac41218f5b980ef95cdfb5c1d998798eb38e38aa723e7"
+       ]
+      },
+      "memory_gb": 2.446,
+      "compile_seconds": 53.2
+     }
+    }
+   },
+   "tries": [
+    {
+     "number": 1,
+     "idea": "Don't merge tokens that read one place before and after it's overwritten.",
+     "accepted": true,
+     "kind": "accepted",
+     "reason": "Accepted: every check passes now.\nCUDA normal                      0.84 ms -> 0.84 ms  1.000x\nCUDA normal-small-heads          0.87 ms -> 0.87 ms  1.000x\nCUDA causal                      0.66 ms -> 0.66 ms  1.000x\nCUDA sliding-window              0.38 ms -> 0.38 ms  1.000x\nCUDA grouped-query               0.84 ms -> 0.84 ms  1.000x\nCUDA linear                      0.51 ms -> 0.51 ms  1.000x\nCUDA gated-deltanet-token        0.22 ms -> 0.22 ms  1.000x\nCUDA causal-1000-tokens          0.91 ms -> 0.91 ms  1.000x\nCUDA reading 1024 tokens       323.75 ms -> 323.75 ms  1.000x\nCUDA reading 120 tokens        117.54 ms -> 117.54 ms  1.000x\nCUDA writing 32                318.65 ms -> 318.65 ms  1.000x\nCUDA other-sizes, reading 1024 tokens  200.36 ms -> 200.36 ms  1.000x\nCUDA other-sizes, reading 120 tokens  112.16 ms -> 112.16 ms  1.000x\nCUDA other-sizes, writing 32   315.56 ms -> 315.56 ms  1.000x",
+     "speedup": {
+      "CUDA": 1.0
+     },
+     "over_plain": {
+      "CUDA": 4.8225
+     },
+     "tokens_per_second": {
+      "read": {
+       "before": 3163.0,
+       "after": 3163.0,
+       "plain": 236.7
+      },
+      "short": {
+       "before": 1020.9,
+       "after": 1020.9,
+       "plain": 194.5
+      },
+      "write": {
+       "before": 100.4,
+       "after": 100.4,
+       "plain": 44.8
+      }
+     },
+     "checks": {
+      "first_random_program": 319298,
+      "count": {
+       "CUDA": 372
+      }
+     },
+     "time": "2026-12-31 23:53:38 -0800"
+    }
+   ],
+   "sessions": 0,
+   "used": {
+    "tokens": 110789,
+    "cache_reads": 0,
+    "dollars_estimate": 0.0,
+    "known": true,
+    "exact": true,
+    "transcript": {
+     "tokens": 269577,
+     "cache_reads": 1107251,
+     "dollars_estimate": 0.0,
+     "known": true,
+     "exact": false
+    },
+    "looked": []
+   },
+   "began": "2026-12-31 22:27:51 -0800",
+   "ended": "2026-12-31 23:54:02 -0800",
+   "lesson": "- *Don't merge tokens that read one place both before and after it's overwritten* (`recurrent`, `graph` hook, NVIDIA). Accepted on the first hand-in. The 4 crashes (\"cycle detected in assign graph\") came from tokens that share one place for their queries or values. The merged kernel had to run before the overwrite (it reads the old numbers) and after it (it reads the new ones).\n- *How:* `stuck` walks back from everything that must run before our kernel. It only followed what a step reads. Now `waits` starts with `old_readers({u})` for every step `u`, because tinygrad runs readers of an old memory before the step that overwrites it. If the walk meets one of our own answers, the program is left alone. Merged kernels add their own `first` to `waits`. This should also catch longer chains of overwrites through other steps, but that is reasoning, not tested.\n- *Speed didn't change:* every timed program and both models were 1.000x, which by an older lesson means the same code. The repaired programs themselves now run as plain tinygrad's kernels (seen in a look for 4 tokens, queries). Not tried: copying the place first, or merging only the tokens between two overwrites, which would keep one kernel for some of them.\n- *Still open:* the reading speed lost in `two_halves` (see rounds 7 and 8). I didn't look at it, or at `not-accepted/recurrent_128.py`, which is old. The same-named \"keys\" checks never failed; I didn't find out why. One look took several minutes here, so run looks and hand-ins in the background.",
+   "speed_after": 4.715,
+   "model_after": {
+    "read": 3170.5,
+    "short": 1124.6,
     "write": 97.8
    }
   }

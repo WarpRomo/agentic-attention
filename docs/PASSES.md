@@ -42,7 +42,7 @@ half4 a = as_half4(intel_sub_group_block_read_us4(scores + (group<<12) + (team<<
 | Pass | Lines | Chips | What it does | Speedup it adds: Intel GPU | NVIDIA GPU |
 |---|---|---|---|---|---|
 | [neighbours](../passes/neighbours.py) | 124 | both GPUs | Neighbouring lanes read neighbouring numbers | 2.04x * | 1.05x |
-| [intel_matmul](../passes/intel_matmul.py) | 81 | Intel GPU | Matrix multiply for 16 lanes that share what they read | 2.56x * | |
+| [intel_matmul](../passes/intel_matmul.py) | 101 | Intel GPU | Matrix multiply for 16 lanes that share what they read | 2.56x * | |
 | [block_reads](../passes/block_reads.py) | 78 | Intel GPU | One read serves 16 lanes | 1.17x | |
 | [shared_heads](../passes/shared_heads.py) | 34 | both GPUs | Don't compute repeated heads twice | 1.09x | 1.00x |
 | [one_kernel](../passes/one_kernel.py) | 409 | NVIDIA GPU | Softmax attention in a single kernel, without the blocks a mask hides | | 1.70x, before round 5 |
@@ -59,35 +59,30 @@ each](EVALUATION.md#the-rounds-on-qwen)):
 | Pass | Lines | Round | What it does | Gain |
 |---|---|---|---|---|
 | [share_reads](../passes/share_reads.py) | 155 | 1, 5 | 32-bit x 16-bit matmuls: lanes split a row, and keep what they read in registers for several rows and up to 16 tokens | reading 2.31x, writing 1.80x, then reading 1.05x |
-| [recurrent](../passes/recurrent.py) | 333 | 2 | Gated DeltaNet and similar recurrences in one kernel, with the state in registers across all tokens | reading 4.07x |
+| [recurrent](../passes/recurrent.py) | 368 | 2 | Gated DeltaNet and similar recurrences in one kernel, with the state in registers across all tokens | reading 4.07x |
 | [growing_length](../passes/growing_length.py) | 52 | 3 | Cancels `x // length` and `x % length` when the length is a run-time variable, so other passes can see the loops | reading 1.21x |
-| [two_halves](../passes/two_halves.py) | 184 | 6 | Splits 32-bit activations into two 16-bit parts, for the matrix units | reading 1.24x |
+| [two_halves](../passes/two_halves.py) | 260 | 6 | Splits 32-bit activations into two 16-bit parts, for the matrix units | reading 1.24x |
 | [one_token](../passes/one_token.py) | 101 | 7 | Fuses norms and gates into the next matmul, for fewer launches per written token | writing 1.09x |
 
-**A known fault in `two_halves`.** It scales each token by its largest number, to fit 32-bit numbers into two 16-bit halves.
-If that number is enormous and its weights are 0, the others are rounded away and nothing notices. Measured on the RTX 5060,
-with 1,024 numbers per token and the weights of the large one set to 0, as the typical error next to the typical answer:
+**A limit of `two_halves`.** It scales each token so that its ordinary numbers fit into two 16-bit halves, and multiplies much
+larger numbers in a round of their own. Those keep about 14 bits or more, where the others keep about 22. That shows when large numbers
+cancel each other out. Measured on the RTX 5060, with 64 numbers per token that are all 1 except one or two:
 
-| The large number, next to numbers around 1 | Plain tinygrad | With `two_halves` |
-|---|---|---|
-| 1e6 | 2.9e-7 | 2.5e-6 |
-| 1e9 | 2.9e-7 | 5.2e-4 |
-| 1e12 | 2.9e-7 | 0.52 |
+| The other numbers | Right answer | Plain tinygrad | With `two_halves` |
+|---|---|---|---|
+| 32,770 | 32,833 | 32,833 | 32,831 |
+| 32,770 and -32,768 | 64 | 64 | 62 |
+| The same, and only these two have a weight | 2 | 2 | 0 |
 
-Only the ratio counts. So it also happens when the weights skip the ordinary numbers and use ones that are 1e12 times smaller.
+- **When:** a number is about 32,768 to 8 million times larger than the token's ordinary ones.
+- **How much:** in these cases at most 0.006% of the sizes added up. An answer around 3e-33 was 6% off.
+- **In Qwen3.5-0.8B,** real weights and four texts of 256 tokens: 0.01% of the numbers are that large. They change a layer's answer for one
+  token by at most 0.004%. That is worked out from the pass's arithmetic, not measured on the chip.
+- **To switch it off,** delete `passes/two_halves.py`. Matmuls then get slower.
 
-**A second fault, found by an agent** ([breaker.py](../breaker.py)). In a product of three factors, like `x * weight * gate`, the
-pass may multiply `x * gate` first. If that is too large for 32 bits (above 3.4e38) and the whole product isn't, every
-answer is NaN. Seen with `x` around 1e20, `gate` around 1e19 and weights around 1e-3. **On the Intel GPU
-`intel_matmul` does the same.** Without that one pass the check is right, and with only that pass it fails.
-
-Both are very unlikely in a real model. Our checks covered neither, and a repair is underway. **To switch a pass off,**
-delete its file. For NVIDIA that's `passes/two_halves.py`. For Intel, delete `passes/intel_matmul.py` and
-`passes/skip_masked.py` together, because the second one needs the first. Matmuls then get slower.
-
-**A known crash in `recurrent`,** also found by an agent. A program that overwrites a recurrent memory and uses the answers
-together with the old memory stops with "cycle detected in assign graph". So does one that overwrites an input between two tokens. Plain tinygrad
-runs both. It never gives a wrong answer, and none of the models or programs we time does this. Deleting `passes/recurrent.py` avoids it, and a repair is underway.
+**Programs that `recurrent` leaves alone.** One kernel for several tokens can't read a place in memory both before and after it is
+overwritten. So a program that puts every token's query or value in the same place, or still needs the old memory together with the answers, runs
+without this pass.
 
 ### Slower with a KV cache
 
@@ -113,7 +108,8 @@ cache, room for 8,192 (grouped heads) or 4,096 (separate heads), and 128 numbers
   full. `shared_heads` is part of it: on its own it makes this case about twice as slow as plain tinygrad, in both starts we
   compared. `neighbours` on its own makes it twice as fast, also in both (1.15 and 1.21 ms, against 2.26 and 2.41). Whether deleting
   `shared_heads` helps isn't settled: that gave 5.75 ms in one start and 1.23 in the other, and 3.33 and 3.77 with all passes.
-- **Why no round noticed:** the loop checks the answers of programs with a cache, but times none of them.
+- **Why no round noticed:** the loop checked the answers of programs with a cache, but timed none of them. [Now it
+  does](LOOP.md).
 
 These are medians within one start. The cases with 2 new tokens were repeated in a second start, and NVIDIA's nearly full
 cache in three, with the same outcome.

@@ -3,6 +3,8 @@
 Agents practise on these. held_out.py has the ones they don't get.
 """
 
+from functools import partial
+
 from tinygrad import Tensor, UOp, dtypes
 
 
@@ -135,6 +137,12 @@ FAMILIES = {
     "recurrent": {
         "gated-deltanet-16": (gated_deltanet, recurrent(1, 16, 16, 128, 128)),
         "gated-deltanet-8": (gated_deltanet, recurrent(2, 32, 8, 64, 64)),
+    },
+    "cache": {  # some new tokens join a table that is partly filled
+        "cache-1-token": (partial(cached, now=4000), cache(1, 32, 8, 1, 8192, 128)),
+        "cache-1-token-nearly-full": (partial(cached, now=8100), cache(1, 32, 8, 1, 8192, 128)),
+        "cache-8-tokens": (partial(cached, now=4000), cache(1, 32, 8, 8, 8192, 128)),
+        "cache-8-tokens-all-heads": (partial(cached, now=3000), cache(1, 32, 32, 8, 4096, 128)),
     },
 }
 ALL_FAMILIES = {name: x for family in FAMILIES.values() for name, x in family.items()}

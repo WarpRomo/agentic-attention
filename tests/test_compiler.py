@@ -242,6 +242,50 @@ def test_answers_are_right(name):
         pytest.skip(f"plain tinygrad crashes too: {problem}")
 
 
+# Random program 91009: with these numbers, plain tinygrad is off by up to 6.6 and ours by 3.0, both
+# only from rounding. Draw 41 failed when plain tinygrad's answer counted as the exact one.
+HUGE, DRAWS = 91009, range(38, 46)
+
+
+@needs_gpu
+@pytest.mark.skipif(CHIP != "CUDA", reason="the Intel GPU has no 64-bit numbers")
+def test_rounding_in_32_bits_is_no_fault():
+    _, fn, make, _ = checks.random_program(HUGE)
+    assert checks.judge(fn, make, compiler.saved(), DRAWS) is not None
+    assert checks.judge(fn, make, compiler.saved(), DRAWS, exact_bits=64) is None
+
+
+@needs_gpu
+@pytest.mark.skipif(CHIP != "CUDA", reason="the Intel GPU has no 64-bit numbers")
+@pytest.mark.parametrize("fault", [0.5, float("nan")])
+def test_a_small_fault_cant_hide_behind_rounding(monkeypatch, fault):
+    """One of 294,912 numbers is wrong, by less than plain tinygrad is sometimes off itself."""
+    import contextlib
+
+    from tinygrad import Tensor
+
+    _, fn, make, _ = checks.random_program(HUGE)
+    plain, ours = compiler.use, []
+
+    @contextlib.contextmanager
+    def use(*args, **kwargs):
+        ours.append(True)
+        with plain(*args, **kwargs):
+            yield
+        ours.pop()
+
+    def program(*args):
+        out = fn(*args)
+        return (
+            (Tensor.arange(out.numel()).reshape(out.shape) == 777).where(out + fault, out)
+            if ours
+            else out
+        )
+
+    monkeypatch.setattr(compiler, "use", use)
+    assert checks.judge(program, make, compiler.saved(), DRAWS, exact_bits=64) is not None
+
+
 @needs_gpu
 @pytest.mark.skipif(CHIP != "CUDA", reason="one_kernel is for NVIDIA")
 @pytest.mark.parametrize("name", [n for n in CHECKS if n.startswith("mask from memory")])

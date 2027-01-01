@@ -7,7 +7,10 @@ So here 8 lanes share a row. They read it once, take it through all the tokens i
 their sums through local memory, and write it once. A team of 32 lanes does 4 rows.
 
 The new table goes where the old one was. That is safe if a lane only writes the numbers it read
-itself. So the old table needs no copy, even if a text just started and it counts as zeros.
+itself. So the old table needs no copy, even if a text just started and it counts as zeros. If
+another step still needs the old table, it has to run first. When that step also waits for our
+answers, neither can start, so then `stuck` leaves the program alone. The same goes for a place that
+is overwritten between tokens: one kernel can't read it both before and after.
 
 With a single token, starting a step takes longer than its work. So then each row also works out for
 itself what little it needs, like the size of a key, and about six steps become one.
@@ -50,7 +53,12 @@ def graph(tensors):
         elif u.op is Ops.STAGE and len(u.src) == 1:
             written[u] = None, u.src[0]
     steps = {u: value.toposort(gate=lambda x: not stored(x)) for u, (_, value) in written.items()}
-    new = {}
+    reads = {
+        u: {s for s in (value, *(s for x in steps[u] for s in x.src)) if stored(s)}
+        for u, (_, value) in written.items()
+    }
+    # What has to run before each step, besides what it reads. Merged kernels are added below.
+    new, waits = {}, {u: old_readers({u}, written, reads) for u in written}
     for table, (_, value) in written.items():
         if table in new or value.ndim < 2 or not all_int(value.shape):
             continue
@@ -58,15 +66,43 @@ def graph(tensors):
         answers = [u for u in written if u is not table and u not in new and sums & steps[u].keys()]
         if not answers:
             continue
+        members = {table, *answers}
+        first = set().union(*(reads[u] for u in members), old_readers(members, written, reads))
+        if stuck(first, members, waits):
+            continue
         together = reduce(dict.__or__, (steps[u] for u in [table, *answers]))
         parts = follow_table(together, value.shape)
         for loop in (True, False):
             try:
                 new |= kernel({u: written[u] for u in [table, *answers]}, *parts, together, loop)
+                waits |= {u: waits[u] | first for u in members}
                 break
             except Unfit:
                 continue
     return tensors.substitute(new) if new else None
+
+
+def old_readers(members, written, reads):
+    """The other steps that need what is in our places before we write there."""
+    places = {written[u][0].storage_base for u in members if written[u][0] is not None}
+    return {
+        u
+        for u in written.keys() - members
+        for s in reads[u]
+        if s.storage_base in places and not members & s.backward_slice_with_self.keys()
+    }
+
+
+def stuck(first, members, waits):
+    """Does anything that has to run before our kernel have to wait for it too?"""
+    todo, seen = list(first), set()
+    while todo:
+        if (u := todo.pop()) in members:
+            return True
+        if u not in seen:
+            seen.add(u)
+            todo += (*u.src_without_body, *waits.get(u, ()))
+    return False
 
 
 def stored(x):
@@ -319,11 +355,10 @@ def kernel(written, old, changed, sums, together, loop):
     if any(x not in stores[i].backward_slice for i, x in own_old):
         return unfit()  # a number could be overwritten before it's read
 
-    # Don't write into something we still read, or wait for something that waits for us.
+    # Don't write into something we still read.
     taken = {p.storage_base for p in places.values()}
-    for x in (x for x in inputs if not x.is_variable):
-        if x.storage_base in taken or any(u in x.backward_slice_with_self for u in written):
-            return unfit()
+    if any(x.storage_base in taken for x in inputs if not x.is_variable):
+        return unfit()
     body = UOp.group(*before, *stores).sink(arg=KernelInfo("recurrent", optimized=True))
     call = body.call(*places.values(), *inputs)
     return {u: (p if u.op is Ops.STAGE else u.src[0]).after(call) for u, p in places.items()}

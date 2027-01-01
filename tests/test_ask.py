@@ -57,6 +57,21 @@ def test_three_questions_and_unreadable_ones_are_free(folders):
     assert "No more questions" in ask.ask(work)
 
 
+def test_a_corrected_answer_still_reaches_the_agent(folders):
+    work, home = folders
+    (work / "question.md").write_text(GOOD)
+    ask.ask(work)
+    reply(home, 1, "error", "no square")
+    assert "no square" in ask.answer(work, wait=0)
+    ask.ask(work)
+    assert "Question 1" not in ask.answer(work, wait=0)  # nothing new there
+    reply(home, 1, "broken", "BROKEN after all")
+    saw = ask.answer(work, wait=0)
+    assert "Not yet" in saw and "BROKEN after all" in saw
+    assert "BROKEN" not in ask.answer(work, wait=0)  # shown only once
+    assert len((work / "questions/1/answers.jsonl").read_text().splitlines()) == 2
+
+
 @pytest.mark.parametrize("line", ["idea", "if proved", "if broken", "if not settled"])
 def test_a_question_without_a_plan_is_not_sent(folders, line):
     work, home = folders

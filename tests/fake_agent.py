@@ -58,12 +58,16 @@ def fake_model(device, name, chunk, passes):
     return dict(chunk=chunk, **times, code=code, compile_seconds=1.0)
 
 
+def fake_models(device, name, jobs, *_):
+    return [fake_model(device, name, *job) for job in jobs]
+
+
 def hand_in():
     if os.environ.get("REAL"):
         command = [sys.executable, str(HERE / "improve.py"), "hand-in", str(folder)]
         return subprocess.run(command, check=True)
     improve.check_on, improve.time_on = fake_checks, fake_times
-    models.try_size, improve.busy = fake_model, lambda: None
+    models.try_sizes, improve.busy = fake_models, lambda: None
     improve.explain = lambda *_: "softmax took longer"
     improve.hand_in(folder)
 

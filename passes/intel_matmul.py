@@ -45,18 +45,38 @@ def plan(k):
     k.shift_to(row, 8 if row.src[0].divides(16) is None else 16, AxisType.UPCAST)
     _, step = k.shift_to(along, LANES, AxisType.UPCAST)
     total = k.reduceops[0]
-    left, right = split(total, lane)
-    # The marked FDIV is a placeholder for "take this from lane number `step`".
-    left = UOp(Ops.FDIV, src=(left.substitute({step: lane}), step), arg="broadcast")
-    k.ast = k.ast.substitute({total: total.replace(src=(left * right, *total.src[1:]))})
+    product = hand_out(factors(total), lane, step, total.dtype)
+    k.ast = k.ast.substitute({total: total.replace(src=(product, *total.src[1:]))})
     return True
+
+
+def hand_out(u, lane, step, dtype):
+    """The same product, but each lane prepares one number of the parts that all lanes need.
+
+    The order stays the same. With three factors, another order can be too large halfway."""
+    if u.op is Ops.MUL and lane in u.ranges:
+        return hand_out(u.src[0], lane, step, dtype) * hand_out(u.src[1], lane, step, dtype)
+    u = widened(u, dtype)
+    if lane in u.ranges or step not in u.ranges:
+        return u
+    # The marked FDIV is a placeholder for "take this from lane number `step`".
+    return UOp(Ops.FDIV, src=(u.substitute({step: lane}), step), arg="broadcast")
+
+
+def widened(u, dtype):
+    return widened(u.src[0], dtype) * widened(u.src[1], dtype) if u.op is Ops.MUL else u.cast(dtype)
+
+
+def factors(total):
+    """What is summed, before it was made 32 bits."""
+    product = total.src[0]
+    half = product.op is Ops.CAST and product.src[0].dtype is dtypes.half
+    return product.src[0] if half else product
 
 
 def split(total, column):
     """Take the sum's left * right apart, in 32 bits. Only `right` depends on the column."""
-    product, sides = total.src[0], ([], [])
-    if product.op is Ops.CAST and product.src[0].dtype is dtypes.half:
-        product = product.src[0]
+    product, sides = factors(total), ([], [])
     for factor in product.split_uop(Ops.MUL) if product.dtype in dtypes.floats else ():
         sides[column in factor.ranges].append(factor.cast(total.dtype))
     return [UOp.uprod(*side) if side else UOp.const(1.0) for side in sides]

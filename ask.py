@@ -61,6 +61,9 @@ couldn't be settled. A limit is for the worst case, so a large one doesn't mean 
 It can use + - * / and exp, sqrt, abs, square, maximum(a, b), total(x, loop), top(x, loop) for the \
 largest, and dot(x, y, loop) for a sum whose products aren't rounded first.
 
+Answers come from simulated numbers, rounded after every step. "Broken" means broken there. The \
+chip may round less, so it can still be right on the chip, and only running it there shows that.
+
 The answer is advice: only a hand-in counts, and asking costs none. Your plan and what you do \
 later are noted, and changing the plan is fine.
 """
@@ -142,14 +145,33 @@ def answer(folder, wait=WAIT):
     if not asked:
         return "You haven't asked anything."
     last, until = asked[-1], time.time() + wait
-    while (found := verdict(last)) is None and time.time() < until:
+    while verdict(last) is None and time.time() < until:
         time.sleep(POLL)
-    saw = "Not yet. Go on working and ask for the answer again later."
-    if found is not None:
-        path = Path(json.loads((last / "asked.json").read_text())["sent_to"]) / "answer.md"
-        saw = path.read_text(encoding="utf-8")
-        if found == "error":
-            saw += "\nThis question couldn't be answered as it was written, so it doesn't count."
-    with open(last / "answers.jsonl", "a", encoding="utf-8") as file:
-        file.write(json.dumps(dict(time=now(), verdict=found, saw=saw)) + "\n")
-    return saw
+    saw = [show(last, wording(last))]
+    for old in asked[:-1]:  # an answer can be corrected after the agent has read it
+        shown, text = old / "shown.md", wording(old)
+        if not shown.exists() or shown.read_text(encoding="utf-8") != text:
+            saw.append(f"Question {old.name} has an answer you haven't seen:\n{show(old, text)}")
+    return "\n\n".join(saw)
+
+
+def wording(asked):
+    """The answer as the agent gets to see it, or None if there is none yet."""
+    if (found := verdict(asked)) is None:
+        return None
+    sent = Path(json.loads((asked / "asked.json").read_text())["sent_to"])
+    text = (sent / "answer.md").read_text(encoding="utf-8")
+    if found == "error":
+        text += "\nThis question couldn't be answered as it was written, so it doesn't count."
+    return text
+
+
+def show(asked, text):
+    """Notes down what the agent sees, and when."""
+    found = verdict(asked) if text else None
+    if text:
+        (asked / "shown.md").write_text(text, encoding="utf-8")
+    text = text or "Not yet. Go on working and ask for the answer again later."
+    with open(asked / "answers.jsonl", "a", encoding="utf-8") as file:
+        file.write(json.dumps(dict(time=now(), verdict=found, saw=text)) + "\n")
+    return text

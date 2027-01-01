@@ -94,23 +94,38 @@ def can_open(chip):
     return subprocess.run(command, capture_output=True).returncode == 0
 
 
-holding = None  # the lock, while we have it
+holding = None  # the open lock files, while we have them
 
 
 @contextlib.contextmanager
-def gpu():
-    """One at a time on this computer, also across projects, or they'd slow each other down."""
+def gpu(short=False):
+    """One at a time on this computer, also across projects, or they'd slow each other down.
+
+    Long jobs first wait in a line of their own, and only the first in line waits for the lock. So
+    a short job, of up to a minute, waits for at most two of them.
+    """
     path = Path(os.environ.get("GPU_LOCK") or Path.home() / ".cache" / "gpu.lock")
     global holding
     path.parent.mkdir(exist_ok=True)
-    with open(path, "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        holding = lock
+    with open(f"{path}.line", "w") as line, open(path, "w") as lock:
+        files = [lock] if short else [line, lock]  # always in this order, or two could wait forever
+        take(files)
+        holding = files
         try:
             yield
         finally:
             holding = None
     time.sleep(PAUSE)
+
+
+def take(files):
+    for file in files:
+        fcntl.flock(file, fcntl.LOCK_EX)
+
+
+def let_go(files):
+    for file in reversed(files):
+        fcntl.flock(file, fcntl.LOCK_UN)
 
 
 PAUSE = 1  # seconds. Who takes the lock again at once gets it before those who wait have woken up
@@ -119,9 +134,9 @@ PAUSE = 1  # seconds. Who takes the lock again at once gets it before those who 
 def give_way():
     """Let whoever waits for the lock have a turn. Judging takes many minutes, in several steps."""
     if holding:
-        fcntl.flock(holding, fcntl.LOCK_UN)
+        let_go(holding)
         time.sleep(PAUSE)
-        fcntl.flock(holding, fcntl.LOCK_EX)
+        take(holding)
 
 
 def in_turns(jobs, most=480):
@@ -176,9 +191,9 @@ def wait_for_quiet(looks=15, pause=2, fades=5, away=60):
                 print(text + "times would be wrong.", flush=True)
                 told = True
             if holding:
-                fcntl.flock(holding, fcntl.LOCK_UN)
+                let_go(holding)
                 time.sleep(away)
-                fcntl.flock(holding, fcntl.LOCK_EX)
+                take(holding)
                 busy_looks = 0
                 continue
         if quiet < need:
@@ -399,7 +414,7 @@ def decision(folder):
 def test(passes, before, family=None):
     """Time a set of passes on the current chip. Runs in its own process.
 
-    With a family from programs.py, its programs count. The practice programs are only timed if
+    With a family from programs.py, its programs count. All others that we time are only timed if
     their code changed, to see that they don't get slower."""
     import compiler
     import measure
@@ -408,7 +423,7 @@ def test(passes, before, family=None):
     new, old = compiler.saved(passes), compiler.saved(before)
     result = {}
     counts = programs.FAMILIES[family] if family else programs.PRACTICE
-    for name, (fn, shapes) in (counts | programs.PRACTICE).items():
+    for name, (fn, shapes) in (counts | programs.PRACTICE | programs.ALL_FAMILIES).items():
         same = measure.same_code(fn, shapes, old, new)
         if same and name not in counts:
             continue

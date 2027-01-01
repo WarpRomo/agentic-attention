@@ -10,8 +10,12 @@ written down before a run starts. Newest first.
 - **What we found:** our own passes make several new tokens up to 9 times slower on the Intel GPU
   ([numbers and cause](PASSES.md#slower-with-a-kv-cache)). `skip_masked` searches the whole table for infinities and NaN first.
 - **What it says about the system:** "nothing got slower" only covers the programs that the loop times. It checked that programs with a
-  cache give right answers, but timed none of them. So they'll become practice programs, and a round can work on
-  this slowdown.
+  cache give right answers, but timed none of them.
+- **What we changed:** four programs with a cache are now timed (`--family cache`). And whatever a round works on, the loop also times
+  every other timed program whose code a pass changes.
+- **Would that have caught it?** We let the loop compare the Intel passes without and with `skip_masked`, as if it were new. Causal
+  attention gets 1.62x faster and a sliding window 2.80x, but 8 new tokens in a cache run at 0.40x (grouped heads) and 0.16x
+  (separate). The limit is 0.97x, so the loop would have sent it back.
 - **A step by a person:** we found this, not the loop.
 
 ## NPU softmax, with questions (running)
@@ -25,14 +29,29 @@ written down before a run starts. Newest first.
 - **Help from people, known before the start:** the example in the prompt has two measured facts about the chip, how exact its
   `exp` is and below which size a number becomes 0.
 
-## One repair round for what the breaking agents found (running)
+## Two repair rounds for what the breaking agents found
 
 - **Question:** does the whole way work, from an agent's find to a check, and from a failed check to a fixed pass? The repairing
   agent gets the failed checks and no other help. Their comments in `checks.py` do explain what goes wrong, as for all checks.
-- **New checks:** products of three factors that get too large halfway, and a memory that is read after it's overwritten. Both with
-  variations. Five of them fail on NVIDIA before the repair.
-- **The checks already found more than the agents did:** two of them fail on the Intel GPU too, where `two_halves` doesn't run.
-  There it's `intel_matmul`, which we found by switching the passes off one by one.
+- **It works.** Two agents repaired all of it, each with its first hand-in, and no timed program or model got slower. The first repaired the
+  overflow on both GPUs and one crash. The second repaired the other crash.
+- **A repair reaches as far as its checks.** The first agent wasn't told about the second crash, and its repair didn't cover it. One
+  example from the breaking agent became six variations, and four of them crashed.
+- **The checks found more than the breaking agents did:** the overflow also happened on the Intel GPU, in `intel_matmul`.
+- **The checks still missed something.** The exact version of `two_halves` came out of earlier rounds and passed every check. Then we asked
+  [agentic-compute-proofs](https://github.com/WarpRomo/agentic-compute-proofs) for an input where it's clearly less exact than plain
+  tinygrad. It named three, and on the GPU they gave just the numbers it predicted
+  ([the limit](PASSES.md#the-passes)). The public version before had these three right, so the repair of a large fault brought in a small one.
+  *Not changed:* we list it as a limit, because it hardly touches a real model.
+- **Much of the timing proved nothing.** Both repairs left the models' code as it was, and the loop still started them up to 31
+  times to time them. *Changed:* it now compares the code first and stops if it's the same.
+- **Nothing may run next to a timing.** With one program compiling on another core, writing took 8% longer, and with our checks running 23%.
+  Two quiet runs differed by 1.5%. *Changed:* when the loop looks for the best chunk size, two models compile side by side first, and are then
+  timed one by one. Times that decide about a change still come from one model at a time, because the first of a pair was up to 9% slower.
+- **A check can be wrong too.** For programs in 32 bits it took plain tinygrad's answer as the exact one. One random program with very large
+  numbers failed, 9.57 apart. In 64 bits, plain tinygrad was off by 6.58 and ours by 2.99, so it was only rounding. *Changed:* on NVIDIA
+  such a case is now compared with the 64-bit answer, and a small planted fault in it still has to be caught.
+- **Steps by a person:** turning the finds into checks, and one comment in `two_halves` that promised too much.
 
 ## A second agent that looks for wrong answers, on `recurrent`
 

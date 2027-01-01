@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 294" role="img" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<title>Reading 1,000 tokens: 232 tokens per second in plain tinygrad, 2,741 with our passes. Writing: 45 tokens per second in plain tinygrad, 96 with our passes</title>
+<rect width="600" height="294" fill="#0d1117"/>
+<text x="16.0" y="30.0" font-size="19" fill="#efefef" text-anchor="start" font-weight="600">Qwen3.5-0.8B on a laptop GPU, tokens per second</text>
+<text x="16.0" y="66.0" font-size="16" fill="#efefef" text-anchor="start" font-weight="600">Reading 1,000 tokens</text>
+<text x="16.0" y="94.0" font-size="16" fill="#a8a8a8" text-anchor="start" font-weight="400">Plain tinygrad</text>
+<path d="M150.0 78.0 h22.2 q4 0 4 4 v12 q0 4 -4 4 h-22.2 z" fill="#858585"/>
+<text x="184.2" y="94.0" font-size="16" fill="#efefef" text-anchor="start" font-weight="600">232</text>
+<text x="16.0" y="126.0" font-size="16" fill="#a8a8a8" text-anchor="start" font-weight="400">With our passes</text>
+<path d="M150.0 110.0 h306.0 q4 0 4 4 v12 q0 4 -4 4 h-306.0 z" fill="#338ced"/>
+<text x="468.0" y="126.0" font-size="16" fill="#efefef" text-anchor="start" font-weight="600">2,741 (11.8x)</text>
+<text x="16.0" y="176.0" font-size="16" fill="#efefef" text-anchor="start" font-weight="600">Writing</text>
+<text x="16.0" y="204.0" font-size="16" fill="#a8a8a8" text-anchor="start" font-weight="400">Plain tinygrad</text>
+<path d="M150.0 188.0 h140.1 q4 0 4 4 v12 q0 4 -4 4 h-140.1 z" fill="#858585"/>
+<text x="302.1" y="204.0" font-size="16" fill="#efefef" text-anchor="start" font-weight="600">45</text>
+<text x="16.0" y="236.0" font-size="16" fill="#a8a8a8" text-anchor="start" font-weight="400">With our passes</text>
+<path d="M150.0 220.0 h306.0 q4 0 4 4 v12 q0 4 -4 4 h-306.0 z" fill="#338ced"/>
+<text x="468.0" y="236.0" font-size="16" fill="#efefef" text-anchor="start" font-weight="600">96 (2.2x)</text>
+<text x="16.0" y="280.0" font-size="14" fill="#a8a8a8" text-anchor="start" font-weight="400">Each pair of bars has its own scale.</text>
+</svg>

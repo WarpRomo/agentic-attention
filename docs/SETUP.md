@@ -65,7 +65,27 @@ Set `ASK_FOLDER` to a folder before you start the loop. Each question gets its o
 Whoever answers writes `answer.md`, the text for the agent, and then `answer.json`, such as `{"verdict": "broken"}`. An
 answer is advice: the checks and the timing still decide. See [ask.py](../ask.py).
 
-## Intel NPU (optional, early)
+## In your own tinygrad program
+
+Run your program inside `compiler.use`, with this repo's folder on the Python path. Everything that compiles there gets
+the passes for your chip:
+
+```python
+import compiler
+
+with compiler.use(compiler.saved()):
+    answer = attend(q, k, v).realize()
+```
+
+To see the time of every kernel for one function, give `build.py` the file, the function and the shape of each input:
+
+```
+python build.py mine.py:attend --shapes 1x8x512x64 1x8x512x64 1x8x512x64 --chip nvidia
+```
+
+Compare a new program's answers with plain tinygrad's once, by running it without the `with` line too.
+
+## Intel NPU (optional)
 
 [npu.py](../npu.py) runs the same attention programs on the NPU in recent Intel laptops. It hands tinygrad's graph to
 Intel's own compiler, OpenVINO, so the passes that write kernels don't apply there. Two

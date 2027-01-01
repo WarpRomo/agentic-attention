@@ -19,19 +19,19 @@ GPU. The chart shows the first seven:
 
 | Tokens per second, real weights | Plain tinygrad, 16 at once | With the passes, 128 at once | |
 |---|---|---|---|
-| Reading 1,024 tokens, which fills whole chunks | 231 | 4,045 | 17.5x |
-| Reading 1,000 tokens | 228 | 3,080 | 13.5x |
-| Reading 300 tokens | 208 | 1,745 | 8.4x |
-| Reading 100 tokens | 213 | 1,450 | 6.8x |
-| Reading 30 tokens | 91 | 253 | 2.8x |
-| Writing 32 tokens | 44 | 101 | 2.3x |
+| Reading 1,024 tokens, which fills whole chunks | 236 | 3,453 | 14.7x |
+| Reading 1,000 tokens | 232 | 2,741 | 11.8x |
+| Reading 300 tokens | 215 | 1,672 | 7.8x |
+| Reading 100 tokens | 216 | 1,349 | 6.2x |
+| Reading 30 tokens | 93 | 246 | 2.6x |
+| Writing 32 tokens | 45 | 96 | 2.2x |
 
 - **How measured:** medians of five fresh starts per version, in a random order. In both, what is left of a prompt
   after the last whole chunk goes in smaller chunks down to 16, and the last 15 or fewer tokens one at a time. That is
   why short prompts gain less.
 - **16 at once is plain tinygrad's best:** larger chunks don't compile in two minutes there. Its own default for this
   model on NVIDIA is one token at a time.
-- **Compile time:** 42 seconds with the passes for all chunk sizes, 12 for plain tinygrad at 16.
+- **Compile time:** 58 seconds with the passes for all chunk sizes, 12 for plain tinygrad at 16.
 - **Same text** as plain tinygrad after 5 of 5 test prompts, 64 tokens each. The chart is from the rounds, which use random
   weights. [Every length and chunk size](EVALUATION.md#prompt-length-and-chunk-size)
 - **Held out,** random weights: on the first 4 layers of Qwen3.5-4B, reading went from 674 to 6,521 tokens per second
