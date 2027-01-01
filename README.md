@@ -25,8 +25,8 @@ flowchart TB
 | Chip | What works today |
 |---|---|
 | **GPU** (NVIDIA and Intel) | Agents improve the passes. More than 2x faster than plain tinygrad on programs they never saw |
-| **NPU** (Intel) | Early. A language model runs. Two passes make reading 16 tokens 1.7x faster on the chip, and one token 6% |
-| **CPU** | Programs compile and run after a [small setup step](docs/SETUP.md). No pass makes them faster yet |
+| **NPU** (Intel) | Runs a language model. Two passes make reading 16 tokens 1.7x faster on the chip, and one token 6% |
+| **CPU** | Programs compile and run after a [small setup step](docs/SETUP.md). The passes target GPUs and the NPU |
 
 ## Results
 
@@ -55,8 +55,8 @@ The chart shows the model after each of the first seven rounds, with random weig
 
 On NVIDIA, PyTorch is faster on 6 of the 9.
 
-**Intel NPU.** Two passes cut the time on the chip for 16 tokens of the same model from 278 to 162 ms. This part is early: with
-the model's memory copied between steps, 16 tokens still take about 0.7 s.
+**Intel NPU.** Two passes cut the time on the chip for 16 tokens of the same model from 278 to 162 ms. With
+the model's memory copied between steps, 16 tokens take about 0.7 s.
 
 The model numbers are medians of five fresh starts, the program numbers of ten. [All results, and how they were
 measured](docs/EVALUATION.md)
@@ -76,7 +76,7 @@ measured](docs/EVALUATION.md)
 each number into a rounded 16-bit part and the remainder, sends both through the matrix units and adds the results in 32 bits. That
 made reading 1.24x faster.
 
-Agents only work on the passes, 14 so far. Compiling a program later needs no agent and no search.
+Agents only work on the passes. There are 14. Compiling a program later needs no agent and no search.
 
 ## Two ideas from the agents
 
@@ -122,8 +122,8 @@ This compiles an attention program, shows the time of each kernel and saves the 
   [Which ones, and how to avoid them](docs/PASSES.md#the-passes)
 - **Slower with a KV cache:** adding several tokens at once is 1.7 to 9 times slower than plain tinygrad on the Intel GPU, and one token is
   up to 1.7 times slower on NVIDIA when the cache is nearly full. [Cause and way around it](docs/PASSES.md#slower-with-a-kv-cache)
-- **Two laptop GPUs tested.** A new kind of GPU needs its own passes. Support for Intel's NPU is
-  [early](docs/EVALUATION.md#the-rounds-on-an-intel-npu).
+- **Two laptop GPUs tested.** A new kind of GPU needs its own passes. On Intel's NPU, copying the
+  model's memory takes longer than the computing. [NPU results](docs/EVALUATION.md#the-rounds-on-an-intel-npu)
 - **Tested, not proven correct.**
 
 ## More

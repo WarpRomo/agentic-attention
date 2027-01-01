@@ -7,8 +7,8 @@ What the [README](../README.md) leaves out.
 | Chip | Where it stands |
 |---|---|
 | **GPU,** Intel and NVIDIA | The main target. The agents' passes are tuned, checked and timed here |
-| **NPU,** Intel | Optional and early. Qwen3.5-0.8B runs, but slowly. Two passes from the agents |
-| **CPU** | Tried only: programs compile and run after a [small setup step](SETUP.md), but no pass helps yet |
+| **NPU,** Intel | Runs Qwen3.5-0.8B, about 0.7 s per 16 tokens with copying. Two passes from the agents |
+| **CPU** | Programs compile and run after a [small setup step](SETUP.md). The passes target GPUs and the NPU |
 
 ## The Qwen rounds
 
@@ -37,7 +37,7 @@ GPU. The chart shows the first seven:
 - **Held out,** random weights: on the first 4 layers of Qwen3.5-4B, reading went from 674 to 6,521 tokens per second
   and writing from 44 to 100.
 
-**On an Intel NPU,** which is optional and early, two passes from the agents cut Qwen3.5-0.8B's time for 16 tokens from
+**On an Intel NPU,** two passes from the agents cut Qwen3.5-0.8B's time for 16 tokens from
 278 to 162 ms, 1.72x faster than the same NPU running plain tinygrad's graph. A single token gains about 6%. On one text it
 picks the same next token as tinygrad on the RTX 5060 195 times out of 200. That is the time on the chip: copying the model's
 memory between steps makes it about 0.7 s per 16 tokens, and it takes a few minutes to prepare. Another pass made softmax
@@ -110,11 +110,11 @@ flowchart TB
 |---|---|
 | [loop.py](../loop.py), [improve.py](../improve.py) | The agent loop, and one round of it |
 | [look.py](../look.py) | Shows an agent one kernel or crash |
-| [ask.py](../ask.py) | Optional: lets an agent ask if an idea is always right. Used in one round so far |
+| [ask.py](../ask.py) | Optional: lets an agent ask if an idea is always right. Used in one round |
 | [passes/](../passes), [history/](../history) | The passes, now and after each accepted round |
 | [compiler.py](../compiler.py) | Hooks the passes into tinygrad |
 | [checks.py](../checks.py), [measure.py](../measure.py) | Correctness and timing |
-| [npu.py](../npu.py), [npu_lm.py](../npu_lm.py) | Optional and early: the same programs, and a language model, on an Intel NPU |
+| [npu.py](../npu.py), [npu_lm.py](../npu_lm.py) | Optional: the same programs, and a language model, on an Intel NPU |
 | [programs.py](../programs.py), [models.py](../models.py) | Practice programs and whole models |
 | [held_out.py](../held_out.py), [evaluate.py](../evaluate.py) | Programs agents never get, and the final tests |
 
