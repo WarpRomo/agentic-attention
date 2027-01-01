@@ -28,7 +28,7 @@ from tinygrad.uop.ops import GroupOp, Ops, UOp
 
 import compiler
 import programs
-from checks import typical
+from judging import typical
 
 HERE = Path(__file__).resolve().parent
 TYPES = {dtypes.half: "f16", dtypes.float: "f32", dtypes.bool: "boolean", dtypes.int: "i32"}

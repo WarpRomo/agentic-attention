@@ -10,6 +10,7 @@ import importlib
 import io
 import json
 import time
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -21,6 +22,7 @@ from tinygrad.uop.ops import Ops, UOp
 
 import compiler
 import programs
+from judging import take_turns
 
 
 def run(jitted, args):
@@ -62,19 +64,12 @@ def check(fn, shapes, passes, dtype=dtypes.half):
     return {"right": bool(right), "error_ours": error_ours, "error_plain": error_plain}
 
 
-def timed_twice(jitted, args):
-    return run(jitted, args), run(jitted, args)
-
-
 def measure(fn, shapes, versions, warm_up=1.5, rounds=12, copies=3):
     """Time each version (a list of passes). Returns {name: ms} and {name: speedup over the first}.
 
-    Three things make identical code run at different speeds here. A laptop GPU keeps changing its
-    clocks, so versions take turns, run by run, and we compare runs right next to each other. And
-    now and then a big buffer lands somewhere in memory that is twice as fast, for as long as it
+    Now and then a big buffer lands somewhere in memory that is twice as fast, for as long as it
     lives. So every version is compiled 3 times, with its own memory, and the middle one counts.
-    Last, what ran just before matters, so each version runs once untimed before it is timed, and
-    the order is new in every round.
+    take_turns in judging.py has the rest.
     """
     gc.collect()  # let go of the last program's memory: a full GPU gets 10 times slower
     Device[Device.DEFAULT].allocator.free_cache()
@@ -85,17 +80,8 @@ def measure(fn, shapes, versions, warm_up=1.5, rounds=12, copies=3):
             with compiler.use(passes):
                 for _ in range(3):  # tinygrad compiles for good on the second run
                     jitted[name, copy](*args)
-    warm = time.time() + warm_up
-    while time.time() < warm:
-        run(jitted[name, copy], args)
-    times, every = np.zeros((rounds, len(jitted))), list(jitted.values())
-    for turn in times:
-        for i in np.random.permutation(len(every)):
-            turn[i] = timed_twice(every[i], args)[1]
-    times = times.reshape(rounds, copies, len(versions))
-    ms = np.median(np.median(times, axis=0), axis=0)
-    speedup = np.median(np.median(times[..., :1] / times, axis=0), axis=0)
-    return tuple(dict(zip(versions, x.tolist(), strict=True)) for x in (ms, speedup))
+    runs = {at: partial(run, j, args) for at, j in jitted.items()}
+    return take_turns(runs, list(versions), copies, warm_up, rounds)
 
 
 def is_gpu_code(text):

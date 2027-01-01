@@ -13,7 +13,6 @@ loop.py runs this. An agent hands in its work with:
 import argparse
 import contextlib
 import fcntl
-import importlib.util
 import json
 import math
 import os
@@ -28,6 +27,7 @@ from concurrent import futures
 from pathlib import Path
 
 import ask
+import compilers
 
 HERE = Path(__file__).resolve().parent
 CHIPS = {
@@ -57,9 +57,9 @@ checks. Its lesson says more. Use what you like from it, or nothing.
 """
 LOOK = """ You can also look first, up to {looks} times: `{command} look {inside} "cached 8 \
 heads"`. It takes words from the name of a check or a practice program (or `random program 123`), \
-checks that with your passes, and shows its kernels with their loops and code, or where it \
-crashed. What your passes print shows up too. It uses this chip, or another with `--chip CL` or \
-`--chip CUDA`. When something is wrong and you don't know why, look before you guess."""
+checks that with your passes, and shows its kernels and their code, or where it crashed. What your \
+passes print shows up too. `--chip` picks another chip. When something is wrong and you don't know \
+why, look before you guess."""
 SETUPS = {  # how many times an agent can hand in, whether it hears back, whether it gets lessons
     "one-shot": (1, False, False),
     "handoffs": (3, True, False),
@@ -86,12 +86,10 @@ def host(chip):
 def can_open(chip):
     if chip == "NPU":
         return bool(os.environ.get("NPU_PYTHON"))  # it's optional, so only if it was set up
-    command = [
-        sys.executable,
-        "-c",
-        "import sys, tinygrad; tinygrad.Device[sys.argv[1]]",
-        chip,
-    ]
+    compiler = compilers.now()
+    if chip not in compiler.chips:
+        return False
+    command = [sys.executable, "-c", compiler.opens, chip]
     return subprocess.run(command, capture_output=True).returncode == 0
 
 
@@ -254,10 +252,15 @@ def report(name, found, passes, before_ms):
     total = sum(s["ms"] for s in found)
     slowest = max(found, key=lambda s: s["ms"])
     text = f"# Compiler report: `{name}`\n\n"
-    text += f"Plain tinygrad takes {before_ms:.2f} ms, and with our passes {total:.2f} ms.\n\n"
+    text += f"{plain_at_start()} takes {before_ms:.2f} ms, and with our passes {total:.2f} ms.\n\n"
     text += "| Step | Time | Share | Passes that changed it |\n|---|---|---|---|\n"
     text += rows(found, total)
     return text + slowest_code(slowest, passes)
+
+
+def plain_at_start():
+    plain = compilers.now().plain
+    return plain[0].upper() + plain[1:]
 
 
 def rows(found, total):
@@ -320,7 +323,7 @@ def report_broken(broken):
     text = (
         "# Compiler report: some checks fail\n\nThese are failures of the passes you're getting. "
     )
-    text += "`checks.py` has the programs. Plain tinygrad gets all of them right.\n"
+    text += "`checks.py` has the programs. Without passes, all of them are right.\n"
     for chip, problems in broken.items():
         text += f"\n**{chip}**, {len(problems)} checks:\n\n"
         text += "".join(f"- {' '.join(p.split())[:400]}\n" for p in problems[:20])
@@ -368,8 +371,11 @@ def hand_off(
     folder.mkdir()
     shutil.copytree(passes_from, folder / "passes")
     shutil.copytree(passes_from, folder / "before")
+    compiler = compilers.now()
     for file in ("compiler.py", "programs.py", "measure.py", "checks.py", "models.py", "npu.py"):
-        shutil.copy(HERE / file, folder)
+        if (compiler.folder / file).exists():
+            shutil.copy(compiler.folder / file, folder)
+    shutil.copy(HERE / "judging.py", folder)
     memory = "- `lessons.md`: what earlier agents learned. Read it before you plan anything.\n"
     if gets_lessons:
         shutil.copy(lessons, folder / "lessons.md")
@@ -390,23 +396,20 @@ def hand_off(
         memory += EARLIER
     (folder / "report.md").write_text(text, encoding="utf-8")
     job = dict(chip=chip, program=name, setup=setup, tries=tries, hears_back=hears_back)
+    job |= dict(compiler=os.environ.get("COMPILER", "tinygrad"))
     job |= more or {}
     (folder / "job.json").write_text(json.dumps(job))
-    prompt = (HERE / "prompt.md").read_text(encoding="utf-8")
+    prompt = (compiler.folder / "prompt.md").read_text(encoding="utf-8")
     back = f"You can hand in {tries} times. If it isn't accepted, you hear exactly why."
-    source = HERE / "tinygrad-source"  # a workspace has its own copy, see loop.py
-    tinygrad = (
-        source if source.exists() else Path(importlib.util.find_spec("tinygrad").origin).parent
-    )
     python = os.environ.get("AGENT_PYTHON", "python")
-    fill = dict(tinygrad=shown(tinygrad), chip=CHIPS[chip], folder=shown(folder))
+    fill = dict(source=shown(compiler.source()), chip=CHIPS[chip], folder=shown(folder))
     fill |= dict(command=f"{python} {HERE}/improve.py", inside=folder)
     fill |= dict(lessons=memory if gets_lessons else "", program=name)
     fill |= dict(back=back if hears_back else "You can hand in once, and won't hear how it did.")
     repair = "**First job: repair.** The passes you're getting fail some checks, and `report.md` "
     repair += "lists them. Fix the cause in the passes. This time a hand-in is accepted when every "
     repair += (
-        "check passes and no program gets slower than plain tinygrad. It may cost some speed, but "
+        f"check passes and no program gets slower than {compiler.plain}. It may cost speed, but "
     )
     repair += "keep as much as you can.\n\n"
     fill |= dict(or_model=or_model(job["model"]) if job.get("model") else "")
@@ -637,7 +640,7 @@ def judge(work, after=None):
     slower = [
         f"{p} on {c}: {gain:.3f}x, and the limit is {SLOWEST}x"
         for c, p, t, gain in rows
-        # A repair may cost time. The speed of wrong answers isn't the bar, plain tinygrad's is.
+        # A repair may cost time. The speed of wrong answers isn't the bar, the plain version's is.
         if gain < SLOWEST and (not broken or t.get("plain", t["before"]) / t["after"] < SLOWEST)
     ]
     table = "\n".join(
@@ -769,7 +772,12 @@ def look(folder, words, chip=None):
     number = len(history.read_text(encoding="utf-8").splitlines()) + 1 if history.exists() else 1
     if number > LOOKS:
         return "No more looks. You can still hand in."
-    command = [sys.executable, str(HERE / "look.py"), str(folder / "passes"), words]
+    command = [
+        sys.executable,
+        str(compilers.now().folder / "look.py"),
+        str(folder / "passes"),
+        words,
+    ]
     with gpu():
         try:
             done = subprocess.run(
@@ -913,6 +921,9 @@ if __name__ == "__main__":
     c.add_argument("before")
     c.add_argument("family", nargs="?")
     a = parser.parse_args()
+    job = Path(a.folder) / "job.json" if "folder" in a else None
+    found = json.loads(job.read_text(encoding="utf-8")) if job and job.exists() else {}
+    compilers.use(found.get("compiler"))
     if a.command == "hand-in":
         print(hand_in(a.folder.resolve()))
     elif a.command == "look":

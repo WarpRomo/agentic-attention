@@ -205,7 +205,7 @@ def test_a_crash_of_plain_tinygrad_is_nobodys_fault(monkeypatch, capsys):
     monkeypatch.setattr(checks, "answer", crashes)
     monkeypatch.setattr(checks, "everything", lambda *_: [("one", None, lambda _: [], False)])
     assert not list(checks.run({}, []))
-    assert "SKIPPED  one: plain tinygrad crashes too" in capsys.readouterr().out
+    assert "SKIPPED  one: it crashes without passes too" in capsys.readouterr().out
 
 
 # ---- GPU

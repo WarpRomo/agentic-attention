@@ -12,12 +12,14 @@ import argparse
 import os
 from pathlib import Path
 
+import compilers
+
 HERE = Path(__file__).resolve().parent
 DEVICES = {"intel": "CL", "nvidia": "CUDA", "npu": "NPU"}
 
 
 def build(name, fn, shapes, passes_from, out=None):
-    """Compile, time each step, and save the code. Returns the steps and plain tinygrad's time."""
+    """Compile, time each step, and save the code. Returns the steps and the plain time."""
     import compiler
     import measure
 
@@ -25,13 +27,14 @@ def build(name, fn, shapes, passes_from, out=None):
     plain = sum(s["ms"] for s in measure.steps(fn, shapes, []))
     steps = measure.steps(fn, shapes, passes)
     total = sum(s["ms"] for s in steps)
-    print(f"\n{name}: {plain:.2f} ms in plain tinygrad, {total:.2f} ms here ({plain / total:.2f}x)")
+    usual = compilers.now().plain
+    print(f"\n{name}: {plain:.2f} ms with {usual}, {total:.2f} ms here ({plain / total:.2f}x)")
     for i, s in enumerate(steps, 1):
         by = ", ".join(s["passes"]) or "-"
         print(f"  step {i}  {s['ms']:8.3f} ms  {s['ms'] / total:4.0%}  {by}")
         if out:
             out.mkdir(parents=True, exist_ok=True)
-            ending = "cl" if "__kernel" in s["code"] else "ptx"
+            ending = s.get("ending") or ("cl" if "__kernel" in s["code"] else "ptx")
             (out / f"step{i}.{ending}").write_text(s["code"])
     if out:
         print(f"The code is in {out}")
@@ -54,9 +57,10 @@ def main():
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("attention", nargs="?", help="a name in programs.py, or file.py:function")
+    parser.add_argument("--compiler", choices=list(compilers.ALL), default="tinygrad")
     parser.add_argument("--chip", choices=list(DEVICES), required=True)
     parser.add_argument("--shapes", nargs="+", help="one per input, like 1x8x512x64")
-    parser.add_argument("--passes", type=Path, default=HERE / "passes")
+    parser.add_argument("--passes", type=Path, help="default: the compiler's own")
     loop = parser.add_argument_group("improving")
     loop.add_argument("--improve", action="store_true", help="without a name, it picks the targets")
     loop.add_argument("--model", help="make a whole language model faster, see models.py")
@@ -74,6 +78,10 @@ def main():
     loop.add_argument("--hide", nargs="*", default=[], help="files Claude Code may not read")
     loop.add_argument("--allow-api-billing", action="store_true")
     a = parser.parse_args()
+    compilers.use(a.compiler)
+    a.passes = a.passes or compilers.now().folder / "passes"
+    if DEVICES[a.chip] not in compilers.now().chips:
+        parser.error(f"{compilers.now().name} isn't set up for this chip")
     if a.improve:
         return improve(a)
     if a.chip == "npu":
@@ -91,18 +99,18 @@ def main():
 
 def improve(a):
     import loop
-    import npu
-    import programs
 
-    if a.family and a.family not in (
-        families := npu.FAMILIES if a.chip == "npu" else programs.FAMILIES
-    ):
+    if a.chip == "npu":
+        from npu import FAMILIES as families
+    else:
+        from programs import FAMILIES as families
+
+    if a.family and a.family not in families:
         raise SystemExit(f"On this chip, --family can be {', '.join(families)}")
     loop.refuse_surprise_bills(a.agent, a.allow_api_billing)
+    lessons = compilers.now().folder / "lessons.md"
     folder = HERE / "work" / (a.run or f"loop-{a.chip}")
-    run = loop.Run(
-        folder, DEVICES[a.chip], a.passes.resolve(), HERE / "lessons.md", a.model, a.family
-    )
+    run = loop.Run(folder, DEVICES[a.chip], a.passes.resolve(), lessons, a.model, a.family)
     limits = a.rounds, a.max_tokens, a.minutes
     loop.improve_passes(run, a.agent, *limits, a.setup, a.attention, a.shapes, a.hide)
 

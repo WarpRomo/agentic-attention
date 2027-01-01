@@ -29,6 +29,7 @@ from tinygrad.helpers import GlobalCounters
 from tinygrad.llm.model import SSMConfig, Transformer, TransformerConfig
 
 import compiler
+from parts import so_far
 
 CHUNKS = [16, 32, 64, 128]
 COMPILE = 120  # seconds one chunk size may take to compile. Longer isn't practical.
@@ -249,11 +250,6 @@ def try_sizes(device, name, jobs, lengths=(), weights=None):
             for start in starts:
                 start.end()
     return found
-
-
-def so_far(output):
-    """What a process wrote into a file up to now. A seek would also move the place it writes to."""
-    return os.pread(output.fileno(), os.fstat(output.fileno()).st_size, 0).decode(errors="replace")
 
 
 class Start:

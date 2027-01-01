@@ -1,0 +1,193 @@
+"""Time attention with and without our passes, and see which kernels it runs.
+
+    python pytorch/measure.py                all practice programs
+    python pytorch/measure.py --held-out     the programs agents never get
+
+Without passes means PyTorch at its best: the fastest of the plain code, torch.compile, and the
+program written by hand with PyTorch's own attention functions (BY_HAND in programs.py), also with
+and without torch.compile.
+"""
+
+import argparse
+import importlib
+import json
+import re
+import statistics
+import sys
+import time
+from functools import partial
+from pathlib import Path
+
+import numpy as np
+import torch
+from torch._inductor.graph import GraphLowering
+
+sys.path.append(str(Path(__file__).resolve().parent.parent))
+import compiler  # noqa: E402
+import programs  # noqa: E402
+from judging import take_turns  # noqa: E402
+
+codes = []  # what torch.compile wrote, one text per graph
+torch.set_grad_enabled(False)
+
+
+def keep_code(codegen=GraphLowering.codegen):
+    def keeping(self):
+        found = codegen(self)
+        codes.append(found[0].value)
+        return found
+
+    return keeping
+
+
+GraphLowering.codegen = keep_code()
+
+
+def compiled(fn, args, passes):
+    """(the compiled program, its code, the passes that changed it)"""
+    codes.clear()
+    program = compiler.compile(compiler.fresh(fn), passes)
+    program(*args)
+    return program, "\n".join(codes), list(compiler.fired)
+
+
+def run(program, args):
+    """ms until the answer is there."""
+    torch.cuda.synchronize()
+    begin = time.perf_counter()
+    program(*args)
+    torch.cuda.synchronize()
+    return (time.perf_counter() - begin) * 1000
+
+
+def plain_ways(fn, shapes, args):
+    """{how: (program, its code)}: every way without passes."""
+    found = {"as it is": (fn, "")}
+    makers = programs.BY_HAND.get(fn, [])
+    hand = {f"by hand {i}": make(shapes) for i, make in enumerate(makers, 1)}
+    for name, way in {"compiled": fn, **hand}.items():
+        if name != "compiled":
+            found[name] = way, ""
+            name += ", compiled"
+        found[name] = compiled(way, args, [])[:2]
+    return found
+
+
+def best_plain(fn, shapes, args):
+    """(how, program, code) of the fastest way without passes."""
+    ways = plain_ways(fn, shapes, args)
+    ms = {}
+    for name, (program, _) in ways.items():
+        ms[name] = statistics.median([run(program, args) for _ in range(12)][2:])
+    best = min(ms, key=ms.get)
+    return best, *ways[best]
+
+
+def measure(fn, shapes, versions, warm_up=1.5, rounds=25):
+    """Time each version (a list of passes). Returns {name: ms} and {name: speedup over the first}.
+    No passes at all means the fastest plain way."""
+    torch.cuda.empty_cache()
+    torch._dynamo.reset()
+    args, runs = programs.inputs(shapes), {}
+    for name, passes in versions.items():
+        program = compiled(fn, args, passes)[0] if passes else best_plain(fn, shapes, args)[1]
+        runs[name, 0] = partial(run, program, args)
+    return take_turns(runs, list(versions), 1, warm_up, rounds)
+
+
+def steps(fn, shapes, passes):
+    """Each kernel of a program, in order: its name, time, code, and which passes were at work."""
+    torch._dynamo.reset()
+    args = programs.inputs(shapes)
+    found = compiled(fn, args, passes) if passes else (*best_plain(fn, shapes, args)[1:], [])
+    return steps_of(found, args)
+
+
+def steps_of(found, args, launches=20):
+    """steps for what compiled() returned"""
+    program, code, by = found
+    activities = [torch.profiler.ProfilerActivity.CUDA]
+    for _ in range(3):
+        program(*args)
+    torch.cuda.synchronize()
+    with torch.profiler.profile(activities=activities) as seen:
+        for _ in range(launches):
+            program(*args)
+        torch.cuda.synchronize()
+    events = seen.profiler.kineto_results.events()
+    kernels = [e for e in events if e.activity_type() == "kernel"]
+    kernels.sort(key=lambda e: e.start_ns())
+    each, rest = divmod(len(kernels), launches)
+    if rest or not each:
+        raise RuntimeError(f"{len(kernels)} kernels in {launches} runs")
+    found = []
+    for i in range(each):
+        name = kernels[i].name()
+        ms = statistics.median(k.duration_ns() for k in kernels[i::each]) / 1e6
+        own = code_of(name, code)
+        found.append(dict(name=short(name), ms=ms, passes=by, code=own, lanes=[], ending="py"))
+    return found
+
+
+def code_of(name, code):
+    """A kernel's own code. A library's kernels have none, so then it's the code that calls them."""
+    for kernel, text in re.findall(
+        r"^(\w+) = async_compile\.triton\(.*?'''(.*?)'''", code, re.M | re.S
+    ):
+        if kernel == name:
+            return text.strip()
+    start = code.find("def call(")
+    return code[start:].strip() if start >= 0 else "a kernel from a library, called by PyTorch"
+
+
+def short(name):
+    """Without the types that a C++ name carries."""
+    return re.sub(r"^void ", "", name.split("(")[0])[:90]
+
+
+def same_code(fn, shapes, first, second):
+    """Do two lists of passes compile a program to exactly the same code?"""
+    args = programs.inputs(shapes)
+    found = []
+    for passes in (first, second):
+        torch._dynamo.reset()
+        found.append(compiled(fn, args, passes)[1])
+    return found[0] == found[1]
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("--passes", type=Path, help="a folder. Default: passes/ next to this file")
+    parser.add_argument("--held-out", action="store_true", help="the programs agents never get")
+    parser.add_argument("--only", nargs="*", help="names of programs")
+    parser.add_argument("--json", type=Path)
+    a = parser.parse_args()
+    passes = compiler.saved(a.passes) if a.passes else compiler.saved()
+    suite = programs.PRACTICE | programs.ALL_FAMILIES
+    if a.held_out:
+        suite = importlib.import_module("held_out").HELD_OUT
+    results = {}
+    print(f"{'ms on NVIDIA':26}  as it is  compiled   by hand      ours  passes that changed it")
+    for name, (fn, shapes) in suite.items():
+        if a.only and name not in a.only:
+            continue
+        torch._dynamo.reset()
+        args = programs.inputs(shapes)
+        ways = {how: way[0] for how, way in plain_ways(fn, shapes, args).items()}
+        ways["ours"], _, by = compiled(fn, args, passes)
+        runs = {(how, 0): partial(run, way, args) for how, way in ways.items()}
+        ms = {how: round(t, 4) for how, t in take_turns(runs, list(ways), rounds=25)[0].items()}
+        results[name] = ms | {"passes": by}
+        hand = min((t for how, t in ms.items() if how.startswith("by hand")), default=None)
+        row = (ms["as it is"], ms["compiled"], hand, ms["ours"])
+        text = "".join("         -" if t is None else f"{t:10.3f}" for t in row)
+        print(f"{name:26}{text}  {' '.join(by) or '-'}", flush=True)
+    if a.json:
+        a.json.write_text(json.dumps(results, indent=1) + "\n")
+
+
+if __name__ == "__main__":
+    np.seterr(invalid="ignore")
+    main()

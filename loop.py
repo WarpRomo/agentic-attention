@@ -2,7 +2,7 @@
 
 A round picks a target, starts an agent on it, and keeps its passes if the compiler accepts them.
 Broken checks come first. After that it's the step that still costs the most, next to what plain
-tinygrad needs for the whole program. A target that didn't work out goes to the back.
+code needs for the whole program. A target that didn't work out goes to the back.
 
 It stops after --rounds, at --max-tokens, or after 2 rounds in a row without a gain. Everything is
 in work/<run>/. If it's interrupted, run the same command again and it carries on.
@@ -23,6 +23,7 @@ import sys
 import time
 from pathlib import Path
 
+import compilers
 import ideas
 import improve
 
@@ -61,7 +62,7 @@ def command_for(agent, hidden=()):
     if agent != "claude":
         return shlex.split(agent)
     # // starts an absolute path in Claude Code's rules.
-    hide = [f"Read(/{Path(p).resolve()})" for p in (HERE / "held_out.py", *hidden)]
+    hide = [f"Read(/{Path(p).resolve()})" for p in (*HERE.rglob("held_out.py"), *hidden)]
     tools = ["Read", "Glob", "Grep", "Edit(./**)", "Write(./**)"]
     tools.append(f"Bash(python {HERE}/improve.py *)")
     command = ["claude", "-p", "--output-format", "stream-json", "--verbose"]
@@ -296,7 +297,8 @@ def profile_model(chip, passes, output, name, chunk):
 
 def checks_now():
     """Changes when somebody changes the checks."""
-    files = [improve.HERE / f"{name}.py" for name in ("checks", "programs", "models", "npu")]
+    names = [compilers.now().folder / f"{x}.py" for x in ("checks", "programs", "models", "npu")]
+    files = [f for f in [*names, HERE / "judging.py", HERE / "parts.py"] if f.exists()]
     return hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()
 
 
@@ -306,7 +308,7 @@ def in_vain(a_round):
 
 
 def choose(found, failed):
-    """The program whose slowest step takes the most time, next to all of plain tinygrad's."""
+    """The program whose slowest step takes the most time, next to the whole plain version."""
 
     def order(name):
         slowest = max(s["ms"] for s in found[name]["steps"])
@@ -400,7 +402,9 @@ class Run:
         if (found := self.read("start.json")) is None:
             chips = [c for c in improve.CHIPS if improve.can_open(c)]
             if self.chip not in chips:
-                raise SystemExit(f"tinygrad can't open {self.chip} here. See docs/SETUP.md.")
+                raise SystemExit(
+                    f"{compilers.now().name} can't open {self.chip} here. See docs/SETUP.md."
+                )
             print("Checking and timing the passes we start with.", flush=True)
             passes, broken = self.folder / "start", {}
             with improve.gpu():
@@ -524,7 +528,8 @@ class Run:
             plain, steps = found[name]["plain"], found[name]["steps"]
             slowest = max(steps, key=lambda s: s["ms"])
             why = (
-                f"{slowest['name']} takes {slowest['ms']:.2f} ms, all of plain tinygrad {plain:.2f}"
+                f"{slowest['name']} takes {slowest['ms']:.2f} ms, "
+                f"all of {compilers.now().plain} {plain:.2f}"
             )
             text = improve.report(name, steps, self.pass_names(), plain)
         return improve.hand_off(
@@ -736,7 +741,7 @@ def improve_passes(run, agent, rounds, max_tokens, minutes, setup, only, shapes,
     print(f"{t['tries_accepted']} of {t['tries']} hand-ins accepted, {t['tokens']:,} tokens used.")
     first = found["speed_at_start"]
     last = found["rounds"][-1]["speed_after"] if found["rounds"] else first
-    print(f"Average speedup over plain tinygrad: {first}x at the start, {last}x now.")
+    print(f"Average speedup over {compilers.now().plain}: {first}x at the start, {last}x now.")
     if run.model:
         speed = found["rounds"][-1]["model_after"] if found["rounds"] else found["model"]["speed"]
         print(
@@ -796,25 +801,32 @@ def one_round(run, waiting, command, max_tokens, minutes, setup, only, shapes):
     print(f"  {result}\n  {done['used']['tokens']:,} tokens{about}", flush=True)
 
 
-NEEDED = "build charts checks compiler ideas improve loop measure models programs npu".split()
-NEEDED += ["npu_runner", "npu_lm", "look", "ask", "breaker"]
+SHARED = "ask build charts compilers ideas improve judging loop parts picture".split()
+ITS = "breaker checks compiler look measure models npu npu_lm npu_runner programs".split()
 
 
 def workspace(folder):
     """A copy with only what a run needs, so agents don't come across the held-out programs, their
-    results, or the kernels that tinygrad already has for other chips."""
-    folder = Path(folder)
-    folder.mkdir(parents=True)
-    for name in [f"{x}.py" for x in NEEDED] + ["prompt.md", "lessons.md"]:
-        shutil.copy(HERE / name, folder)
-    shutil.copytree(HERE / "passes", folder / "passes", ignore=shutil.ignore_patterns("__*"))
-    source = Path(improve.importlib.util.find_spec("tinygrad").origin).parent
-    skip = shutil.ignore_patterns("__pycache__", "*.uir", "*.so")
-    shutil.copytree(source, folder / "tinygrad-source", ignore=skip)
+    results, or the kernels that tinygrad already has for other chips. Only for the compiler that
+    COMPILER names."""
+    folder, compiler = Path(folder), compilers.now()
+    its = folder / compiler.folder.relative_to(HERE)
+    its.mkdir(parents=True)
+    for name in SHARED:
+        shutil.copy(HERE / f"{name}.py", folder)
+    for name in [f"{x}.py" for x in ITS] + ["prompt.md", "lessons.md"]:
+        if (compiler.folder / name).exists():
+            shutil.copy(compiler.folder / name, its)
+    shutil.copytree(
+        compiler.folder / "passes", its / "passes", ignore=shutil.ignore_patterns("__*")
+    )
+    skip = shutil.ignore_patterns("__pycache__", *compiler.skip)
+    shutil.copytree(compiler.source(), folder / f"{compiler.package}-source", ignore=skip)
     print(f"Run the loop from {folder}. Accepted passes end up in its passes/.")
 
 
 if __name__ == "__main__":
+    compilers.use()
     if sys.argv[1:2] == ["profile"]:
         write_profile(*sys.argv[2:])
     elif sys.argv[1:2] == ["profile-model"]:

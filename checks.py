@@ -14,16 +14,9 @@ For programs in 32 bits, plain tinygrad's own answer counts as the exact one. Wi
 numbers it can be off itself. Then we work out the exact one in 64 bits, if the chip has them.
 """
 
-import argparse
 import contextlib
 import importlib
-import os
 import random
-import subprocess
-import sys
-import tempfile
-import time
-import traceback
 from functools import partial
 from pathlib import Path
 
@@ -35,48 +28,14 @@ from tinygrad.uop.ops import Ops
 
 import compiler
 import models
+import parts
 import programs
+from judging import too_often, wrong, wrong_row
 from measure import answer
+from parts import PlainCrashed, command_line, one_part
 from programs import inputs
 
 KINDS = ["normal", "large", "huge", "infinity", "nan", "zeros", "infinity in v", "nan in v"]
-
-
-def kinds(x):
-    """0 for a number, 1 for NaN, 2 for infinity, 3 for minus infinity."""
-    return np.select([np.isnan(x), np.isposinf(x), np.isneginf(x)], [1, 2, 3])
-
-
-class PlainCrashed(Exception):
-    """tinygrad can't run this program on this chip, even without passes. No pass is to blame."""
-
-
-def wrong(ours, plain, exact):
-    """What is wrong with our answers, or None."""
-    ours_kind, plain_kind, exact_kind = kinds(ours), kinds(plain), kinds(exact)
-    bad = (ours_kind != plain_kind) & (ours_kind != exact_kind)
-    # Where plain tinygrad is off by more than the whole number, NaN is no worse.
-    ordinary = (plain_kind == 0) & (exact_kind == 0)
-    far = np.zeros(bad.shape, bool)
-    far[ordinary] = np.abs(plain[ordinary] - exact[ordinary]) > np.abs(exact[ordinary])
-    bad &= ~(far & np.isnan(ours))
-    if bad.any():
-        i = int(bad.argmax())
-        return f"{bad.sum()} of {bad.size} values: {ours[i]}, not {plain[i]} (exact: {exact[i]})"
-    both = (ours_kind == 0) & (exact_kind == 0)
-    fine = both & (plain_kind == 0)
-    if not both.any():
-        return None
-    # 16 bits always round a bit, so allow a little more than plain tinygrad's error.
-    for name, size in (("at worst", lambda x: np.abs(x).max(initial=0)), ("typically", typical)):
-        error, plain_error = (size(ours[both] - exact[both]), size(plain[fine] - exact[fine]))
-        if error > 1.5 * plain_error + 1e-3 * size(exact[both]) + 1e-3:
-            return f"{name} off by {error:.3g}, and plain tinygrad by {plain_error:.3g}"
-    return None
-
-
-def typical(x):
-    return float(np.sqrt(np.mean(x.astype("f8") ** 2))) if x.size else 0.0
 
 
 def compare(fn, make, passes, noisy=False):
@@ -91,20 +50,6 @@ def compare(fn, make, passes, noisy=False):
         full = Device.DEFAULT == "CUDA" and all(a.dtype != dtypes.half for a in make(4))
         problem = judge(fn, make, passes, range(4, 68), exact_bits=64 if full else 32)
     return problem
-
-
-def wrong_row(ours, plain, exact, length):
-    """A row that is more than 1% off, where plain tinygrad isn't nearly as far off."""
-    rows = [x.astype("f8").reshape(-1, length) for x in (ours, plain, exact)]
-    size = np.sqrt((rows[2] ** 2).mean(1))
-    fine = np.isfinite(np.stack(rows)).all((0, 2)) & (size > 1e-30)
-    off, plain_off = (np.sqrt(((x - rows[2])[fine] ** 2).mean(1)) / size[fine] for x in rows[:2])
-    bad = (off > 0.01) & (off > 20 * plain_off)
-    if not bad.any():
-        return None
-    i = int(np.argmax(np.where(bad, off, 0)))
-    text = f"{bad.sum()} of {len(size)} rows are off, one by {off[i]:.2g} of its size"
-    return f"{text}, and plain tinygrad by {plain_off[i]:.2g}"
 
 
 def widened(x, bits=32):
@@ -131,17 +76,6 @@ def in_64_bits():
             yield
     finally:
         asm_for_op.update(plain)
-
-
-def too_often(ours, plain, exact):
-    """Rounding makes a few draws far off, and a fault most of them. So look at the middle draw."""
-    at_worst = [
-        [np.abs(x - e).max() for x, e in zip(all_, exact, strict=True)] for all_ in (ours, plain)
-    ]
-    error, plain_error = (float(np.median(x)) for x in at_worst)
-    if error > 3 * plain_error + 1e-6 * typical(np.concatenate(exact)):
-        return f"in most draws off by {error:.3g} or more, and plain tinygrad by {plain_error:.3g}"
-    return None
 
 
 def judge(fn, make, passes, draws, by_row=False, exact_bits=32):
@@ -554,6 +488,14 @@ def everything(suite, randoms=40, seed=0):
                 return [*tensors(s, seed=draw), mask_from_memory(k, *z, dtypes.half, draw)]
 
             yield f"mask from memory ({kind}), {size}", attend, with_mask, False
+    for queries, keys, size in ((64, 64, 16), (128, 128, 48), (128, 320, 128), (320, 320, 128)):
+        shapes = [(1, 1, queries, size)] + [(1, 1, keys, size)] * 2
+
+        def one_head(draw, s=shapes, z=(1, 1, queries, keys)):
+            return [*tensors(s, seed=draw), mask_from_memory("added", *z, dtypes.half, draw)]
+
+        text = f"one head and an added mask, {queries} queries, {keys} keys, size {size}"
+        yield text, attend, one_head, False
     for fn, places in MOVING.items():
         for queries, keys, now in places:
             shapes = [(1, 4, queries, 32)] + [(1, 4, keys, 32)] * 2
@@ -635,93 +577,26 @@ def everything(suite, randoms=40, seed=0):
 UNEVEN = [(3, 64, 64), (1, 64, 48), (2, 48, 80), (2, 61, 125), (1, 250, 101), (1, 16, 16)]
 
 
-def run(suite, passes, randoms=40, seed=0, part=1, parts=1):
+def run(suite, passes, randoms=40, seed=0, part=1, of=1):
     """Yields (name, what is wrong or None) for one part of the checks."""
-    for i, (name, *check) in enumerate(everything(suite, randoms, seed)):
-        if i % parts == part - 1:
-            fn, make, noisy = check
-            print(f"NOW    {name}", flush=True)  # so we know which one it was if this gets stuck
-            try:
-                yield name, compare(fn, make, passes, noisy)
-            except PlainCrashed as problem:
-                print(f"SKIPPED  {name}: plain tinygrad crashes too: {problem}", flush=True)
-            except Exception as problem:  # noqa: BLE001, a pass broke the compiler or the GPU code
-                text = f"{type(problem).__name__}{where(problem)}: {str(problem)[-300:]}"
-                yield name, f"it crashed with {text}"
+    return one_part(everything(suite, randoms, seed), partial(check_one, passes), part, of)
 
 
-def where(problem):
-    """The last line of a pass that a crash went through, if any."""
-    steps = traceback.walk_tb(problem.__traceback__)
-    ours = [(f, line) for f, line in steps if isinstance(f.f_globals.get("CHIPS"), tuple)]
-    return f" in {Path(ours[-1][0].f_code.co_filename).name}, line {ours[-1][1]}" if ours else ""
+def check_one(passes, fn, make, noisy):
+    return compare(fn, make, passes, noisy)
 
 
-def in_parallel(device, passes, randoms, seed, parts=4, held_out=False, enough=None):
-    """Every check, split over a few processes. Returns how many there were, and what is wrong.
-
-    With enough=8 it stops once that many are wrong.
-    """
-    command = [sys.executable, __file__, "--passes", str(passes), "--random", str(randoms)]
-    command += ["--seed", str(seed)] + ["--held-out"] * held_out
-    env, started = os.environ | {"DEV": device}, []
-    for part in range(1, parts + 1):
-        # Into a file, because a full pipe would make the process wait.
-        output = tempfile.TemporaryFile("w+", encoding="utf-8")  # noqa: SIM115
-        process = subprocess.Popen(
-            [*command, "--part", f"{part}/{parts}"], env=env, stdout=output, stderr=output
-        )
-        started.append((process, output))
-    count, problems, end, stopped = 0, [], time.time() + 300 + 5 * randoms, False
-    while any(process.poll() is None for process, _ in started) and time.time() < end:
-        time.sleep(0.5)
-        if (
-            enough
-            and sum(models.so_far(output).count("WRONG  ") for _, output in started) >= enough
-        ):
-            stopped = True
-            break
-    for process, output in started:
-        process.kill()
-        process.wait()
-        found = models.so_far(output).splitlines()
-        problems += [x.removeprefix("WRONG  ") for x in found if x.startswith("WRONG  ")]
-        done = [x for x in found if x.startswith("CHECKED ")]
-        if done:
-            count += int(done[0].split()[1])
-        elif not stopped:
-            at = [x.removeprefix("NOW    ") for x in found if x.startswith("NOW    ")][-1:]
-            text = "\n".join(x for x in found[-15:] if not x.startswith("NOW    "))
-            problems.append(f"The checks got stuck or crashed at: {''.join(at)}\n{text}")
-    return count, problems
-
-
-def main():
-    parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
-    )
-    parser.add_argument("--passes", help="a folder of passes. Default: passes/")
-    parser.add_argument("--random", type=int, default=40, help="how many random programs")
-    parser.add_argument("--seed", type=int, default=0, help="the first random program's number")
-    parser.add_argument("--part", default="1/1", help="2/4 does the second quarter")
-    parser.add_argument("--held-out", action="store_true", help="the programs agents never get")
-    a = parser.parse_args()
-    np.seterr(invalid="ignore")
-    part, parts = map(int, a.part.split("/"))
-    passes = compiler.saved(a.passes) if a.passes else compiler.saved()
+def run_from(folder, held_out, *more):
     suite = programs.SMALL | programs.PRACTICE
     suite |= {f"{name} (full size)": x for name, x in programs.ALL_FAMILIES.items()}
-    if a.held_out:
-        held_out = importlib.import_module("held_out")
-        suite = held_out.HELD_OUT | held_out.RECURRENT | held_out.CACHE
-    count, failed = 0, 0
-    for name, problem in run(suite, passes, a.random, a.seed, part, parts):
-        count, failed = count + 1, failed + bool(problem)
-        if problem:
-            print(f"WRONG  {name}: {problem}", flush=True)
-    print(f"CHECKED {count} on {Device.DEFAULT}, {failed} wrong")
-    raise SystemExit(failed > 0)
+    if held_out:
+        unseen = importlib.import_module("held_out")
+        suite = unseen.HELD_OUT | unseen.RECURRENT | unseen.CACHE
+    return run(suite, compiler.saved(folder) if folder else compiler.saved(), *more)
+
+
+in_parallel = partial(parts.in_parallel, __file__)
 
 
 if __name__ == "__main__":
-    main()
+    command_line(__doc__, run_from, Device.DEFAULT)

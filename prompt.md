@@ -7,7 +7,7 @@ Your folder is `{folder}`:
 {lessons}- `passes/`: the compiler's passes. **This is what you change and hand back.** Add one, improve one, merge two, or remove one that no longer earns its lines.
 - `compiler.py`: what a pass is and where it plugs in. `measure.py`: how programs are checked and timed (`steps` shows any program's steps and code). `checks.py`: every check your passes have to survive. `programs.py`: the attention programs we practise on. `models.py`: whole language models.
 
-tinygrad's source is in `{tinygrad}` (read only). `codegen/__init__.py` shows the order of its steps, `codegen/rangeify.py` how a program is split into kernels, and `codegen/opt/` how loops are planned.
+tinygrad's source is in `{source}` (read only). `codegen/__init__.py` shows the order of its steps, `codegen/rangeify.py` how a program is split into kernels, and `codegen/opt/` how loops are planned.
 
 How to work:
 1. Decide where the time could go down most. It doesn't have to be the slowest step of this one program: a change that helps several kinds of attention is worth more.

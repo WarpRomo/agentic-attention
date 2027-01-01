@@ -1,0 +1,375 @@
+"""Check that passes keep the answers right. A change must pass all of this before it's timed.
+
+    python pytorch/checks.py                 every check, with 40 random programs
+    python pytorch/checks.py --random 200    more random programs, --seed picks which
+
+Every answer is compared with the exact one, worked out in 64 bits without torch.compile, and with
+PyTorch's own in the program's precision. judging.py says what counts as right. The plain code sets
+the bar, and where torch.compile alone is further off than that, torch.compile does.
+
+Most checks here also want the passes to leave other code alone: masks that depend on the input,
+random masks, scores that somebody else reads, and so on.
+"""
+
+import collections
+import importlib
+import random
+import sys
+from functools import partial
+from pathlib import Path
+
+import numpy as np
+import torch
+from torch.nn.functional import scaled_dot_product_attention as builtin
+
+sys.path.append(str(Path(__file__).resolve().parent.parent))
+import compiler  # noqa: E402
+import parts  # noqa: E402
+import programs  # noqa: E402
+from judging import wrong, wrong_row  # noqa: E402
+from parts import PlainCrashed, command_line, one_part  # noqa: E402
+from programs import ones, scores_of, window_mask  # noqa: E402
+
+KINDS = ["normal", "large", "huge", "infinity", "nan", "zeros", "infinity in v", "nan in v"]
+FLOATS = (torch.half, torch.float, torch.bfloat16)
+DRAWS = 4  # with large numbers, rounding can flip which key wins, so we judge a few draws together
+used = collections.Counter()  # in how many checks each pass changed something
+torch.set_grad_enabled(False)
+
+
+def answer(program, args):
+    """All numbers of the answer, in one row."""
+    out = program(*[a.clone() if isinstance(a, torch.Tensor) else a for a in args])
+    return torch.cat([p.flatten().double() for p in (out if isinstance(out, tuple) else (out,))])
+
+
+def compare(fn, make, passes, noisy=False):
+    """What is wrong with the answers, or None."""
+    torch._dynamo.reset()
+    draws, changed = [make(i) for i in range(DRAWS if noisy else 1)], []
+    wide = [[a.double() if is_float(a) else a for a in args] for args in draws]
+    try:
+        plain = torch.cat([answer(fn, args) for args in draws])
+        exact = torch.cat([answer(fn, args) for args in wide])
+        length = fn(*draws[0])
+        length = length.shape[-1] if isinstance(length, torch.Tensor) and length.ndim else None
+    except Exception as problem:
+        raise PlainCrashed(f"{type(problem).__name__}: {str(problem)[-300:]}") from problem
+
+    def ours_with(these):
+        program = compiler.compile(compiler.fresh(fn), these, strict=True)
+        found = []
+        for args in draws:
+            found.append(answer(program, args))
+            changed.extend(compiler.fired)
+        return torch.cat(found)
+
+    problem = judge(ours_with(passes), plain, exact, length, noisy)
+    used.update(set(changed))
+    if problem and not changed:
+        return None  # no pass did anything, so this is torch.compile's own
+    if problem:
+        torch._dynamo.reset()
+        problem = judge(ours_with(passes), ours_with([]), exact, length, noisy)
+    return problem
+
+
+def is_float(a):
+    return isinstance(a, torch.Tensor) and a.dtype in FLOATS
+
+
+def judge(ours, plain, exact, length, noisy):
+    found = [x.float().cpu().numpy() for x in (ours, plain, exact)]
+    problem = wrong(*found)
+    return problem or (wrong_row(*found, length) if length and not noisy else None)
+
+
+def tensors(shapes, kind="normal", seed=0, dtype=torch.half):
+    """Inputs of one kind. Bad values in v sit near the end, where most masks hide them."""
+    seeds = seed if isinstance(seed, list) else [seed]
+    values = [np.random.default_rng([*seeds, i]).normal(size=s) for i, s in enumerate(shapes)]
+    if kind in ("large", "huge"):
+        values = [v * (20 if kind == "large" else 200) for v in values]
+    elif kind == "infinity":
+        values[0].flat[3], values[1].flat[5] = np.inf, -np.inf
+    elif kind == "nan":
+        values[1].flat[7] = np.nan
+    elif kind == "zeros":
+        values = [v * 0 for v in values]
+    elif kind.endswith("in v"):  # 0 * infinity is NaN, so skipping masked work could hide it
+        values[2][0, 0, -min(5, shapes[2][2]), 0] = np.inf if "infinity" in kind else np.nan
+    return [torch.from_numpy(v).to(programs.DEVICE, dtype) for v in values]
+
+
+# ---- masks. skips says whether most of it is hidden, and the same for every input
+
+
+def both_sides(q, k):
+    at, to = (torch.arange(x.shape[-2], device=q.device) for x in (q, k))
+    return (at[:, None] - to[None]).abs() < 100
+
+
+def only_the_start(q, k):
+    return ones(q, k).tril() & (torch.arange(k.shape[-2], device=q.device) < 130)
+
+
+def blocks_of_text(q, k):
+    """A few texts in one input, which don't see each other."""
+    at, to = (torch.arange(x.shape[-2], device=q.device) // 150 for x in (q, k))
+    return at[:, None] == to[None]
+
+
+def one_far_token(q, k):
+    mask = window_mask(q, k, 100)
+    mask[:, 0] = True
+    return mask
+
+
+def changed_later(q, k):
+    mask = ones(q, k).tril()
+    mask[:, 5:9] = False
+    mask[:, 0] = True
+    return mask
+
+
+def changed_in_part(q, k):
+    """Writes into a piece of the mask, which is the same memory."""
+    mask = window_mask(q, k, 100)
+    mask[:, :1].fill_(True)
+    return mask
+
+
+def sees_nothing(q, k):
+    return ones(q, k).tril(-1)
+
+
+def depends_on_q(q, k):
+    return window_mask(q, k, 50) | (q[0, 0, :, :1] > 2)
+
+
+def by_chance(q, k):
+    """Every call hides others, so nothing may be worked out ahead. Equal for two calls in a row
+    only because of the seed, which the program sets itself."""
+    torch.manual_seed(int(q.shape[-2]))
+    return (torch.rand(q.shape[-2], k.shape[-2], device=q.device) < 0.3) | ones(q, k).tril(0)
+
+
+MASKS = {
+    f.__name__.replace("_", " "): f
+    for f in (both_sides, only_the_start, blocks_of_text, one_far_token, changed_later)
+}
+LEFT_ALONE = {
+    f.__name__.replace("_", " "): f for f in (sees_nothing, depends_on_q, changed_in_part)
+}
+
+
+def hidden(q, k, v, mask):
+    return scores_of(q, k).masked_fill(~mask(q, k), -float("inf")).softmax(-1) @ v
+
+
+def hidden_with_where(q, k, v, mask):
+    return torch.where(mask(q, k), scores_of(q, k), -float("inf")).softmax(-1) @ v
+
+
+def added(q, k, v, mask):
+    hide = torch.zeros_like(mask(q, k), dtype=q.dtype).masked_fill(~mask(q, k), -float("inf"))
+    return (scores_of(q, k) + hide).softmax(-1) @ v
+
+
+def given(q, k, v, mask):
+    return builtin(q, k, v, attn_mask=mask(q, k))
+
+
+def switched_off(q, k, v, mask):
+    """Like attention with a sigmoid: what is hidden counts as 0."""
+    return ((scores_of(q, k) - 4).sigmoid() * mask(q, k)) @ v
+
+
+WRITTEN = (hidden, hidden_with_where, added, given, switched_off)
+
+
+# ---- code that looks like attention and isn't quite
+
+
+def reads_the_weights(q, k, v):
+    weights = scores_of(q, k).masked_fill(~window_mask(q, k, 100), -float("inf")).softmax(-1)
+    return weights @ v, weights.sum(-2)
+
+
+def reads_the_scores(q, k, v):
+    scores = scores_of(q, k)
+    return scores.sigmoid() @ v, scores.amax(-1)
+
+
+def other_way(q, k, v):
+    """The softmax goes over the queries."""
+    return scores_of(q, k).softmax(-2) @ v
+
+
+def sigmoid_twice(q, k, v):
+    return scores_of(q, k).sigmoid().sigmoid() @ v
+
+
+def sigmoid_of_minus(q, k, v):
+    return (1.0 - scores_of(q, k)).sigmoid() @ v
+
+
+def sigmoid_learned(q, k, v):
+    """A scale and a shift per head, as in models that use it."""
+    heads = torch.arange(q.shape[1], device=q.device, dtype=q.dtype).view(1, -1, 1, 1)
+    return (scores_of(q, k) * (1 + heads / 8) - heads).sigmoid() @ v
+
+
+def sigmoid_shared(q, k, v):
+    share = q.shape[1] // k.shape[1]
+    k, v = (x.repeat_interleave(share, 1) for x in (k, v))
+    return programs.sigmoid(q, k, v)
+
+
+def sigmoid_flat(q, k, v):
+    """Three dimensions: heads and batch are one."""
+    q, k, v = (x.flatten(0, 1) for x in (q, k, v))
+    return programs.sigmoid(q, k, v)
+
+
+def sigmoid_twisted(q, k, v):
+    """Inputs as most models have them: tokens before heads in memory."""
+    q, k, v = (x.transpose(1, 2).contiguous().transpose(1, 2) for x in (q, k, v))
+    return programs.sigmoid(q, k, v)
+
+
+def in_a_layer(q, k, v):
+    """More than one attention in a program, and work around it."""
+    x = programs.sigmoid(q, k, v) + v.mean(-2, keepdim=True)
+    return programs.causal(x, k, v) * 0.5 + x
+
+
+def from_outside(q, k, v, mask, way=hidden):
+    """The mask is an input, so the next one can be different."""
+    return way(q, k, v, lambda q, k: mask)
+
+
+def per_head(q, k):
+    """Every head sees further back than the one before."""
+    far = 40 * (1 + torch.arange(q.shape[1], device=q.device)).view(-1, 1, 1)
+    at, to = (torch.arange(x.shape[-2], device=q.device) for x in (q, k))
+    return (at[:, None] >= to) & (at[:, None] - to < far)
+
+
+def grouped_window(q, k, v):
+    share = q.shape[1] // k.shape[1]
+    return hidden(q, *(x.repeat_interleave(share, 1) for x in (k, v)), window_mask)
+
+
+def unusual_scale(q, k, v):
+    scores = q @ k.transpose(-2, -1) / 3.0
+    return torch.softmax(scores.masked_fill(~window_mask(q, k), -float("inf")), dim=3) @ v
+
+
+FORMULAS = [other_way, sigmoid_twice, sigmoid_of_minus, sigmoid_learned, sigmoid_flat]
+FORMULAS += [sigmoid_twisted, in_a_layer, reads_the_weights, reads_the_scores]
+UNEVEN = [(3, 64, 64), (1, 64, 48), (2, 48, 80), (2, 61, 125), (1, 250, 101), (1, 16, 16)]
+
+
+def random_program(seed):
+    """A kind of attention, sizes, numbers and a mask, all picked by the seed."""
+    pick = random.Random(seed)
+    names = list(MASKS) * 2 + list(LEFT_ALONE)
+    batch, heads = pick.choice([1, 1, 2, 3]), pick.choice([1, 2, 4, 6])
+    sizes = [16, 64, 128, 256, 320, 512, pick.randint(1, 700), pick.randint(1, 700)]
+    queries, keys = pick.choice(sizes), pick.choice(sizes)
+    if pick.random() < 0.6:
+        keys = queries
+    dim = pick.choice([16, 32, 48, 64, 128, pick.randint(1, 100)])
+    wide = pick.choice([dim, dim, pick.choice([16, 64, 100])])  # numbers per value
+    kind = pick.choice(["normal", "normal", *KINDS])
+    dtype = pick.choice([torch.half, torch.half, torch.bfloat16, torch.float])
+    plain = [programs.normal, programs.sigmoid, *FORMULAS]
+    if pick.random() < 0.6:
+        way, name = pick.choice(WRITTEN), pick.choice(names)
+        fn, text = partial(way, mask=(MASKS | LEFT_ALONE)[name]), f"{way.__name__}, {name}"
+    else:
+        fn = pick.choice(plain)
+        text = fn.__name__
+        wide = dim if fn is in_a_layer else wide
+    shapes = [(batch, heads, queries, dim), (batch, heads, keys, dim), (batch, heads, keys, wide)]
+
+    def make(draw):
+        return tensors(shapes, kind, [seed, draw], dtype)
+
+    text += f", queries {shapes[0]}, keys {shapes[1]}, values {wide}, {dtype}, {kind}"
+    return text, fn, make, kind in ("large", "huge")
+
+
+def everything(suite, randoms=40, seed=0):
+    """Yields (name, function, a function that makes its inputs, is rounding noisy)."""
+    for name, (fn, shapes) in suite.items():
+        for dtype in FLOATS:
+            make = partial(make_inputs, shapes, "normal", dtype)
+            yield f"{name}, {dtype}", fn, make, False
+    for name, (fn, shapes) in programs.EDGES.items():
+        for kind in KINDS:
+            make = partial(make_inputs, shapes, kind, torch.half)
+            yield f"{name}, {kind}", fn, make, kind in ("large", "huge")
+    for way in WRITTEN:
+        for name, mask in (MASKS | LEFT_ALONE).items():
+            shapes = programs.qkv(600, 2, 32)
+            make = partial(make_inputs, shapes, "normal", torch.half)
+            yield f"{way.__name__}, mask: {name}", partial(way, mask=mask), make, False
+    for batch, queries, keys in UNEVEN:
+        shapes = [(batch, 2, queries, 32)] + [(batch, 2, keys, 32)] * 2
+        size = f"batch {batch}, {queries} queries, {keys} keys"
+        for fn in (programs.normal, programs.sigmoid, *FORMULAS):
+            make = partial(make_inputs, shapes, "normal", torch.half)
+            yield f"{fn.__name__}, {size}", fn, make, False
+    full = programs.qkv(600, 2, 32)
+    for way in WRITTEN:
+        make = partial(with_mask, full)
+        yield f"{way.__name__}, mask: an input", partial(from_outside, way=way), make, False
+        make = partial(make_inputs, full, "normal", torch.half)
+        yield f"{way.__name__}, mask: per head", partial(way, mask=per_head), make, False
+    for tokens in (129, 255, 256, 257, 512, 1000, 1025):  # around the blocks of 128
+        for fn in (programs.sliding_window, programs.causal, unusual_scale):
+            make = partial(make_inputs, programs.qkv(tokens, 2, 48), "normal", torch.half)
+            yield f"{fn.__name__}, {tokens} tokens", fn, make, False
+    make = partial(make_inputs, [(2, 6, 600, 32)] + [(2, 2, 600, 32)] * 2, "normal", torch.half)
+    yield "a window, heads share keys", grouped_window, make, False
+    shared = [(2, 6, 200, 32)] + [(2, 2, 200, 32)] * 2
+    make = partial(make_inputs, shared, "normal", torch.half)
+    yield "sigmoid_shared, heads share keys", sigmoid_shared, make, False
+    make = partial(make_inputs, programs.qkv(512, 2, 32), "normal", torch.half)
+    yield "a mask by chance", partial(hidden, mask=by_chance), make, False
+    for i in range(seed, seed + randoms):
+        text, *rest = random_program(i)
+        yield f"random program {i} ({text})", *rest
+
+
+def with_mask(shapes, draw):
+    args = tensors(shapes, seed=draw)
+    return [*args, window_mask(*args[:2], 100)]
+
+
+def make_inputs(shapes, kind, dtype, draw):
+    return tensors(shapes, kind, draw, dtype)
+
+
+def suite_of(held_out=False):
+    if held_out:
+        return importlib.import_module("held_out").HELD_OUT
+    full = {f"{name} (full size)": x for name, x in programs.ALL_FAMILIES.items()}
+    return programs.SMALL | programs.PRACTICE | full
+
+
+def run_from(folder, held_out, randoms, seed, part, of):
+    passes = compiler.saved(folder) if folder else compiler.saved()
+    checks = everything(suite_of(held_out), randoms, seed)
+    yield from one_part(checks, lambda fn, make, noisy: compare(fn, make, passes, noisy), part, of)
+    for name, times in used.items():  # a pass that never does anything is never wrong either
+        print(f"USED   {name} in {times} checks")
+
+
+in_parallel = partial(parts.in_parallel, __file__)
+
+
+if __name__ == "__main__":
+    command_line(__doc__, run_from, "NVIDIA with PyTorch")
