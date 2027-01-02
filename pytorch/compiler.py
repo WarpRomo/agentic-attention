@@ -37,7 +37,7 @@ from torch._dynamo.source import SyntheticLocalSource
 from torch._inductor.custom_graph_pass import CustomGraphPass
 
 HERE = Path(__file__).resolve().parent
-fired = []  # the passes that changed the last program
+fired = []  # the passes that changed the last program, in any of its parts
 
 
 def open_chip(chip):
@@ -62,12 +62,16 @@ def compile(program, passes=None, strict=False, options=None, **settings):
     passes = saved() if passes is None else passes
     passes = [p for p in passes if os.environ.get("DEV", "CUDA") in p.CHIPS]
 
+    all_parts = []  # PyTorch may cut a program into several graphs
+
     class Ours(CustomGraphPass):
         def __call__(self, graph):
             fired[:] = []
             if not any(needs_gradient(n) for n in graph.nodes):
                 for p in passes:
                     run(p, graph, strict)
+            all_parts.extend(p for p in fired if p not in all_parts)
+            fired[:] = all_parts
 
         def uuid(self):
             return None  # so PyTorch doesn't keep what it compiled: it can't know our passes

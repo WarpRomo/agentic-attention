@@ -68,6 +68,8 @@ def command_for(agent, hidden=()):
     tools.append(f"Bash(python {HERE}/improve.py *)")
     command = ["claude", "-p", "--output-format", "stream-json", "--verbose"]
     command += ["--max-budget-usd", "5", "--strict-mcp-config"]
+    if model := os.environ.get("AGENT_MODEL"):  # the full name, since a short one can move on
+        command += ["--model", model]
     return [*command, "--allowedTools", *tools, "--disallowedTools", *hide, "--"]
 
 
@@ -90,6 +92,30 @@ def refuse_surprise_bills(agent, allowed):
             raise SystemExit("Claude Code isn't signed in. Run `claude` once and sign in.")
         if method not in ("claude.ai", "oauth_token"):
             raise SystemExit(f"Claude Code's sign-in is '{method}', not a Claude plan. {more}")
+
+
+def made_with(logs):
+    """The full names of the models that wrote these logs, and the versions of the coding agent."""
+    models, versions = set(), set()
+    for log in logs:
+        for text in log.read_text(encoding="utf-8", errors="replace").splitlines():
+            try:
+                line = json.loads(text)
+                if line["type"] == "assistant" and "model" in line["message"]:
+                    models.add(line["message"]["model"])
+                versions.add(line.get("version") or line.get("claude_code_version"))
+            except (ValueError, KeyError, TypeError, AttributeError):
+                continue
+    return dict(models=sorted(models - {"<synthetic>"}), versions=sorted(versions - {None}))
+
+
+def stop_because(log, most, model=None):
+    """Why an agent has to stop now, or None: too many new tokens, or not the model we asked for."""
+    if (new := tokens_in([log])["tokens"]) >= most:
+        return f"{new:,} new tokens, and the limit is {most:,}."
+    if model and (others := set(made_with([log])["models"]) - {model}):
+        return f"it runs on {', '.join(others)}, not {model}."
+    return None
 
 
 def tokens_in(logs):
@@ -565,14 +591,14 @@ class Run:
             improve.decision(folder),
             json.loads((folder / "job.json").read_text()),
         )
-        used = tokens_in(sessions(folder))
+        used = tokens_in(sessions(folder)) | dict(made_with=made_with(sessions(folder)))
         if note := noted(folder):  # what the harness said, see improve.py used
             known = note["tokens"] >= 0
             used |= dict(tokens=max(0, note["tokens"]), known=known, exact=known)
             if (log := note.get("transcript", {})).get("known"):
                 used |= {k: log[k] for k in ("tokens", "cache_reads", "known")}
                 used["reported"] = note["tokens"]
-            used |= {k: note[k] for k in ("transcript", "looked") if k in note}
+            used |= {k: note[k] for k in ("transcript", "looked", "made_with") if k in note}
         keys = (
             "number",
             "idea",

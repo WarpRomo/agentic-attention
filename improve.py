@@ -917,20 +917,22 @@ def used(folder, tokens, transcript=None, hidden=()):
         if not looked(transcript, [""]):  # every call has "" in it
             raise SystemExit(f"There are no tool calls in {transcript}. Is it the right file?")
         note |= dict(transcript=loop.tokens_in([transcript]), looked=looked(transcript, hidden))
+        note |= dict(made_with=loop.made_with([transcript]))
         for call in note["looked"]:
             print(f"It may have looked at something hidden: {call}")
     (folder / "used.json").write_text(json.dumps(note, indent=1) + "\n", encoding="utf-8")
 
 
 def watch(folder, transcript, most, every=20):
-    """Wait until an agent is done, or has used this many new tokens. Says which one it was."""
+    """Wait until an agent is done or has to stop: too many new tokens, or another model than the
+    one in AGENT_MODEL."""
     import loop
 
-    while (new := loop.tokens_in([transcript])["tokens"]) < most:
+    while not (why := loop.stop_because(transcript, most, os.environ.get("AGENT_MODEL"))):
         if decision(folder) and (folder / "lesson.md").exists():
-            return f"The round is decided. {new:,} new tokens by now."
+            return f"The round is decided. {loop.tokens_in([transcript])['tokens']:,} new tokens."
         time.sleep(every)
-    return f"STOP THE AGENT: {new:,} new tokens, and the limit is {most:,}."
+    return f"STOP THE AGENT: {why}"
 
 
 def looked(transcript, hidden=()):

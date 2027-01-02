@@ -14,6 +14,7 @@ from programs import (
     far,
     gated_deltanet_token,
     hidden,
+    jax_way,
     linear,
     normal,
     qkv,
@@ -71,7 +72,36 @@ HELD_OUT = {
     "linear-small-heads": (linear, qkv(4096, 16, 64)),
     "gated-deltanet-token-big": (gated_deltanet_token, token(4, 16, 256)),
 }
+
+
+def cosine_by_hand(way):
+    def by_hand(q, k, v):
+        q, k = (x / jnp.sqrt(jnp.square(x).sum(-1, keepdims=True) + 1e-6) for x in (q, k))
+        return way(q * (10 * q.shape[-1] ** 0.5), k, v)  # JAX divides by this root itself
+
+    return by_hand
+
+
+def packed_by_hand(way):
+    """Each text by itself, as one more batch."""
+
+    def by_hand(q, k, v):
+        b, heads, tokens, width = q.shape
+        cut = (x.reshape(b, heads, -1, 256, width).swapaxes(1, 2) for x in (q, k, v))
+        out = way(*(x.reshape(-1, heads, 256, width) for x in cut))
+        return out.reshape(b, -1, heads, 256, width).swapaxes(1, 2).reshape(q.shape)
+
+    return by_hand
+
+
+def padded_by_hand(way):
+    return lambda q, k, v: way(q, k[..., : k.shape[-2] // 2, :], v[..., : v.shape[-2] // 2, :])
+
+
 BY_HAND |= {
-    packed: [with_mask(packed_mask, **x) for x in [{}, *CUDNN]],
-    padded: [with_mask(padded_mask, **x) for x in CUDNN],
+    cosine: [cosine_by_hand(jax_way(**x)) for x in [{}, *CUDNN]],
+    packed: [with_mask(packed_mask, **x) for x in [{}, *CUDNN]]
+    + [packed_by_hand(jax_way(is_causal=True, **x)) for x in CUDNN],
+    padded: [with_mask(padded_mask, **x) for x in CUDNN]
+    + [padded_by_hand(jax_way(**x)) for x in [{}, *CUDNN]],
 }

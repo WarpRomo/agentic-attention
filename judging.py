@@ -60,6 +60,16 @@ def wrong_row(ours, plain, exact, length):
     return f"{text}, and without passes by {plain_off[i]:.2g}"
 
 
+def explained(ours, exact, moved, length):
+    """Is no row further off than the exact answer moves when the inputs move a bit?"""
+
+    def per_row(x):
+        return np.sqrt((x.reshape(-1, length) ** 2).mean(1))
+
+    off, moves = per_row(ours - exact), np.max([per_row(x - exact) for x in moved], axis=0)
+    return bool((off <= 4 * moves + 1e-30).all())  # NaN and infinity are never fine
+
+
 def too_often(ours, plain, exact):
     """Rounding makes a few draws far off, and a fault most of them. So look at the middle draw."""
     at_worst = [

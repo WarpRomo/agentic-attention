@@ -26,7 +26,7 @@ import keras  # noqa: E402
 import numpy as np  # noqa: E402
 
 import compiler  # noqa: E402
-from judging import take_turns  # noqa: E402
+from judging import take_turns, wrong  # noqa: E402
 from measure import calls_for, run  # noqa: E402
 
 TEXT = {"1 x 512 tokens": (1, 512), "8 x 128 tokens": (8, 128)}
@@ -79,6 +79,10 @@ def error(x, exact):
     return float(np.abs(x - exact).max() / np.sqrt(np.square(exact).mean()))
 
 
+def numbers(x):
+    return np.asarray(jax.tree.leaves(x)[0], np.float32).ravel()
+
+
 def look(about):
     found, exact = {}, {}
     for dtype in ("float32",) if CHIP == "CPU" else ("float32", "float16"):
@@ -95,6 +99,7 @@ def look(about):
                 "passes": list(compiler.fired),
                 "error of jax.jit": error(plain, exact[name]),
                 "error with the passes": error(ours, exact[name]),
+                "wrong": wrong(*(numbers(a) for a in (ours, plain, exact[name]))),
             }
     return found
 
@@ -107,16 +112,13 @@ def measure(about, settings):
         if name not in settings:
             continue
         args, versions = (weights, jax.device_put(x)), {}
-        keras.config.disable_flash_attention()
-        versions["jax.jit"] = jax.jit(program).lower(*args).compile()
+        versions["jax.jit"] = jax.jit(program).lower(*args).compile()  # Keras decides by itself
         versions["with the passes"] = compiler.jit(program)
         versions["with the passes"](*args)
-        try:
-            keras.config.enable_flash_attention()
+        for word, switch in (("with", "enable"), ("without", "disable")):
+            getattr(keras.config, f"{switch}_flash_attention")()
             other = jax.jit(lambda w, x: program(w, x))  # a new function, so JAX reads it again
-            versions["jax.jit, Keras's fast attention"] = other.lower(*args).compile()
-        except Exception as problem:  # noqa: BLE001
-            print(f"no fast attention: {problem}"[:300], file=sys.stderr)
+            versions[f"jax.jit, {word} fast attention"] = other.lower(*args).compile()
         calls = calls_for(versions["jax.jit"], args)
         runs = {(k, 0): partial(run, v, args, calls) for k, v in versions.items()}
         found[name] = take_turns(runs, list(versions), 1, 1.5, 25)[0]

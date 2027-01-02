@@ -63,11 +63,12 @@ def main():
     ways = {
         "as it is": model,
         "torch.compile": torch.compile(copy.deepcopy(model)),
+        "torch.compile, max-autotune": torch.compile(copy.deepcopy(model), mode="max-autotune"),
         "with our passes": ours.compile(copy.deepcopy(model)),
     }
     for name, way in ways.items():
         off = (way(x) - exact).abs().max().item()
-        print(f"{name:16} {ms(way, x):7.2f} ms, at most {off:.4f} off")
+        print(f"{name:27} {ms(way, x):7.2f} ms, at most {off:.4f} off")
     print("passes that changed it:", *ours.fired or ["none"])
 
 

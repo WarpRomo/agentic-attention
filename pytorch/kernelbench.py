@@ -22,7 +22,8 @@ import others
 import torch
 
 import compiler
-from judging import take_turns
+from improve import undisturbed
+from judging import take_turns, wrong
 
 BITS = {"32 bits": torch.float, "16 bits": torch.half}
 
@@ -61,6 +62,7 @@ def look(path):
             "passes": list(compiler.fired),
             "error of torch.compile": others.error(plain, exact),
             "error with the passes": others.error(ours, exact),
+            "wrong": wrong(*(others.numbers(a) for a in (ours, plain, exact))),
         }
     return found
 
@@ -80,12 +82,14 @@ def measure(path, settings):
             "with the passes, max-autotune": compiler.compile(model, **more),
         }
         runs, first = {}, seconds.setdefault(name, {})
-        for version, program in versions.items():
+        for version in np.random.permutation(list(versions)):
+            program = versions[version := str(version)]
             begin = time.perf_counter()
             program(*args)
             first[version] = round(time.perf_counter() - begin, 2)
             runs[version, 0] = partial(others.run, lambda x, program=program: program(*x), args)
-        found[name] = take_turns(runs, list(versions), 1, 1.5, 25)[0]
+        timing = partial(take_turns, runs, list(versions), 1, 1.5, 25)
+        found[name] = undisturbed(timing, "CUDA")[0]
     return found | {"seconds for the first call, with compiling": seconds}
 
 

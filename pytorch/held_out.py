@@ -98,8 +98,20 @@ def cosine_by_hand(q, k, v):
     return builtin(q, k, v, scale=10.0)
 
 
+def packed_by_hand(q, k, v):
+    """Each text by itself, as one more batch."""
+    q, k, v = (x.unflatten(-2, (-1, 256)).transpose(1, 2).flatten(0, 1) for x in (q, k, v))
+    out = builtin(q, k, v, is_causal=True)
+    return out.unflatten(0, (-1, 8)).transpose(1, 2).flatten(-3, -2)
+
+
+def padded_by_hand(q, k, v):
+    half = k.shape[-2] // 2
+    return builtin(q, k[..., :half, :], v[..., :half, :])
+
+
 BY_HAND |= {
     cosine: [lambda _: cosine_by_hand],
-    packed: [skips(lambda b, h, i, j: (i // 256 == j // 256) & (i >= j))],
-    padded: [skips(lambda b, h, i, j: j < 1024)],
+    packed: [lambda _: packed_by_hand, skips(lambda b, h, i, j: (i // 256 == j // 256) & (i >= j))],
+    padded: [lambda _: padded_by_hand, skips(lambda b, h, i, j: j < 1024)],
 }

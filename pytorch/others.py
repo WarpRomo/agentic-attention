@@ -13,6 +13,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 import traceback
 from functools import partial
@@ -23,7 +24,8 @@ import torch
 
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 import compiler  # noqa: E402
-from judging import take_turns  # noqa: E402
+from improve import undisturbed  # noqa: E402
+from judging import take_turns, wrong  # noqa: E402
 
 TEXT = {"1 x 512 tokens": (1, 512), "8 x 128 tokens": (8, 128)}
 PICTURES = {"1 image": 1, "8 images": 8}
@@ -81,6 +83,10 @@ def error(x, exact):
     return float((x.float() - exact).abs().max() / exact.square().mean().sqrt())
 
 
+def numbers(x):
+    return x.float().cpu().numpy().ravel()
+
+
 def fresh(program):
     torch._dynamo.reset()
     return program
@@ -102,6 +108,7 @@ def look(about, task):
             ours = fresh(compiler.compile(model))(x)
             here["passes"], here["error with the passes"] = list(compiler.fired), error(ours, exact)
             here["the same answer"] = bool(torch.equal(ours, plain))
+            here["wrong"] = wrong(*(numbers(a) for a in (ours, plain, exact)))
         del model
     return found
 
@@ -131,12 +138,14 @@ def measure(about, task, settings):
             "with the passes, max-autotune": compiler.compile(model, options=tuned),
         }
         runs, first = {}, seconds.setdefault(name, {})
-        for version, program in versions.items():
+        for version in np.random.permutation(list(versions)):
+            program = versions[version := str(version)]
             begin = time.perf_counter()
             program(x)
             first[version] = round(time.perf_counter() - begin, 2)
             runs[version, 0] = partial(run, program, x)
-        found[name] = take_turns(runs, list(versions), 1, 1.5, 25)[0]
+        timing = partial(take_turns, runs, list(versions), 1, 1.5, 25)
+        found[name] = undisturbed(timing, "CUDA")[0]
     return found | {"seconds for the first call, with compiling": seconds}
 
 
@@ -144,7 +153,9 @@ def in_a_process(*words, file=__file__):
     """Run one model by itself, so nothing is left over from the one before."""
     wait = os.environ.get("RUN_WITH", "").split()
     command = [*wait, sys.executable, file, "one", *words]
-    done = subprocess.run(command, capture_output=True, text=True)
+    with tempfile.TemporaryDirectory() as cache:  # nothing compiled or tuned in an earlier start
+        env = os.environ | {"TORCHINDUCTOR_CACHE_DIR": cache}
+        done = subprocess.run(command, capture_output=True, text=True, env=env)
     last = (done.stdout.strip().splitlines() or [""])[-1]
     return json.loads(last) if last.startswith("{") else dict(failed=done.stderr[-1500:])
 

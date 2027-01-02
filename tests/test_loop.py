@@ -124,6 +124,17 @@ def test_any_agent_can_say_what_it_used(tmp_path):
     assert (used["tokens"], used["cache_reads"], used["known"]) == (2000, 100, True)
 
 
+def test_an_agent_on_another_model_has_to_stop(tmp_path):
+    log = tmp_path / "log"
+    usage = {"input_tokens": 10, "output_tokens": 5}
+    message = {"id": "a", "model": "claude-sonnet-5-6", "usage": usage}
+    log.write_text(json.dumps({"type": "assistant", "version": "2.1", "message": message}) + "\n")
+    assert loop.made_with([log]) == {"models": ["claude-sonnet-5-6"], "versions": ["2.1"]}
+    assert loop.stop_because(log, 100, "claude-sonnet-5-6") is None
+    assert "not claude-opus-5-6" in loop.stop_because(log, 100, "claude-opus-5-6")
+    assert "limit" in loop.stop_because(log, 15)
+
+
 def test_it_stops_after_the_rounds_and_can_be_given_more(start):
     found = start(["2.0", "3.0", "4.0"], rounds=2)[1]
     assert found["stopped"] == "2 rounds done" and found["total"]["rounds"] == 2

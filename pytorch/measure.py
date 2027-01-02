@@ -155,6 +155,43 @@ def same_code(fn, shapes, first, second):
     return found[0] == found[1]
 
 
+def tuned(fn, ways, passes, args):
+    """Add max-autotune, which tries many kernels, to the ways. Returns how long the first call took
+    for each way of compiling, without anything kept from before."""
+    more = dict(options=torch._inductor.list_mode_options("max-autotune"))
+    hand = {k: w for k, w in ways.items() if k.startswith("by hand") and "," not in k}
+    for how, way in {"compiled": fn, **hand}.items():
+        ways[f"{how}, tuned"] = compiler.compile(compiler.fresh(way), [], **more)
+    ways["ours, tuned"] = compiler.compile(compiler.fresh(fn), passes, **more)
+    timed = {k: w for k, w in ways.items() if "tuned" in k}
+    timed["compiled"] = compiler.compile(compiler.fresh(fn), [])
+    timed["ours"] = compiler.compile(compiler.fresh(fn), passes)
+    seconds = {}
+    for how, way in timed.items():
+        begin = time.perf_counter()
+        way(*args)
+        torch.cuda.synchronize()
+        seconds[how] = round(time.perf_counter() - begin, 2)
+    return seconds
+
+
+def working_rivals(fn, args):
+    """Kernels by other people that give fn's answer, after they picked their settings."""
+    from rivals import rivals
+
+    found, right = {}, fn(*(a.double() for a in args))
+    for how, way in rivals(fn).items():
+        try:
+            off = (way(*args) - right).abs().max().item()
+        except Exception as problem:  # noqa: BLE001, it doesn't take every size
+            print(f"{how}: {type(problem).__name__}: {str(problem).strip()[-200:]}", flush=True)
+            continue
+        print(f"{how}: at most {off:.3g} off", flush=True)
+        if off < 0.05 * right.abs().max().item():
+            found[how] = way
+    return found
+
+
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -164,6 +201,7 @@ def main():
     parser.add_argument("--only", nargs="*", help="names of programs")
     parser.add_argument("--json", type=Path)
     parser.add_argument("--tuned", action="store_true", help="also torch.compile's slow mode")
+    parser.add_argument("--rivals", action="store_true", help="also other people's: rivals.py")
     a = parser.parse_args()
     passes = compiler.saved(a.passes) if a.passes else compiler.saved()
     suite = programs.PRACTICE | programs.ALL_FAMILIES
@@ -178,17 +216,12 @@ def main():
         args = programs.inputs(shapes)
         ways = {how: way[0] for how, way in plain_ways(fn, shapes, args).items()}
         ways["ours"], _, by = compiled(fn, args, passes)
-        if a.tuned:  # max-autotune tries many kernels, which takes minutes
-            more = dict(options=torch._inductor.list_mode_options("max-autotune"))
-            hand = {k: w for k, w in ways.items() if k.startswith("by hand") and "," not in k}
-            for how, way in {"compiled": fn, **hand}.items():
-                ways[f"{how}, tuned"] = compiler.compile(compiler.fresh(way), [], **more)
-            ways["ours, tuned"] = compiler.compile(compiler.fresh(fn), passes, **more)
-            for how in ways:
-                ways[how](*args)
+        seconds = tuned(fn, ways, passes, args) if a.tuned else None
+        if a.rivals:
+            ways |= working_rivals(fn, args)
         runs = {(how, 0): partial(run, way, args) for how, way in ways.items()}
         ms = {how: round(t, 4) for how, t in take_turns(runs, list(ways), rounds=25)[0].items()}
-        results[name] = ms | {"passes": by}
+        results[name] = ms | {"passes": by} | ({"compile seconds": seconds} if seconds else {})
         hand = min((t for how, t in ms.items() if how.startswith("by hand")), default=None)
         row = (ms["as it is"], ms["compiled"], hand, ms["ours"])
         text = "".join("         -" if t is None else f"{t:10.3f}" for t in row)

@@ -21,6 +21,7 @@ import checks  # noqa: E402
 import compiler  # noqa: E402
 import improve  # noqa: E402
 import measure  # noqa: E402
+import parts  # noqa: E402
 import programs  # noqa: E402
 
 needs_gpu = pytest.mark.skipif(CHIP not in ("CL", "CUDA"), reason="set DEV=CL or DEV=CUDA")
@@ -206,6 +207,17 @@ def test_a_crash_of_plain_tinygrad_is_nobodys_fault(monkeypatch, capsys):
     monkeypatch.setattr(checks, "everything", lambda *_: [("one", None, lambda _: [], False)])
     assert not list(checks.run({}, []))
     assert "SKIPPED  one: it crashes without passes too" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("skipped, enough", [(0, True), (1, True), (20, False)])
+def test_too_many_skipped_checks_say_nothing(tmp_path, skipped, enough):
+    script = tmp_path / "checks.py"
+    script.write_text(
+        f"print('SKIPPED  one: no memory\\n' * {skipped} + 'CHECKED 100 on it, 0 wrong')"
+    )
+    count, problems = parts.in_parallel(str(script), "CPU", tmp_path, randoms=1, seed=0, parts=2)
+    assert count == 200
+    assert not problems if enough else "couldn't run" in problems[0] and "no memory" in problems[0]
 
 
 # ---- GPU

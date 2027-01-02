@@ -15,6 +15,8 @@ from pathlib import Path
 
 import numpy as np
 
+MANY_SKIPPED = 0.05  # with more than this share skipped, the checks as a whole don't count
+
 
 class PlainCrashed(Exception):
     """This program doesn't run on this chip, even without passes. No pass is to blame."""
@@ -66,6 +68,7 @@ def in_parallel(script, device, passes, randoms, seed, parts=4, held_out=False, 
         )
         started.append((process, output))
     count, problems, end, stopped = 0, [], time.time() + 300 + 5 * randoms, False
+    skipped = []
     while any(process.poll() is None for process, _ in started) and time.time() < end:
         time.sleep(0.5)
         if enough and sum(so_far(output).count("WRONG  ") for _, output in started) >= enough:
@@ -76,6 +79,7 @@ def in_parallel(script, device, passes, randoms, seed, parts=4, held_out=False, 
         process.wait()
         found = so_far(output).splitlines()
         problems += [x.removeprefix("WRONG  ") for x in found if x.startswith("WRONG  ")]
+        skipped += [x for x in found if x.startswith("SKIPPED  ")]
         done = [x for x in found if x.startswith("CHECKED ")]
         if done:
             count += int(done[0].split()[1])
@@ -83,6 +87,9 @@ def in_parallel(script, device, passes, randoms, seed, parts=4, held_out=False, 
             at = [x.removeprefix("NOW    ") for x in found if x.startswith("NOW    ")][-1:]
             text = "\n".join(x for x in found[-15:] if not x.startswith("NOW    "))
             problems.append(f"The checks got stuck or crashed at: {''.join(at)}\n{text}")
+    if not stopped and len(skipped) > MANY_SKIPPED * (count + len(skipped)):
+        text = f"{len(skipped)} checks couldn't run, also without passes, and {count} did. So this "
+        problems.append(text + f"says too little. The first one: {skipped[0][9:]}")
     return count, problems
 
 
