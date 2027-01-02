@@ -163,6 +163,7 @@ def main():
     parser.add_argument("--held-out", action="store_true", help="the programs agents never get")
     parser.add_argument("--only", nargs="*", help="names of programs")
     parser.add_argument("--json", type=Path)
+    parser.add_argument("--tuned", action="store_true", help="also torch.compile's slow mode")
     a = parser.parse_args()
     passes = compiler.saved(a.passes) if a.passes else compiler.saved()
     suite = programs.PRACTICE | programs.ALL_FAMILIES
@@ -177,6 +178,14 @@ def main():
         args = programs.inputs(shapes)
         ways = {how: way[0] for how, way in plain_ways(fn, shapes, args).items()}
         ways["ours"], _, by = compiled(fn, args, passes)
+        if a.tuned:  # max-autotune tries many kernels, which takes minutes
+            more = dict(options=torch._inductor.list_mode_options("max-autotune"))
+            hand = {k: w for k, w in ways.items() if k.startswith("by hand") and "," not in k}
+            for how, way in {"compiled": fn, **hand}.items():
+                ways[f"{how}, tuned"] = compiler.compile(compiler.fresh(way), [], **more)
+            ways["ours, tuned"] = compiler.compile(compiler.fresh(fn), passes, **more)
+            for how in ways:
+                ways[how](*args)
         runs = {(how, 0): partial(run, way, args) for how, way in ways.items()}
         ms = {how: round(t, 4) for how, t in take_turns(runs, list(ways), rounds=25)[0].items()}
         results[name] = ms | {"passes": by}

@@ -104,3 +104,16 @@ def test_weights_in_a_tree_and_named_inputs():
     x = inputs()[0]
     out = compiler.jit(model, strict=True)(weights, x, scale=2.0)
     assert same(out, model(weights, x, 2.0)) and compiler.fired == ["only_visible"]
+
+
+def test_a_program_that_calls_a_library_comes_through(monkeypatch):
+    """JAX refuses to export it. Keras calls cuDNN by itself on NVIDIA, so this happens."""
+
+    def refuse(program):
+        raise ValueError("Cannot serialize code with custom calls: __cudnn. custom call ...")
+
+    monkeypatch.setattr(compiler.export, "export", lambda f: lambda *a, **k: refuse(f))
+    x = inputs()
+    with pytest.warns(UserWarning, match="calls a library itself"):
+        assert same(compiler.jit(causal)(*x), causal(*x))
+    assert compiler.fired == []

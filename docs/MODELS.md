@@ -1,0 +1,60 @@
+# Models that other people wrote
+
+Back to the [README](../README.md).
+
+We wrote all the PyTorch and JAX programs in our tables ourselves. So they can't say how much our passes do for models that people really use.
+This test can. The plan below was written and committed before the first timing of a picked model.
+
+## The plan (January 1, 2027)
+
+**Questions:** how many widely used models do our passes change at all? And are those faster than with the best that PyTorch and JAX do
+without us?
+
+**What we expect:**
+
+- On PyTorch, `fuse_linear` and `trim_attention` change most of the vision transformers and some of the text models. They gain a few percent, and
+  some models get slower.
+- Language models gain nothing. Transformers already calls PyTorch's fast attention, which is what `skip_hidden` does for ordinary code.
+- No picked model uses sigmoid attention.
+- On JAX, few models change or none. Keras calls cuDNN by itself, and it gets its masks as an input, which our passes leave alone.
+
+**Which models.** [pick.py](../pick.py) picks them, and nobody can choose by hand:
+
+- The 200 most downloaded models on Hugging Face for each of four tasks: writing text, filling in words, classifying pictures, and turning pictures
+  into features. From the top, the first five of each that pass these rules.
+- Left out: models that need permission and copies of those, other libraries than Transformers and timm, models that bring their own code,
+  versions with smaller numbers, no safetensors file, and more than 4 GB of weights.
+- One model for each architecture, so that it isn't Qwen five times.
+- [The list](../results/models-picked.json), with the reason for each model left out. Some have no attention at all, such as ResNet.
+
+**JAX:** the same models and weights with the code of Keras Hub, where it can load them. The others are listed as such.
+
+**Inputs:** text with 1 x 512 and 8 x 128 random tokens, without padding. 1 and 8 pictures of random numbers, in the size that the model wants.
+Real weights, in 16 bits on the GPU and 32 on the CPU. Language models read a prompt and score the next token. They don't write.
+
+**First look, no timing:** which passes change the model, and how far the answers are from the same model in 32 bits, with and without the
+passes. If no pass changes it, the compiled program is the same, so it isn't timed and counts as "no change".
+
+**Timing:** every model that changes, in five fresh starts, in a random order. In each start the versions take turns, 25 rounds:
+
+- PyTorch: as it is, `torch.compile`, `torch.compile` with `max-autotune`, and our passes with each of those two. `max-autotune` tries many kernels and can take
+  minutes to compile.
+- JAX: `jax.jit`, `jax.jit` with Keras's fast attention, and with our passes.
+
+**The measure:** the time of the fastest version without our passes, divided by the time with them, in the same start. Our default against all of theirs comes
+first, because that's what somebody gets who changes one line. Our `max-autotune` version stands next to it.
+
+- **Faster** only if all five starts are above 1x, **slower** if all are below. Otherwise **about the same**.
+- We give the median, the lowest and the highest. No average over all models.
+
+**When it ends:** after five starts. A start is only repeated if another program used the chip, and then we say so. Every picked model is reported, also if it
+fails.
+
+**Our own programs, in the same way.** The tables in [PYTORCH.md](PYTORCH.md) and [JAX.md](JAX.md) rest on three starts, and PyTorch's best there
+leaves out `max-autotune`. We time them again in five starts, with `max-autotune` in PyTorch, and those numbers replace the old ones, whatever they are.
+
+**What we knew when writing this.** We tried the scripts on four models that aren't on the list: a tiny Qwen3, DistilRoBERTa, ViT-Tiny and
+DINOv2 small, with one start each on PyTorch. With our passes, DistilRoBERTa was slower than with `torch.compile`, DINOv2 small a little faster, and ViT-Tiny slower than with
+`max-autotune`. That's why `max-autotune` is in the plan. We changed the rule for picking three times after seeing its list, and never after a timing of a model on it: it
+left out models for having an extra ONNX file, it believed wrong sizes, and it let in a copy of a model that needs permission. We also added the fourth task,
+because three of the five models for classifying pictures have no attention.

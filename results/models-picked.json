@@ -1,0 +1,1041 @@
+{
+ "text-generation": {
+  "picked": [
+   {
+    "place": 1,
+    "id": "openai-community/gpt2",
+    "downloads": 23854738,
+    "family": "gpt2",
+    "library": "transformers",
+    "sha": "607a30d783dfa663caf39e06633721c8d4cfcd7e",
+    "gigabytes": 0.55
+   },
+   {
+    "place": 6,
+    "id": "Qwen/Qwen3-0.6B",
+    "downloads": 8525104,
+    "family": "qwen3",
+    "library": "transformers",
+    "sha": "c1899de289a04d12100db370d81485cdf75e47ca",
+    "gigabytes": 1.5
+   },
+   {
+    "place": 17,
+    "id": "Qwen/Qwen2.5-0.5B-Instruct",
+    "downloads": 3479221,
+    "family": "qwen2",
+    "library": "transformers",
+    "sha": "7ae557604adf67be50417f59c2c2f167def9a775",
+    "gigabytes": 0.99
+   },
+   {
+    "place": 45,
+    "id": "HuggingFaceTB/SmolLM2-135M",
+    "downloads": 1401863,
+    "family": "llama",
+    "library": "transformers",
+    "sha": "93efa2f097d58c2a74874c7e644dbc9b0cee75a2",
+    "gigabytes": 0.27
+   },
+   {
+    "place": 70,
+    "id": "bigscience/bloomz-560m",
+    "downloads": 995188,
+    "family": "bloom",
+    "library": "transformers",
+    "sha": "a2845d7e13dd12efae154a9f1c63fcc2e0cc4b05",
+    "gigabytes": 1.12
+   }
+  ],
+  "left_out": [
+   {
+    "place": 2,
+    "id": "ego-ai/Gemma-4-31B-Persona-Voice-GGUF",
+    "downloads": 22583183,
+    "why": "library gguf"
+   },
+   {
+    "place": 3,
+    "id": "deepseek-ai/DeepSeek-V3.2",
+    "downloads": 12191740,
+    "why": "a version with smaller numbers"
+   },
+   {
+    "place": 4,
+    "id": "Qwen/Qwen3-14B",
+    "downloads": 10136923,
+    "why": "29.5 GB"
+   },
+   {
+    "place": 5,
+    "id": "OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF",
+    "downloads": 9648120,
+    "why": "library None"
+   },
+   {
+    "place": 7,
+    "id": "0bserverx/Qwen3.8-27B-Heretic-Abliterated-Uncensored-GGUF",
+    "downloads": 6773262,
+    "why": "a version with smaller numbers"
+   },
+   {
+    "place": 8,
+    "id": "turintech/Nemotron-3.5-Bolt-E4B-Artemis-GGUF",
+    "downloads": 6300367,
+    "why": "library gguf"
+   },
+   {
+    "place": 9,
+    "id": "ornith-ai/Ornith-1.5-9B-GGUF",
+    "downloads": 5784759,
+    "why": "a version with smaller numbers"
+   },
+   {
+    "place": 10,
+    "id": "facebook/opt-125m",
+    "downloads": 5149191,
+    "why": "no safetensors file"
+   },
+   {
+    "place": 11,
+    "id": "Qwen/Qwen2.5-7B-Instruct",
+    "downloads": 4818645,
+    "why": "15.2 GB"
+   },
+   {
+    "place": 12,
+    "id": "dphn/dolphin-2.9.1-yi-1.5-34b",
+    "downloads": 4677020,
+    "why": "68.8 GB"
+   },
+   {
+    "place": 13,
+    "id": "ornith-ai/Ornith-1.5-35B-A3B-GGUF",
+    "downloads": 4501353,
+    "why": "a version with smaller numbers"
+   },
+   {
+    "place": 14,
+    "id": "OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF",
+    "downloads": 4488776,
+    "why": "library llama.cpp"
+   },
+   {
+    "place": 15,
+    "id": "openai/gpt-oss-20b",
+    "downloads": 4295904,
+    "why": "a version with smaller numbers"
+   },
+   {
+    "place": 16,
+    "id": "Qwen/Qwen3-8B",
+    "downloads": 4189675,
+    "why": "qwen3 is already in"
+   },
+   {
+    "place": 18,
+    "id": "Qwen/Qwen3-32B",
+    "downloads": 3395618,
+    "why": "qwen3 is already in"
+   },
+   {
+    "place": 19,
+    "id": "strata-engine/Qwen4-35B-A3B-Strata",
+    "downloads": 3157307,
+    "why": "library None"
+   },
+   {
+    "place": 20,
+    "id": "meta-llama/Llama-3.1-8B-Instruct",
+    "downloads": 3099333,
+    "why": "needs permission"
+   },
+   {
+    "place": 21,
+    "id": "Qwen/Qwen3-4B",
+    "downloads": 3040727,
+    "why": "qwen3 is already in"
+   },
+   {
+    "place": 22,
+    "id": "Qwen/Qwen2.5-1.5B-Instruct",
+    "downloads": 2905578,
+    "why": "qwen2 is already in"
+   },
+   {
+    "place": 23,
+    "id": "peasantsmith/GLM-5.3-Flash-Maya-GGUF",
+    "downloads": 2477749,
+    "why": "library None"
+   },
+   {
+    "place": 24,
+    "id": "Qwen/Qwen3-1.7B",
+    "downloads": 2454795,
+    "why": "qwen3 is already in"
+   },
+   {
+    "place": 25,
+    "id": "joshuaswarren/SelfForge-35B",
+    "downloads": 2407811,
+    "why": "library gguf"
+   },
+   {
+    "place": 26,
+    "id": "nvidia/Qwen3.6-35B-A3B-NVFP4",
+    "downloads": 2372844,
+    "why": "library Model Optimizer"
+   },
+   {
+    "place": 27,
+    "id": "ornith-ai/Ornith-1.0-9B-GGUF",
+    "downloads": 2196516,
+    "why": "a version with smaller numbers"
+   },
+   {
+    "place": 28,
+    "id": "JonathanColetti/Qwen3.8-27B-Uncensored-GGUF",
+    "downloads": 2170364,
+    "why": "library llama.cpp"
+   },
+   {
+    "place": 29,
+    "id": "ukisai/Swift-1.5-Qwen3.8-27B-GSQ-RCO-GGUF",
+    "downloads": 2167722,
+    "why": "library gguf"
+   },
+   {
+    "place": 30,
+    "id": "AtomicChat/LFM2.5-24B-A2B-Uncensored-GGUF",
+    "downloads": 2040895,
+    "why": "library gguf"
+   },
+   {
+    "place": 31,
+    "id": "deepseek-ai/DeepSeek-R1",
+    "downloads": 1967314,
+    "why": "brings its own code"
+   },
+   {
+    "place": 32,
+    "id": "Qwen/Qwen3-4B-GGUF",
+    "downloads": 1909904,
+    "why": "library None"
+   },
+   {
+    "place": 33,
+    "id": "trl-internal-testing/tiny-Qwen3ForCausalLM",
+    "downloads": 1874199,
+    "why": "qwen3 is already in"
+   },
+   {
+    "place": 34,
+    "id": "Qwen/Qwen2.5-3B-Instruct",
+    "downloads": 1870291,
+    "why": "qwen2 is already in"
+   },
+   {
+    "place": 35,
+    "id": "OsaurusAI/Diplodocus-preview-GGUF",
+    "downloads": 1782688,
+    "why": "library gguf"
+   },
+   {
+    "place": 36,
+    "id": "SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF",
+    "downloads": 1683016,
+    "why": "library gguf"
+   },
+   {
+    "place": 37,
+    "id": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+    "downloads": 1570792,
+    "why": "library None"
+   },
+   {
+    "place": 38,
+    "id": "Qwen/Qwen3-8B-GGUF",
+    "downloads": 1526732,
+    "why": "library None"
+   },
+   {
+    "place": 39,
+    "id": "Qwen/Qwen3-14B-AWQ",
+    "downloads": 1469180,
+    "why": "a version with smaller numbers"
+   },
+   {
+    "place": 40,
+    "id": "Qwen/Qwen3-14B-FP8",
+    "downloads": 1466680,
+    "why": "a version with smaller numbers"
+   },
+   {
+    "place": 41,
+    "id": "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
+    "downloads": 1450109,
+    "why": "library llama.cpp"
+   },
+   {
+    "place": 42,
+    "id": "Qwen/Qwen3-4B-Instruct-2507",
+    "downloads": 1438467,
+    "why": "qwen3 is already in"
+   },
+   {
+    "place": 43,
+    "id": "ornith-ai/Ornith-1.0-35B",
+    "downloads": 1430243,
+    "why": "70.2 GB"
+   },
+   {
+    "place": 44,
+    "id": "unsloth/Ornith-1.5-122B-GGUF",
+    "downloads": 1420574,
+    "why": "library None"
+   },
+   {
+    "place": 46,
+    "id": "openbmb/MiniCPM5-2B",
+    "downloads": 1397986,
+    "why": "llama is already in"
+   },
+   {
+    "place": 47,
+    "id": "Qwen/Qwen3-4B-Instruct-2507-FP8",
+    "downloads": 1383112,
+    "why": "a version with smaller numbers"
+   },
+   {
+    "place": 48,
+    "id": "DavidAU/LFM2.5-24B-A2B-Turbo-Brilliance-50X-NEO-MAX-Imatrix-GGUF",
+    "downloads": 1378191,
+    "why": "library None"
+   },
+   {
+    "place": 49,
+    "id": "AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF",
+    "downloads": 1351581,
+    "why": "library gguf"
+   },
+   {
+    "place": 50,
+    "id": "bartowski/Qwen4-35B-A3B-GGUF",
+    "downloads": 1348680,
+    "why": "library None"
+   },
+   {
+    "place": 51,
+    "id": "ornith-ai/Ornith-1.0-35B-GGUF",
+    "downloads": 1335083,
+    "why": "a version with smaller numbers"
+   },
+   {
+    "place": 52,
+    "id": "ornith-ai/Ornith-1.5-397B-GGUF",
+    "downloads": 1330604,
+    "why": "a version with smaller numbers"
+   },
+   {
+    "place": 53,
+    "id": "meta-llama/Llama-3.2-1B-Instruct",
+    "downloads": 1310374,
+    "why": "needs permission"
+   },
+   {
+    "place": 54,
+    "id": "distilbert/distilgpt2",
+    "downloads": 1291782,
+    "why": "gpt2 is already in"
+   },
+   {
+    "place": 55,
+    "id": "peculiar-ragdoll/Sharp-Spark-X2.5-4B-GGUF",
+    "downloads": 1217038,
+    "why": "library gguf"
+   },
+   {
+    "place": 56,
+    "id": "openai/gpt-oss-120b",
+    "downloads": 1193035,
+    "why": "a version with smaller numbers"
+   },
+   {
+    "place": 57,
+    "id": "Qwen/Qwen3-30B-A3B-Instruct-2507-FP8",
+    "downloads": 1164796,
+    "why": "a version with smaller numbers"
+   },
+   {
+    "place": 58,
+    "id": "Qwen/Qwen3-Coder-30B-A3B-Instruct",
+    "downloads": 1161662,
+    "why": "61.1 GB"
+   },
+   {
+    "place": 59,
+    "id": "banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF",
+    "downloads": 1133144,
+    "why": "library gguf"
+   },
+   {
+    "place": 60,
+    "id": "Cactus-Compute/needle3",
+    "downloads": 1131538,
+    "why": "library cactus-compute"
+   },
+   {
+    "place": 61,
+    "id": "XHToken/Spark-X2.6-4B-GGUF",
+    "downloads": 1127459,
+    "why": "a version with smaller numbers"
+   },
+   {
+    "place": 62,
+    "id": "Qwen/Qwen2.5-7B-Instruct-AWQ",
+    "downloads": 1097955,
+    "why": "a version with smaller numbers"
+   },
+   {
+    "place": 63,
+    "id": "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+    "downloads": 1071301,
+    "why": "library None"
+   },
+   {
+    "place": 64,
+    "id": "HuggingFaceTB/SmolLM2-135M-Instruct",
+    "downloads": 1030543,
+    "why": "llama is already in"
+   },
+   {
+    "place": 65,
+    "id": "nvidia/Gemma-4-26B-A4B-NVFP4",
+    "downloads": 1023291,
+    "why": "library Model Optimizer"
+   },
+   {
+    "place": 66,
+    "id": "deepseek-ai/DeepSeek-V3",
+    "downloads": 1019327,
+    "why": "brings its own code"
+   },
+   {
+    "place": 67,
+    "id": "unsloth/Qwen3-1.7B-GGUF",
+    "downloads": 1009643,
+    "why": "a version with smaller numbers"
+   },
+   {
+    "place": 68,
+    "id": "Qwen/Qwen3-8B-Base",
+    "downloads": 1006432,
+    "why": "qwen3 is already in"
+   },
+   {
+    "place": 69,
+    "id": "AtomicChat/Qwen3.8-Flash-Next-GGUF",
+    "downloads": 997775,
+    "why": "library gguf"
+   }
+  ]
+ },
+ "fill-mask": {
+  "picked": [
+   {
+    "place": 1,
+    "id": "google-bert/bert-base-uncased",
+    "downloads": 28317428,
+    "family": "bert",
+    "library": "transformers",
+    "sha": "86b5e0934494bd15c9632b12f734a8a67f723594",
+    "gigabytes": 0.44
+   },
+   {
+    "place": 2,
+    "id": "FacebookAI/xlm-roberta-base",
+    "downloads": 10586566,
+    "family": "xlm-roberta",
+    "library": "transformers",
+    "sha": "e73636d4f797dec63c3081bb6ed5c7b0bb3f2089",
+    "gigabytes": 1.12
+   },
+   {
+    "place": 3,
+    "id": "FacebookAI/roberta-base",
+    "downloads": 9361691,
+    "family": "roberta",
+    "library": "transformers",
+    "sha": "e2da8e2f811d1448a5b465c236feacd80ffbac7b",
+    "gigabytes": 0.5
+   },
+   {
+    "place": 7,
+    "id": "distilbert/distilbert-base-uncased",
+    "downloads": 3020059,
+    "family": "distilbert",
+    "library": "transformers",
+    "sha": "12040accade4e8a0f71eabdb258fecc2e7e948be",
+    "gigabytes": 0.27
+   },
+   {
+    "place": 9,
+    "id": "answerdotai/ModernBERT-base",
+    "downloads": 2239209,
+    "family": "modernbert",
+    "library": "transformers",
+    "sha": "8949b909ec900327062f0ebf497f51aef5e6f0c8",
+    "gigabytes": 0.6
+   }
+  ],
+  "left_out": [
+   {
+    "place": 4,
+    "id": "microsoft/mdeberta-v3-base",
+    "downloads": 5056829,
+    "why": "no safetensors file"
+   },
+   {
+    "place": 5,
+    "id": "FacebookAI/xlm-roberta-large",
+    "downloads": 3595284,
+    "why": "xlm-roberta is already in"
+   },
+   {
+    "place": 6,
+    "id": "FacebookAI/roberta-large",
+    "downloads": 3202320,
+    "why": "roberta is already in"
+   },
+   {
+    "place": 8,
+    "id": "google-bert/bert-base-cased",
+    "downloads": 2383117,
+    "why": "bert is already in"
+   }
+  ]
+ },
+ "image-classification": {
+  "picked": [
+   {
+    "place": 1,
+    "id": "timm/tf_efficientnetv2_s.in21k_ft_in1k",
+    "downloads": 11869650,
+    "family": "efficientnetv",
+    "library": "timm",
+    "sha": "ea9abc143ea2b9d8e1ec1de277bce02149b9cf0e",
+    "gigabytes": 0.09
+   },
+   {
+    "place": 2,
+    "id": "google/vit-base-patch16-224",
+    "downloads": 2426888,
+    "family": "vit",
+    "library": "transformers",
+    "sha": "3f49326eb077187dfe1c2a2bb15fbd74e6ab91e3",
+    "gigabytes": 0.35
+   },
+   {
+    "place": 4,
+    "id": "timm/resnet18.a1_in1k",
+    "downloads": 1492483,
+    "family": "resnet",
+    "library": "timm",
+    "sha": "491b427b45c94c7fb0e78b5474cc919aff584bbf",
+    "gigabytes": 0.05
+   },
+   {
+    "place": 14,
+    "id": "timm/efficientnet_b0.ra_in1k",
+    "downloads": 712539,
+    "family": "efficientnet",
+    "library": "timm",
+    "sha": "1b5383e5f79cc0f7fc067e372f8f26a5fa73f26a",
+    "gigabytes": 0.02
+   },
+   {
+    "place": 15,
+    "id": "Freepik/nsfw_image_detector",
+    "downloads": 655900,
+    "family": "timm_wrapper",
+    "library": "transformers",
+    "sha": "15b85477e4fd2000db76ae9aae0f89a72f95e2e3",
+    "gigabytes": 0.17
+   }
+  ],
+  "left_out": [
+   {
+    "place": 3,
+    "id": "timm/efficientnetv2_rw_s.ra2_in1k",
+    "downloads": 1729727,
+    "why": "efficientnetv is already in"
+   },
+   {
+    "place": 5,
+    "id": "BVRA/MegaDescriptor-T-224",
+    "downloads": 1476123,
+    "why": "library wildlife-datasets"
+   },
+   {
+    "place": 6,
+    "id": "timm/resnet50.a1_in1k",
+    "downloads": 1395255,
+    "why": "resnet is already in"
+   },
+   {
+    "place": 7,
+    "id": "timm/efficientnetv2_rw_m.agc_in1k",
+    "downloads": 1247008,
+    "why": "efficientnetv is already in"
+   },
+   {
+    "place": 8,
+    "id": "BVRA/MegaDescriptor-B-224",
+    "downloads": 1185938,
+    "why": "library wildlife-datasets"
+   },
+   {
+    "place": 9,
+    "id": "Falconsai/nsfw_image_detection",
+    "downloads": 1145939,
+    "why": "vit is already in"
+   },
+   {
+    "place": 10,
+    "id": "Marqo/nsfw-image-detection-384",
+    "downloads": 1043101,
+    "why": "vit is already in"
+   },
+   {
+    "place": 11,
+    "id": "AdamCodd/vit-base-nsfw-detector",
+    "downloads": 974488,
+    "why": "library transformers.js"
+   },
+   {
+    "place": 12,
+    "id": "BVRA/MegaDescriptor-L-384",
+    "downloads": 963975,
+    "why": "library wildlife-datasets"
+   },
+   {
+    "place": 13,
+    "id": "amunchet/rorshark-vit-base",
+    "downloads": 840767,
+    "why": "vit is already in"
+   }
+  ]
+ },
+ "image-feature-extraction": {
+  "picked": [
+   {
+    "place": 1,
+    "id": "facebook/dinov2-base",
+    "downloads": 4013572,
+    "family": "dinov2",
+    "library": "transformers",
+    "sha": "f9e44c814b77203eaa57a6bdbbd535f21ede1415",
+    "gigabytes": 0.35
+   },
+   {
+    "place": 19,
+    "id": "facebook/dinov2-with-registers-base",
+    "downloads": 190672,
+    "family": "dinov2_with_registers",
+    "library": "transformers",
+    "sha": "a1d738ccfa7ae170945f210395d99dde8adb1805",
+    "gigabytes": 0.35
+   },
+   {
+    "place": 21,
+    "id": "timm/convnext_tiny.dinov3_lvd1689m",
+    "downloads": 153715,
+    "family": "convnext",
+    "library": "timm",
+    "sha": "39c7bb32f83c11bbb13cb23058f8852a4dac88ed",
+    "gigabytes": 0.11
+   },
+   {
+    "place": 56,
+    "id": "timm/sam2_hiera_base_plus.fb_r896",
+    "downloads": 33215,
+    "family": "sam",
+    "library": "timm",
+    "sha": "eb3e96469ab6752defcc5a8dcdb01c01e50969db",
+    "gigabytes": 0.27
+   },
+   {
+    "place": 65,
+    "id": "facebook/ijepa_vith14_1k",
+    "downloads": 19439,
+    "family": "ijepa",
+    "library": "transformers",
+    "sha": "f157467ea509bc356ff9f61fd3c0d840eec5e04e",
+    "gigabytes": 2.52
+   }
+  ],
+  "left_out": [
+   {
+    "place": 2,
+    "id": "facebook/dinov2-small",
+    "downloads": 2083432,
+    "why": "dinov2 is already in"
+   },
+   {
+    "place": 3,
+    "id": "timm/vit_small_patch14_dinov2.lvd142m",
+    "downloads": 1641160,
+    "why": "vit is already in"
+   },
+   {
+    "place": 4,
+    "id": "google/vit-base-patch16-224-in21k",
+    "downloads": 1241175,
+    "why": "vit is already in"
+   },
+   {
+    "place": 5,
+    "id": "timm/vit_base_patch14_reg4_dinov2.lvd142m",
+    "downloads": 1014988,
+    "why": "vit is already in"
+   },
+   {
+    "place": 6,
+    "id": "timm/vit_base_patch14_dinov2.lvd142m",
+    "downloads": 964751,
+    "why": "vit is already in"
+   },
+   {
+    "place": 7,
+    "id": "camenduru/dinov3-vitl16-pretrain-lvd1689m",
+    "downloads": 718999,
+    "why": "a copy of one that needs permission"
+   },
+   {
+    "place": 8,
+    "id": "facebook/dino-vitb16",
+    "downloads": 683510,
+    "why": "vit is already in"
+   },
+   {
+    "place": 9,
+    "id": "timm/vit_small_patch16_dinov3.lvd1689m",
+    "downloads": 569840,
+    "why": "vit is already in"
+   },
+   {
+    "place": 10,
+    "id": "facebook/dinov3-vitl16-pretrain-lvd1689m",
+    "downloads": 561456,
+    "why": "needs permission"
+   },
+   {
+    "place": 11,
+    "id": "facebook/dinov2-large",
+    "downloads": 555341,
+    "why": "dinov2 is already in"
+   },
+   {
+    "place": 12,
+    "id": "timm/vit_large_patch16_dinov3.lvd1689m",
+    "downloads": 553783,
+    "why": "vit is already in"
+   },
+   {
+    "place": 13,
+    "id": "timm/vit_base_patch16_dinov3.lvd1689m",
+    "downloads": 530869,
+    "why": "vit is already in"
+   },
+   {
+    "place": 14,
+    "id": "timm/vit_small_patch14_reg4_dinov2.lvd142m",
+    "downloads": 449387,
+    "why": "vit is already in"
+   },
+   {
+    "place": 15,
+    "id": "facebook/dinov3-vitb16-pretrain-lvd1689m",
+    "downloads": 272391,
+    "why": "needs permission"
+   },
+   {
+    "place": 16,
+    "id": "facebook/dinov2-giant",
+    "downloads": 249936,
+    "why": "dinov2 is already in"
+   },
+   {
+    "place": 17,
+    "id": "StanfordAIMI/dinov2-base-xray-224",
+    "downloads": 223900,
+    "why": "dinov2 is already in"
+   },
+   {
+    "place": 18,
+    "id": "timm/vit_large_patch14_dinov2.lvd142m",
+    "downloads": 198113,
+    "why": "vit is already in"
+   },
+   {
+    "place": 20,
+    "id": "timm/vit_large_patch14_reg4_dinov2.lvd142m",
+    "downloads": 157260,
+    "why": "vit is already in"
+   },
+   {
+    "place": 22,
+    "id": "facebook/dinov3-convnext-tiny-pretrain-lvd1689m",
+    "downloads": 130903,
+    "why": "needs permission"
+   },
+   {
+    "place": 23,
+    "id": "facebook/dinov3-vits16-pretrain-lvd1689m",
+    "downloads": 126275,
+    "why": "needs permission"
+   },
+   {
+    "place": 24,
+    "id": "timm/vit_base_patch16_224.dino",
+    "downloads": 109133,
+    "why": "vit is already in"
+   },
+   {
+    "place": 25,
+    "id": "MahmoodLab/CONCH",
+    "downloads": 108007,
+    "why": "needs permission"
+   },
+   {
+    "place": 26,
+    "id": "google/vit-large-patch16-224-in21k",
+    "downloads": 100199,
+    "why": "vit is already in"
+   },
+   {
+    "place": 27,
+    "id": "gberton/MegaLoc",
+    "downloads": 88444,
+    "why": "library pytorch"
+   },
+   {
+    "place": 28,
+    "id": "timm/vit_7b_patch16_dinov3.lvd1689m",
+    "downloads": 86259,
+    "why": "vit is already in"
+   },
+   {
+    "place": 29,
+    "id": "nomic-ai/nomic-embed-vision-v1.5",
+    "downloads": 80602,
+    "why": "brings its own code"
+   },
+   {
+    "place": 30,
+    "id": "timm/vit_base_patch16_clip_224.openai",
+    "downloads": 80507,
+    "why": "vit is already in"
+   },
+   {
+    "place": 31,
+    "id": "facebook/dinov2-with-registers-small",
+    "downloads": 71590,
+    "why": "dinov2_with_registers is already in"
+   },
+   {
+    "place": 32,
+    "id": "timm/vit_small_plus_patch16_dinov3.lvd1689m",
+    "downloads": 67375,
+    "why": "vit is already in"
+   },
+   {
+    "place": 33,
+    "id": "timm/vit_huge_plus_patch16_dinov3.lvd1689m",
+    "downloads": 65537,
+    "why": "vit is already in"
+   },
+   {
+    "place": 34,
+    "id": "bytedance-research/LVFace",
+    "downloads": 64352,
+    "why": "library lvface"
+   },
+   {
+    "place": 35,
+    "id": "microsoft/rad-dino",
+    "downloads": 62119,
+    "why": "dinov2 is already in"
+   },
+   {
+    "place": 36,
+    "id": "google/vit-base-patch32-224-in21k",
+    "downloads": 61459,
+    "why": "vit is already in"
+   },
+   {
+    "place": 37,
+    "id": "timm/vit_large_patch14_clip_224.dfn2b_s39b",
+    "downloads": 58181,
+    "why": "vit is already in"
+   },
+   {
+    "place": 38,
+    "id": "MahmoodLab/UNI",
+    "downloads": 57197,
+    "why": "needs permission"
+   },
+   {
+    "place": 39,
+    "id": "Xenova/dinov2-small",
+    "downloads": 56237,
+    "why": "library transformers.js"
+   },
+   {
+    "place": 40,
+    "id": "timm/convnext_small.dinov3_lvd1689m",
+    "downloads": 55491,
+    "why": "convnext is already in"
+   },
+   {
+    "place": 41,
+    "id": "facebook/dinov2-with-registers-large",
+    "downloads": 53392,
+    "why": "dinov2_with_registers is already in"
+   },
+   {
+    "place": 42,
+    "id": "facebook/dinov3-vith16plus-pretrain-lvd1689m",
+    "downloads": 51623,
+    "why": "needs permission"
+   },
+   {
+    "place": 43,
+    "id": "timm/vit_small_patch16_224.dino",
+    "downloads": 46598,
+    "why": "vit is already in"
+   },
+   {
+    "place": 44,
+    "id": "google/vit-huge-patch14-224-in21k",
+    "downloads": 43961,
+    "why": "vit is already in"
+   },
+   {
+    "place": 45,
+    "id": "timm/vit_pe_core_large_patch14_336.fb",
+    "downloads": 42193,
+    "why": "vit is already in"
+   },
+   {
+    "place": 46,
+    "id": "MahmoodLab/UNI2-h",
+    "downloads": 41071,
+    "why": "needs permission"
+   },
+   {
+    "place": 47,
+    "id": "facebook/dino-vits16",
+    "downloads": 40477,
+    "why": "vit is already in"
+   },
+   {
+    "place": 48,
+    "id": "timm/convnext_base.dinov3_lvd1689m",
+    "downloads": 40031,
+    "why": "convnext is already in"
+   },
+   {
+    "place": 49,
+    "id": "google/vit-large-patch32-224-in21k",
+    "downloads": 38167,
+    "why": "vit is already in"
+   },
+   {
+    "place": 50,
+    "id": "timm/vit_base_patch16_siglip_224.v2_webli",
+    "downloads": 36717,
+    "why": "vit is already in"
+   },
+   {
+    "place": 51,
+    "id": "timm/vit_base_patch16_224.mae",
+    "downloads": 35155,
+    "why": "vit is already in"
+   },
+   {
+    "place": 52,
+    "id": "facebook/dinov3-vits16plus-pretrain-lvd1689m",
+    "downloads": 35077,
+    "why": "needs permission"
+   },
+   {
+    "place": 53,
+    "id": "paige-ai/Virchow2",
+    "downloads": 34267,
+    "why": "needs permission"
+   },
+   {
+    "place": 54,
+    "id": "owkin/phikon-v2",
+    "downloads": 33505,
+    "why": "dinov2 is already in"
+   },
+   {
+    "place": 55,
+    "id": "bioptimus/H-optimus-0",
+    "downloads": 33424,
+    "why": "needs permission"
+   },
+   {
+    "place": 57,
+    "id": "timm/vit_pe_core_gigantic_patch14_448.fb",
+    "downloads": 30383,
+    "why": "vit is already in"
+   },
+   {
+    "place": 58,
+    "id": "MahmoodLab/TITAN",
+    "downloads": 28257,
+    "why": "needs permission"
+   },
+   {
+    "place": 59,
+    "id": "prov-gigapath/prov-gigapath",
+    "downloads": 26261,
+    "why": "needs permission"
+   },
+   {
+    "place": 60,
+    "id": "timm/vit_so400m_patch16_siglip_512.v2_webli",
+    "downloads": 25033,
+    "why": "vit is already in"
+   },
+   {
+    "place": 61,
+    "id": "timm/convnext_large.dinov3_lvd1689m",
+    "downloads": 24598,
+    "why": "convnext is already in"
+   },
+   {
+    "place": 62,
+    "id": "facebook/dinov3-convnext-small-pretrain-lvd1689m",
+    "downloads": 22775,
+    "why": "needs permission"
+   },
+   {
+    "place": 63,
+    "id": "timm/vit_large_patch16_224.mae",
+    "downloads": 22430,
+    "why": "vit is already in"
+   },
+   {
+    "place": 64,
+    "id": "timm/vit_base_patch16_siglip_256.v2_webli",
+    "downloads": 19808,
+    "why": "vit is already in"
+   }
+  ]
+ },
+ "date": "2027-01-01 17:57 -0800"
+}

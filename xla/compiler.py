@@ -222,7 +222,16 @@ def jit(program, passes=None, strict=False):
 def change(program, passes, strict, args, kwargs):
     """The program with our passes, as a function that JAX can compile."""
     chip = CHIPS.get(jax.default_backend())
-    found = export.export(jax.jit(program))(*args, **kwargs)
+    try:
+        found = export.export(jax.jit(program))(*args, **kwargs)
+    except ValueError as problem:  # a program that calls a library itself can't be exported
+        if "custom call" not in str(problem):
+            raise
+        fired[:], crashed[:] = [], []
+        warnings.warn(
+            "This program calls a library itself, so our passes leave it alone", stacklevel=3
+        )
+        return program
     code = _jax.mlir.mlir_module_to_xla_computation(found.mlir_module(), use_tuple_args=False)
     new = run(
         [p for p in passes if chip in p.CHIPS],
