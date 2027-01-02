@@ -194,11 +194,11 @@ last_quiet = 0.0  # when we last saw a quiet GPU
 
 
 def wait_for_quiet(looks=15, pause=2, fades=5, away=60):
-    """A game or another program on the same GPU makes every time wrong, so wait until it stops.
+    """Another program on the same GPU makes every time wrong, so wait until it stops.
 
-    The GPU has to stay quiet for a while, because a game has short breaks. Work that just ended
+    The GPU has to stay quiet for a while, because a program can pause. Work that just ended
     still shows for a few looks. If it goes on longer, something doesn't use the lock. That can take
-    hours, so others get the lock for a minute at a time, for work that a game doesn't disturb. We
+    hours, so others get the lock for a minute at a time, for work that doesn't need quiet. We
     only judge while we hold it, because whoever has it may use the GPU.
     """
     global last_quiet
@@ -230,7 +230,7 @@ def wait_for_quiet(looks=15, pause=2, fades=5, away=60):
 
 def quiet(looks=8, pause=2):
     """Does nothing else use the GPU? True too if we can't tell. Our own work needs a moment to
-    fade, and a game has short breaks."""
+    fade, and a program can pause."""
     row = 0
     for _ in range(looks):
         if (use := busy()) is None:

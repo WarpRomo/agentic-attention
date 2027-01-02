@@ -37,7 +37,7 @@
   },
   {
    "time": "2026-12-30 05:06:53 -0800",
-   "what": "judged handoff-02 again: a game was using the GPU while it was timed, and the loop's check for that let it through"
+   "what": "judged handoff-02 again: another program was using the GPU while it was timed, and the loop's check for that let it through"
   },
   {
    "time": "2026-12-30 05:08:44 -0800",

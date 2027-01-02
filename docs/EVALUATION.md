@@ -133,8 +133,8 @@ writing is 32 tokens, and times are medians in ms.
   second counted. For both, the first timing would have sent the change back. The five starts confirm both gains: 1.05x
   for reading and 1.09x for writing (the loop had said 1.04x and 1.11x), with no overlap between the slowest start after
   and the fastest before. The loop now adds more starts to a close call and uses all of them.
-- **A disturbed round.** A game ran during the first timing of round 2, and the loop accepted a version that made
-  writing slower. The check for other programs was fixed, that version was judged again and sent back, and the agent
+- **A disturbed round.** Another program was using the GPU during the first timing of round 2, and the loop accepted a
+  version that made writing slower. The check for other programs was fixed, that version was judged again and sent back, and the agent
   went on.
 - **Steps outside the loop.** [The log](../results/qwen.json) lists them. One made judging faster, one judged the disturbed
   round again and fixed that part of the loop, and three added checks, each because an agent's lesson said something

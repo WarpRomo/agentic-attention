@@ -474,10 +474,10 @@ def test_a_short_job_passes_the_long_ones_in_line(tmp_path, monkeypatch):
     assert [job.wait(5) for job in jobs] == [0, 0, 0]
 
 
-def test_it_waits_while_a_game_uses_the_gpu(monkeypatch, capsys):
-    """A short dip isn't enough, and times don't count if the game is back before they end."""
-    game, times = [60] * 6 + [5, 40, 5, 5, 5], iter(["bad", "good"])
-    uses = game + [70, 5, 70, 5, 5, 70, 70, 5] + [5] * 99
+def test_it_waits_while_another_program_uses_the_gpu(monkeypatch, capsys):
+    """A short dip isn't enough, and times don't count if it's back before they end."""
+    first, times = [60] * 6 + [5, 40, 5, 5, 5], iter(["bad", "good"])
+    uses = first + [70, 5, 70, 5, 5, 70, 70, 5] + [5] * 99
     monkeypatch.setattr(improve, "busy", lambda: uses.pop(0))
     monkeypatch.setattr(improve.time, "sleep", lambda _: None)
     monkeypatch.setattr(improve, "last_quiet", 0.0)
@@ -488,9 +488,9 @@ def test_it_waits_while_a_game_uses_the_gpu(monkeypatch, capsys):
     assert "don't count" in capsys.readouterr().out
 
 
-def test_others_get_the_lock_while_it_waits_for_a_game(monkeypatch, tmp_path):
-    """And it has the lock again when the game is over. Work that just ended isn't a game: it keeps
-    the lock then, or it would never get a turn on a busy computer."""
+def test_others_get_the_lock_while_it_waits_for_another_program(monkeypatch, tmp_path):
+    """And it has the lock again when that program is done. Work of our own that just ended keeps
+    the lock, or it would never get a turn on a busy computer."""
     monkeypatch.setenv("GPU_LOCK", str(tmp_path / "lock"))
     monkeypatch.setattr(improve, "last_quiet", 0.0)
     free, uses = [], [60, 60, 5, 5, 5]
@@ -600,7 +600,7 @@ def test_a_hand_in_judged_again_leaves_the_other_tries(tmp_path, monkeypatch):
     (folder / "decision.json").write_text("{}")
     slower = dict(accepted=False, kind="slower", reason="Something got slower.")
     monkeypatch.setattr(improve, "judge", lambda *_: dict(slower))
-    said = improve.again(folder, "a game was running")
+    said = improve.again(folder, "the GPU was busy")
     assert "Something got slower.\nYou can hand in 2 more times." in said
     assert not (folder / "decision.json").exists()
     record = loop.tries(folder)[0]

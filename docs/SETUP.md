@@ -40,7 +40,7 @@ that it's the step that still takes the most time.
 - **With `--agent claude`:** install [Claude Code](https://code.claude.com/docs/en/setup) and sign in with your plan first. The loop
   won't start if an API key is set or Claude Code is signed in some other way, unless you add `--allow-api-billing`. If
   your plan has paid extra usage switched on, a long run could use that too.
-- **Quiet GPU.** On NVIDIA it waits while another program, like a game, uses the GPU.
+- **Quiet GPU.** On NVIDIA it waits while another program uses the GPU.
 
 **From inside your own coding agent.** You can also stay in the coding agent you already use, and let it start a new
 subagent for each round. Ask it to improve the passes, and point it to [AGENTS.md](../AGENTS.md) if it doesn't find that by itself. The

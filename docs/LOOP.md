@@ -214,7 +214,7 @@ Both are old names.
 - **A pass can quietly do nothing.** In round 3 the new code didn't run at the size it was made for, because the pass fell
   back to the old code. The agent noticed from a speedup of exactly 1.000x.
   *Changed:* its unfinished work goes to the next agent, who solved it.
-- **Our own work looked like a game.** The loop waits while another program uses the GPU. Work that had just ended still
+- **Our own work looked like another program.** The loop waits while another program uses the GPU. Work that had just ended still
   showed for a moment, so it gave up its turn, and then waited for quiet that never came. Jobs hung for over an hour.
   *Changed:* it allows a few seconds for that, and only judges while it has the GPU to itself. It also lets others have a
   turn between the steps of a hand-in.
