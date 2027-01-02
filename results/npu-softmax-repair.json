@@ -1,0 +1,129 @@
+{
+ "chip": "NPU",
+ "family": "softmax",
+ "agent": "harness",
+ "limits": {
+  "rounds": 1,
+  "max_tokens": 2000000,
+  "minutes": 240.0,
+  "patience": 2
+ },
+ "stopped": "1 rounds done",
+ "finished": "2027-01-01 06:26:11 -0800",
+ "total": {
+  "rounds": 1,
+  "rounds_accepted": 1,
+  "tries": 3,
+  "tries_accepted": 1,
+  "sent_back": {
+   "wrong answers": 2
+  },
+  "tokens": 157621,
+  "cache_reads": 0,
+  "dollars_estimate": 0.0,
+  "tokens_exact": null
+ },
+ "what_tokens_include": "What the user's own coding agent reported for each subagent. How it counts isn't known. A round's transcript has a second count from the subagent's log, if there is one. Tokens spent outside the loop, for example on building it, are not included.",
+ "human_steps": [
+  {
+   "time": "2027-01-01 05:45:20 -0800",
+   "what": "started the run"
+  }
+ ],
+ "broken_at_start": {
+  "NPU": 4
+ },
+ "speed_at_start": 1.41,
+ "model": {
+  "model": null,
+  "default_speed": null,
+  "plain_speed": null,
+  "speed": null
+ },
+ "rounds": [
+  {
+   "round": 1,
+   "target": "broken checks",
+   "why": "4 checks fail",
+   "accepted": true,
+   "kind": "accepted",
+   "reason": "Accepted: every check passes now.\nNPU  normal                     11.12 ms -> 11.03 ms  1.000x\nNPU  causal                     14.91 ms -> 15.02 ms  1.000x\nNPU  grouped-query              10.80 ms -> 10.79 ms  1.000x\nNPU  linear                      2.52 ms -> 2.53 ms  1.000x\nNPU  gated-deltanet-token        0.74 ms -> 0.62 ms  1.000x\nNPU  gated-deltanet-16           6.28 ms -> 6.30 ms  1.000x",
+   "idea": "Leave softmax alone when a full-size mask is added to its scores",
+   "kept": "handoff-01/try-3",
+   "over_plain": 1.4529,
+   "gain": 1.0,
+   "model_result": null,
+   "guard_result": null,
+   "tries": [
+    {
+     "number": 1,
+     "idea": "Halve scores and added mask separately, so one-head softmax compiles on NPU",
+     "accepted": false,
+     "kind": "wrong answers",
+     "reason": "Wrong on NPU in 4 checks (see checks.py):\none head and an added mask, 64 queries, 64 keys, size 16: it stopped with RuntimeError: Exception from src\\inference\\src\\cpp\\core.cpp:120: Exception from src\\inference\\src\\dev\\plugin.cpp:54: Exception from src\\plugins\\intel_npu\\src\\plugin\\src\\plugin.cpp:472: Exception from src\\plugins\\intel_npu\\src\\compiler_adapter\\src\\ze_graph_ext_wrappers.cpp:498: Compilation failed. Level0 pfnCreate2 result: ZE_RESULT_ERROR_INVALID_NULL_POINTER, code 0x78000007 - pointer argument may not be nullptr . [NPU_VCL] Compiler returned msg: Compilation failed. OpenVINO's CPU version gets the same operations right, in 32 bits. So the formula is right, and the NPU's 16 bits or its compiler make it wrong.\none head and an added mask, 128 queries, 128 keys, size 48: it stopped with RuntimeError: Exception from src\\inference\\src\\cpp\\core.cpp:120: Exception from src\\inference\\src\\dev\\plugin.cpp:54: Exception from src\\plugins\\intel_npu\\src\\plugin\\src\\plugin.cpp:472: Exception from src\\plugins\\intel_npu\\src\\compiler_adapter\\src\\ze_graph_ext_wrappers.cpp:498: Compilation failed. Level0 pfnCreate2 result: ZE_RESULT_ERROR_INVALID_NULL_POINTER, code 0x78000007 - pointer argument may not be nullptr . [NPU_VCL] Compiler returned msg: Compilation failed [NPU_VCL] Compiler returned msg: Compilation failed. OpenVINO's CPU version gets the same operations right, in 32 bits. So the formula is right, and the NPU's 16 bits or its compiler make it wrong.\none head and an added mask, 128 queries, 320 keys, size 128: it stopped with RuntimeError: Exception from src\\inference\\src\\cpp\\core.cpp:120: Exception from src\\inference\\src\\dev\\plugin.cpp:54: Exception from src\\plugins\\intel_npu\\src\\plugin\\src\\plugin.cpp:472: Exception from src\\plugins\\intel_npu\\src\\compiler_adapter\\src\\ze_graph_ext_wrappers.cpp:498: Compilation failed. Level0 pfnCreate2 result: ZE_RESULT_ERROR_INVALID_NULL_POINTER, code 0x78000007 - pointer argument may not be nullptr . [NPU_VCL] Compiler returned msg: Compilation failed [NPU_VCL] Compiler returned msg: Compilation failed [NPU_VCL] Compiler returned msg: Compilation failed. OpenVINO's CPU version gets the same operations right, in 32 bits. So the formula is right, and the NPU's 16 bits or its compiler make it wrong.\none head and an added mask, 320 queries, 320 keys, size 128: it stopped with RuntimeError: Exception from src\\inference\\src\\cpp\\core.cpp:120: Exception from src\\inference\\src\\dev\\plugin.cpp:54: Exception from src\\plugins\\intel_npu\\src\\plugin\\src\\plugin.cpp:472: Exception from src\\plugins\\intel_npu\\src\\compiler_adapter\\src\\ze_graph_ext_wrappers.cpp:498: Compilation failed. Level0 pfnCreate2 result: ZE_RESULT_ERROR_INVALID_NULL_POINTER, code 0x78000007 - pointer argument may not be nullptr . [NPU_VCL] Compiler returned msg: Compilation failed [NPU_VCL] Compiler returned msg: Compilation failed [NPU_VCL] Compiler returned msg: Compilation failed [NPU_VCL] Compiler returne. OpenVINO's CPU version gets the same operations right, in 32 bits. So the formula is right, and the NPU's 16 bits or its compiler make it wrong.",
+     "checks": {
+      "first_random_program": 473315,
+      "count": {
+       "NPU": 317
+      }
+     },
+     "time": "2027-01-01 06:03:03 -0800"
+    },
+    {
+     "number": 2,
+     "idea": "Keep an added mask's sum apart from native softmax, so it compiles",
+     "accepted": false,
+     "kind": "wrong answers",
+     "reason": "Wrong on NPU in 4 checks (see checks.py):\none head and an added mask, 64 queries, 64 keys, size 16: it stopped with RuntimeError: Exception from src\\inference\\src\\cpp\\core.cpp:120: Exception from src\\inference\\src\\dev\\plugin.cpp:54: Exception from src\\plugins\\intel_npu\\src\\plugin\\src\\plugin.cpp:472: Exception from src\\plugins\\intel_npu\\src\\compiler_adapter\\src\\ze_graph_ext_wrappers.cpp:498: Compilation failed. Level0 pfnCreate2 result: ZE_RESULT_ERROR_INVALID_NULL_POINTER, code 0x78000007 - pointer argument may not be nullptr . [NPU_VCL] Compiler returned msg: Compilation failed. OpenVINO's CPU version gets the same operations right, in 32 bits. So the formula is right, and the NPU's 16 bits or its compiler make it wrong.\none head and an added mask, 128 queries, 128 keys, size 48: it stopped with RuntimeError: Exception from src\\inference\\src\\cpp\\core.cpp:120: Exception from src\\inference\\src\\dev\\plugin.cpp:54: Exception from src\\plugins\\intel_npu\\src\\plugin\\src\\plugin.cpp:472: Exception from src\\plugins\\intel_npu\\src\\compiler_adapter\\src\\ze_graph_ext_wrappers.cpp:498: Compilation failed. Level0 pfnCreate2 result: ZE_RESULT_ERROR_INVALID_NULL_POINTER, code 0x78000007 - pointer argument may not be nullptr . [NPU_VCL] Compiler returned msg: Compilation failed [NPU_VCL] Compiler returned msg: Compilation failed. OpenVINO's CPU version gets the same operations right, in 32 bits. So the formula is right, and the NPU's 16 bits or its compiler make it wrong.\none head and an added mask, 128 queries, 320 keys, size 128: it stopped with RuntimeError: Exception from src\\inference\\src\\cpp\\core.cpp:120: Exception from src\\inference\\src\\dev\\plugin.cpp:54: Exception from src\\plugins\\intel_npu\\src\\plugin\\src\\plugin.cpp:472: Exception from src\\plugins\\intel_npu\\src\\compiler_adapter\\src\\ze_graph_ext_wrappers.cpp:498: Compilation failed. Level0 pfnCreate2 result: ZE_RESULT_ERROR_INVALID_NULL_POINTER, code 0x78000007 - pointer argument may not be nullptr . [NPU_VCL] Compiler returned msg: Compilation failed [NPU_VCL] Compiler returned msg: Compilation failed [NPU_VCL] Compiler returned msg: Compilation failed. OpenVINO's CPU version gets the same operations right, in 32 bits. So the formula is right, and the NPU's 16 bits or its compiler make it wrong.\none head and an added mask, 320 queries, 320 keys, size 128: it stopped with RuntimeError: Exception from src\\inference\\src\\cpp\\core.cpp:120: Exception from src\\inference\\src\\dev\\plugin.cpp:54: Exception from src\\plugins\\intel_npu\\src\\plugin\\src\\plugin.cpp:472: Exception from src\\plugins\\intel_npu\\src\\compiler_adapter\\src\\ze_graph_ext_wrappers.cpp:498: Compilation failed. Level0 pfnCreate2 result: ZE_RESULT_ERROR_INVALID_NULL_POINTER, code 0x78000007 - pointer argument may not be nullptr . [NPU_VCL] Compiler returned msg: Compilation failed [NPU_VCL] Compiler returned msg: Compilation failed [NPU_VCL] Compiler returned msg: Compilation failed [NPU_VCL] Compiler returne. OpenVINO's CPU version gets the same operations right, in 32 bits. So the formula is right, and the NPU's 16 bits or its compiler make it wrong.",
+     "checks": {
+      "first_random_program": 30942,
+      "count": {
+       "NPU": 317
+      }
+     },
+     "time": "2027-01-01 06:10:59 -0800"
+    },
+    {
+     "number": 3,
+     "idea": "Leave softmax alone when a full-size mask is added to its scores",
+     "accepted": true,
+     "kind": "accepted",
+     "reason": "Accepted: every check passes now.\nNPU  normal                     11.12 ms -> 11.03 ms  1.000x\nNPU  causal                     14.91 ms -> 15.02 ms  1.000x\nNPU  grouped-query              10.80 ms -> 10.79 ms  1.000x\nNPU  linear                      2.52 ms -> 2.53 ms  1.000x\nNPU  gated-deltanet-token        0.74 ms -> 0.62 ms  1.000x\nNPU  gated-deltanet-16           6.28 ms -> 6.30 ms  1.000x",
+     "speedup": {
+      "NPU": 1.0
+     },
+     "over_plain": {
+      "NPU": 1.4529
+     },
+     "checks": {
+      "first_random_program": 941236,
+      "count": {
+       "NPU": 317
+      }
+     },
+     "time": "2027-01-01 06:25:44 -0800"
+    }
+   ],
+   "sessions": 0,
+   "used": {
+    "tokens": 157621,
+    "cache_reads": 0,
+    "dollars_estimate": 0.0,
+    "known": true,
+    "exact": true,
+    "transcript": {
+     "tokens": 596277,
+     "cache_reads": 1777827,
+     "dollars_estimate": 0.0,
+     "known": true,
+     "exact": false
+    },
+    "looked": []
+   },
+   "began": "2027-01-01 05:53:03 -0800",
+   "ended": "2027-01-01 06:26:11 -0800",
+   "lesson": "- *Accepted: a fallback, no speedup* (`softmax_trips`, NPU, `graph`). Intel's compiler stopped (\"Compilation failed\", null pointer) on one head with an added mask. `sum_of_tables` now spots scores that are `a + b` where neither repeats its numbers, and leaves them to plain tinygrad. All 317 checks pass (one run). The six timed programs are unchanged (the loop saw identical steps): `normal` 11.0 ms, plain 16.5. The cost: this pattern gets no speedup. How much it could gain was never timed.\n- *Two tries to keep the fast version failed with the same error.* Try 1 halved scores and mask separately before the sum, so no multiply follows it. Try 2 put `where(x == x, x, nan)` between sum and softmax (`not-accepted/softmax_trips_where_between.py`). The same `sum_of_tables` guarded try 2 and the accepted version, so it very probably did fire. So neither the multiply after the sum nor the sum touching the softmax seems to be the (only) cause. The real cause is unknown.\n- *What differs from cases that compile.* Two heads sharing an added mask compile: there `npu.py` adds in 3 dimensions, repeats the mask, then reshapes. One head with a `where` mask (sliding window) compiles too. Plain tinygrad compiles the same sum. Untested: adding through `native(\"add\", ...)` in 3 or 4 dimensions, leaving out the second (scaled) multiply or the ones column for this pattern, or a softmax in 3 dimensions.\n- *Guess, not tested:* several heads that each have their own added mask are also refused, because `npu.py` probably merges them into the same 2-dimensional sum. No fixed check covers that. If it compiles, `sum_of_tables` is stricter than needed. Only hand-ins show compile errors, so test one cause per hand-in and keep the last one for the fallback.",
+   "speed_after": 1.41
+  }
+ ]
+}

@@ -1,4 +1,5 @@
 {
+ "note": "The speedups in this log are wrong. The loop timed this round with XLA's tuning switched off, which slowed XLA's own kernels but not cuDNN's. It said 3.1x on average. Timed properly, in three starts each, it is 1.65x. See docs/LOOP.md. The right times are in jax.json and docs/JAX.md. The values below are as the loop wrote them.",
  "chip": "CUDA",
  "family": null,
  "agent": "harness",

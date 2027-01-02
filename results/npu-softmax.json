@@ -1,0 +1,160 @@
+{
+ "chip": "NPU",
+ "family": "softmax",
+ "agent": "harness",
+ "limits": {
+  "rounds": 1,
+  "max_tokens": 2000000,
+  "minutes": 180.0,
+  "patience": 2
+ },
+ "stopped": "1 rounds done",
+ "finished": "2026-12-31 20:15:22 -0800",
+ "total": {
+  "rounds": 1,
+  "rounds_accepted": 1,
+  "tries": 3,
+  "tries_accepted": 1,
+  "sent_back": {
+   "slower": 1,
+   "too little gain": 1
+  },
+  "tokens": 187697,
+  "cache_reads": 0,
+  "dollars_estimate": 0.0,
+  "tokens_exact": null
+ },
+ "what_tokens_include": "What the user's own coding agent reported for each subagent. How it counts isn't known. A round's transcript has a second count from the subagent's log, if there is one. Tokens spent outside the loop, for example on building it, are not included.",
+ "human_steps": [
+  {
+   "time": "2026-12-31 18:12:00 -0800",
+   "what": "started the run"
+  },
+  {
+   "time": "2026-12-31 18:31:33 -0800",
+   "what": "Gave the prompt two measured facts about the NPU before the start: exp_error and zero_below."
+  },
+  {
+   "time": "2026-12-31 18:31:33 -0800",
+   "what": "Before the first agent: when a check fails, it also says whether OpenVINO's CPU version gets the same operations right."
+  },
+  {
+   "time": "2026-12-31 20:02:30 -0800",
+   "what": "Told the proofs session that question 4 had no answer, after it fixed a missing function in its tool and answered question 3 again."
+  },
+  {
+   "time": "2026-12-31 20:03:00 -0800",
+   "what": "Question 4 was answered a little after 20:01, about 8 minutes late, because the proofs session was fixing its tool. Folder 3 held a longer answer for about a minute around 20:01. The original is back."
+  },
+  {
+   "time": "2026-12-31 20:17:00 -0800",
+   "what": "Ended the run after one round instead of three. The round was there to see whether an agent asks, gets an answer and acts on it, and it showed that. Another round for speed alone would teach little."
+  }
+ ],
+ "broken_at_start": {},
+ "speed_at_start": 0.9955,
+ "model": {
+  "model": null,
+  "default_speed": null,
+  "plain_speed": null,
+  "speed": null
+ },
+ "rounds": [
+  {
+   "round": 1,
+   "target": "grouped-query",
+   "why": "Broadcast takes 8.05 ms, all of plain tinygrad 18.84",
+   "accepted": true,
+   "kind": "accepted",
+   "reason": "Accepted.\nNPU  normal                     17.72 ms -> 12.48 ms  1.428x\nNPU  causal                     21.02 ms -> 16.23 ms  1.294x\nNPU  grouped-query              18.49 ms -> 12.01 ms  1.537x\nNPU  linear                      2.68 ms -> 2.68 ms  1.000x\nNPU  gated-deltanet-token        0.65 ms -> 0.65 ms  1.000x\nNPU  gated-deltanet-16           6.32 ms -> 6.32 ms  1.000x",
+   "idea": "Native softmax of half the scores, squared, keeps small weights; share heads",
+   "kept": "handoff-01/try-3",
+   "over_plain": 1.4122,
+   "gain": 1.4162,
+   "model_result": null,
+   "guard_result": null,
+   "tries": [
+    {
+     "number": 1,
+     "idea": "Softmax with fewer table trips: row sums via ones column, unrepeated keys",
+     "accepted": false,
+     "kind": "slower",
+     "reason": "Something got slower: normal on NPU: 0.859x, and the limit is 0.97x, causal on NPU: 0.906x, and the limit is 0.97x, grouped-query on NPU: 0.920x, and the limit is 0.97x.\nNPU  normal                     18.38 ms -> 21.30 ms  0.859x\nNPU  causal                     21.87 ms -> 24.10 ms  0.906x\nNPU  grouped-query              19.07 ms -> 20.72 ms  0.920x\nNPU  linear                      2.84 ms -> 2.88 ms  1.000x\nNPU  gated-deltanet-token        0.71 ms -> 0.71 ms  1.000x\nNPU  gated-deltanet-16           6.33 ms -> 6.35 ms  1.000x",
+     "speedup": {
+      "NPU": 0.8944
+     },
+     "over_plain": {
+      "NPU": 0.8944
+     },
+     "checks": {
+      "first_random_program": 605947,
+      "count": {
+       "NPU": 289
+      }
+     },
+     "time": "2026-12-31 19:05:09 -0800"
+    },
+    {
+     "number": 2,
+     "idea": "Softmax with fewer table trips: sums by matrix multiply, divide the answer",
+     "accepted": false,
+     "kind": "too little gain",
+     "reason": "Not enough gain: 1.014x on average, and it needs 1.03x.\nNPU  normal                     18.69 ms -> 18.82 ms  0.992x\nNPU  causal                     21.90 ms -> 21.84 ms  0.999x\nNPU  grouped-query              19.33 ms -> 18.33 ms  1.053x\nNPU  linear                      2.74 ms -> 2.74 ms  1.000x\nNPU  gated-deltanet-token        0.65 ms -> 0.65 ms  1.000x\nNPU  gated-deltanet-16           6.34 ms -> 6.34 ms  1.000x",
+     "speedup": {
+      "NPU": 1.0144
+     },
+     "over_plain": {
+      "NPU": 1.016
+     },
+     "checks": {
+      "first_random_program": 562559,
+      "count": {
+       "NPU": 289
+      }
+     },
+     "time": "2026-12-31 19:38:26 -0800"
+    },
+    {
+     "number": 3,
+     "idea": "Native softmax of half the scores, squared, keeps small weights; share heads",
+     "accepted": true,
+     "kind": "accepted",
+     "reason": "Accepted.\nNPU  normal                     17.72 ms -> 12.48 ms  1.428x\nNPU  causal                     21.02 ms -> 16.23 ms  1.294x\nNPU  grouped-query              18.49 ms -> 12.01 ms  1.537x\nNPU  linear                      2.68 ms -> 2.68 ms  1.000x\nNPU  gated-deltanet-token        0.65 ms -> 0.65 ms  1.000x\nNPU  gated-deltanet-16           6.32 ms -> 6.32 ms  1.000x",
+     "speedup": {
+      "NPU": 1.4162
+     },
+     "over_plain": {
+      "NPU": 1.4122
+     },
+     "checks": {
+      "first_random_program": 983004,
+      "count": {
+       "NPU": 289
+      }
+     },
+     "time": "2026-12-31 20:14:27 -0800"
+    }
+   ],
+   "sessions": 0,
+   "used": {
+    "tokens": 187697,
+    "cache_reads": 0,
+    "dollars_estimate": 0.0,
+    "known": true,
+    "exact": true,
+    "transcript": {
+     "tokens": 680071,
+     "cache_reads": 3888542,
+     "dollars_estimate": 0.0,
+     "known": true,
+     "exact": false
+    },
+    "looked": []
+   },
+   "began": "2026-12-31 18:39:31 -0800",
+   "ended": "2026-12-31 20:15:22 -0800",
+   "lesson": "- *Native softmax of half the scores, squared* (`softmax_trips`, NPU, `graph`, accepted). `normal` 17.72 -> 12.48 ms (1.43x), `causal` 21.02 -> 16.23 (1.29x), `grouped-query` 18.49 -> 12.01 (1.54x). Intel's softmax loses weights below 2 ** -14. `softmax(x / 2)` squared, divided by its sum, loses far fewer. `mix` gets that sum from a multiply with ones and divides the answer, not the weights. Values are multiplied twice, plain and / 4096, in case the first overflows. Rows that sum to 0 become NaN.\n- *Fewer small steps gained nothing* (hand-in 2, `not-accepted/softmax_trips_plain_exp.py`, right answers). Keeping the maximum and subtract, but with a native `exp`, sums by matrix multiply and no multiply of all weights: `normal` 0.992x, `causal` 0.999x. `grouped-query` got 1.053x, I think from not repeating shared heads (`not_repeated`), because only it has those. So `Broadcast`, 43% in the report, was worth about 5%. My guess: the separate maximum, subtract and `exp` are what's slow.\n- *Don't join tables with `concat`* (hand-in 1, `try-1`, right answers). Values, scaled values and a column of ones in one table, for one multiply: `normal` 0.859x. `Concat` had the largest share, 7.2 of 21 ms. Hand-in 2 used separate multiplies instead, and also replaced two divides by a multiply with 1 / sum, so which helped is unknown. A table of ones needs `native(\"broadcast\", ...)`: `npu.py` keeps a repeated number once, and then makes a `reduce_sum`.\n- *Limits.* It needs at most 1,024 keys, and twice as many keys as numbers per value (untuned; it leaves `linear` alone). In simulation, 2,048 keys were up to 1.06% off where plain was 0.09%. I expect about a quarter of that at 1,024, but didn't test it. Tiny values that cancel can also be worse than plain, though plain was wrong far more often. Not tried: dropping the scaled multiply when values are small, moving the 0.5 into the scores' own scale, a cheaper mask for `causal`, or longer texts in blocks.",
+   "speed_after": 1.41
+  }
+ ]
+}

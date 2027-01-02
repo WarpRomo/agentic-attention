@@ -13,9 +13,19 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-# in the order they ran
+# in the order they ended
 RUNS = ["long-run.json", "repair.json", "qwen.json", "masks.json", "npu.json", "npu-repair.json"]
-RUNS += ["cache-repair.json", "npu-qwen.json", "cache-round.json"]
+RUNS += ["cache-repair.json", "npu-qwen.json", "npu-softmax.json", "qwen-gap.json"]
+RUNS += ["cache-round.json", "npu-softmax-repair.json", "pytorch-sigmoid.json"]
+RUNS += ["pytorch-vision.json", "jax-round.json"]
+MORE = {  # for the title, where the target alone doesn't say enough
+    "npu-softmax.json": "softmax on the NPU",
+    "npu-softmax-repair.json": "softmax on the NPU",
+    "qwen-gap.json": "the ten llama.cpp rounds",
+    "pytorch-sigmoid.json": "in PyTorch",
+    "pytorch-vision.json": "in PyTorch",
+    "jax-round.json": "in JAX",
+}
 CHIPS = {"CL": "Intel GPU", "CUDA": "NVIDIA GPU", "CPU": "CPU", "NPU": "Intel NPU"}
 OPEN = re.compile(r"not tried|not done|still (open|slow)|also open|untested|nobody has tuned", re.I)
 GUESS = re.compile(
@@ -80,6 +90,10 @@ def run(path):
             f"The main Claude Code session started each round. {found['notes'][0]}",
             "The first four rounds",
         )
+    if path.name in MORE:
+        title += f", {MORE[path.name]}"
+    if "note" in found:
+        how += f"\n\n**Note:** {found['note']}"
     lines = [f"## {title}", "", how, "", *table(found["rounds"]), ""]
     for r in found["rounds"]:
         sorted_ = sort_lesson(r.get("lesson", ""))
@@ -93,7 +107,12 @@ def run(path):
 
 def main():
     paths = [Path(x) for x in sys.argv[1:]] or [HERE / "results" / x for x in RUNS]
-    lines = ["# Every idea so far", "", "Written by `python ideas.py`, so don't edit it.", ""]
+    lines = [
+        "# Every idea from the agent loop",
+        "",
+        "Written by `python ideas.py`, so don't edit it.",
+        "",
+    ]
     lines += ["The tables are what the loop measured. Below each one is what the agents wrote,"]
     lines += ["sorted by its wording. Nobody has checked their guesses.", ""]
     lines += [
