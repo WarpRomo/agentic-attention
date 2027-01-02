@@ -57,7 +57,7 @@ def look(path):
         model, args = load(path, dtype)
         plain = first(others.fresh(torch.compile(model))(*args)).cpu()
         compiler.fired.clear()
-        ours = first(others.fresh(compiler.compile(model))(*args)).cpu()
+        ours = first(others.fresh(compiler.compile(model, compiler.saved()))(*args)).cpu()
         found[name] = {
             "passes": list(compiler.fired),
             "error of torch.compile": others.error(plain, exact),

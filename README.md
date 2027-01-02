@@ -34,25 +34,27 @@ Every PyTorch and JAX program that our passes change, against the fastest way th
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="results/best-dark.svg">
-  <img alt="Times as fast as the fastest way we timed. PyTorch, sigmoid, against max-autotune or by hand: 0.69x to 1.33x; PyTorch, vision, against max-autotune: 1.02x to 1.31x; PyTorch, masks, against its fast kernels, by hand: 0.65x to 0.88x; JAX, NVIDIA GPU, against cuDNN by hand *: 0.70x to 1.39x; JAX, CPU, against jax.jit: 1.04x to 4.11x" src="results/best-light.svg" width="600">
+  <img alt="Times as fast as the fastest way we timed. PyTorch, sigmoid, against max-autotune or by hand: 0.69x to 1.33x; PyTorch, vision, with the optional fuse_linear, against max-autotune: 1.02x to 1.31x; PyTorch, masks, against its fast kernels, by hand: 0.65x to 0.88x; JAX, NVIDIA GPU, against cuDNN by hand *: 0.70x to 1.39x; JAX, CPU, against jax.jit: 1.04x to 4.11x" src="results/best-light.svg" width="600">
 </picture>
+
+The vision programs ran with `fuse_linear`, an [optional pass](docs/PYTORCH.md#optional-fuse_linear). They aren't timed without it.
 
 | | Compared with | With our passes |
 |---|---|---|
 | **PyTorch:** 5 programs with sigmoid attention | `torch.compile` | 1.3x to 3.1x faster |
-| The same | `max-autotune`, its fastest kind | **0.69x and 0.91x** on two, 1.33x to 1.47x on three |
+| The same | `max-autotune`, its fastest kind | 0.69x and 0.91x on two, 1.33x to 1.47x on three |
 | 4 of them, without the odd size | [triton-sigmoid](https://pypi.org/project/triton-sigmoid/), a kernel made by hand | 1.42x on one, and about even on three (0.97x to 1.05x) |
-| Vision transformers with random weights | `max-autotune`, its fastest kind | 1.02x to 1.31x faster |
-| Attention with a mask | PyTorch's fast kernels, called by hand | **0.65x to 0.88x, so slower** |
+| Vision transformers with random weights, with `fuse_linear` | `max-autotune`, its fastest kind | 1.02x to 1.31x faster |
+| Attention with a mask | PyTorch's fast kernels, called by hand | 0.65x to 0.88x |
 | **JAX on NVIDIA:** causal mask | cuDNN, called by hand | 1.13x to 1.20x faster |
-| Sliding window | cuDNN, called by hand | **0.70x, so slower** |
+| Sliding window | cuDNN, called by hand | 0.70x |
 | Five other programs | cuDNN, called by hand | 0.92x to 1.09x |
 | One other program, `cosine` | `jax.jit`. By hand wasn't timed | 1.39x faster |
 | **JAX on a CPU:** causal mask | `jax.jit` | 1.04x to 1.37x faster |
 | Sliding window | `jax.jit` | 4.1x faster |
-| **tinygrad:** Qwen3.5-0.8B reading 1,024 tokens, NVIDIA | llama.cpp, tuned by hand | **0.30x** (3,453 and 11,484 tokens per second) |
+| **tinygrad:** Qwen3.5-0.8B reading 1,024 tokens, NVIDIA | llama.cpp, tuned by hand | 0.30x (3,453 and 11,484 tokens per second) |
 | The same | plain tinygrad | 14.7x faster |
-| 9 programs kept from the agents, NVIDIA | PyTorch at its best, without `max-autotune` | **0.65x** |
+| 9 programs kept from the agents, NVIDIA | PyTorch at its best, without `max-autotune` | 0.65x |
 | The same, on NVIDIA and Intel GPUs | plain tinygrad | 2.09x and 2.34x faster |
 | **Intel NPU:** 16 tokens of Qwen, time on the chip | the same without our passes | 1.7x faster |
 
@@ -158,9 +160,9 @@ Simplified. [Every idea, kept or not](docs/IDEAS.md)
 
 ## Limitations
 
-- **Known faults.** In [PyTorch](docs/PYTORCH.md#known-faults), `skip_hidden`, `fuse_linear` and `trim_attention` can give wrong answers or crash in
-  rare cases, two passes do nothing for a second input length, and one skips attention called with settings by name, as many models do. [JAX](docs/JAX.md#known-faults) doesn't take all settings of `jax.jit`.
-- **A wrong pass can still slip through.**
+- **What the passes support:** the limits of the [PyTorch](docs/PYTORCH.md#limits) and [JAX](docs/JAX.md#limits) passes, with the programs that should use the
+  plain compiler because they can get other answers. In PyTorch, some models get no speedup, such as those that call built-in attention with settings by name.
+- **Tested, not proved.** The checks are large but can't cover every program.
 - **Less exact in rare cases:** in tinygrad on NVIDIA, one pass keeps fewer digits of numbers that are far larger than the rest. That shows
   if they cancel each other out. [Examples](docs/PASSES.md#the-passes)
 - **Slower with a nearly full KV cache** in tinygrad on NVIDIA: one new token can take 1.6 times as long.

@@ -12,6 +12,7 @@ without us?
 
 **What we expect:**
 
+- On PyTorch, all four passes are on in this test, also the [optional](PYTORCH.md#optional-fuse_linear) `fuse_linear`.
 - On PyTorch, `fuse_linear` and `trim_attention` change most of the vision transformers and some of the text models. They gain a few percent, and
   some models get slower.
 - Language models gain nothing. Transformers already calls PyTorch's fast attention, which is what `skip_hidden` does for ordinary code.

@@ -2,7 +2,7 @@
 
     from pytorch.compiler import compile
 
-    model = compile(model)      # torch.compile, with the passes in passes/
+    model = compile(model)      # torch.compile, with the passes in passes/, except those in OFF
 
 A pass is a Python file in passes/ with one function:
 
@@ -39,6 +39,9 @@ from torch.utils._python_dispatch import TorchDispatchMode
 from torch.utils._pytree import tree_leaves
 
 HERE = Path(__file__).resolve().parent
+# Optional: its kernel counts positions in 32 bits, so it's for weight tables of up to 2^31 numbers.
+# compile(model, passes=saved()) uses every pass, this one too.
+OFF = ("fuse_linear",)
 fired = []  # the passes that changed the last program, in any of its parts
 
 
@@ -52,6 +55,11 @@ def saved(folder=HERE / "passes"):
     return [load(p) for p in sorted(Path(folder).glob("*.py"))]
 
 
+def usual():
+    """The passes that `compile` uses if you don't choose any."""
+    return [p for p in saved() if p.__name__ not in OFF]
+
+
 def load(path):
     spec = importlib.util.spec_from_file_location(Path(path).stem, path)
     module = importlib.util.module_from_spec(spec)
@@ -60,8 +68,8 @@ def load(path):
 
 
 def compile(program, passes=None, strict=False, options=None, mode=None, **settings):
-    """torch.compile with our passes. It takes the same settings."""
-    passes = saved() if passes is None else passes
+    """torch.compile with our passes, except those in OFF. It takes the same settings."""
+    passes = usual() if passes is None else passes
     passes = [p for p in passes if os.environ.get("DEV", "CUDA") in p.CHIPS]
 
     all_parts = []  # PyTorch may cut a program into several graphs

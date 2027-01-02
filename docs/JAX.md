@@ -18,7 +18,7 @@ from xla.compiler import jit
 model = jit(model)      # instead of jax.jit(model)
 ```
 
-`jit` takes only the function. What doesn't work is under [known faults](#known-faults).
+`jit` takes only the function. What it supports is under [limits](#limits).
 
 To see which passes changed the last program, print `xla.compiler.fired`. An empty list means that you got plain `jax.jit`.
 
@@ -74,19 +74,14 @@ cover masks written in different ways, odd sizes, infinities and NaNs, and 250 r
 DEV=CUDA python xla/checks.py --random 250 --seed 2000
 ```
 
-### Known faults
+### Limits
 
-- **It doesn't take all settings of `jax.jit`,** such as `static_argnums`. Under `vmap` and `jvp`, with `jax.debug.print` or `pure_callback`, and for inputs on the CPU while
+- **Settings of `jax.jit`,** such as `static_argnums`, aren't supported. Under `vmap` and `jvp`, with `jax.debug.print` or `pure_callback`, and for inputs on the CPU while
   JAX uses the GPU, the passes do nothing. For `vmap` there's a warning, and `jit(vmap(f))` works. `grad` works.
   Inside another `jax.jit` or `lax.scan`, `vmap` and `jvp` stop with an error instead: use `jit(vmap(f))` there too.
-- **Large weights that aren't inputs make compiling slow.** Give them to the function as inputs.
+- **Large weights** should be inputs of the function. Otherwise compiling is slow.
 
-Two reviewing agents read the code on January 1, 2027, and found more faults, in programs that the checks didn't have. `cudnn_attention` stopped the whole
-Python process if the mask was an input. `only_visible` gave an error for a batch of 1 that mixes `einsum` and `@` and for scores in another type than the
-inputs, and it gave infinity instead of NaN if `v` was infinite at a key that a query sees and at one that it doesn't. And the type of an answer could
-depend on earlier calls with a plain Python number, or before a setting of JAX changed. New random programs found
-one more: if a program writes the softmax by hand and its scores are too large, plain JAX gives NaN, and `cudnn_attention` gave a number
-(from its first version, 397a992, to 87982c5). All of these are repaired, and there is a check for each. `cudnn_attention` now leaves a softmax alone if it doesn't take the largest score off first.
+`cudnn_attention` leaves a softmax written by hand alone if it doesn't take the largest score off first.
 
 ## Speed
 

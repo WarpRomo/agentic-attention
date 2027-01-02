@@ -19,7 +19,7 @@ Both are old names.
 - **The first repairs missed cases too.** A second agent tried to break them, and five more ways to write into a tensor got through, because we had listed
   the ways by hand. *Changed:* we no longer list them. Each step is tried out on tensors without numbers, and PyTorch's own operators say what they change.
 - **The repairs only make passes do less.** They leave such programs alone. Four faults in `skip_hidden` are [still
-  open](PYTORCH.md#known-faults). What that costs in speed is a task for later rounds.
+  open](PYTORCH.md#limits). What that costs in speed is a task for later rounds.
 - **The judge had a gap too.** A check that couldn't run, for example with a full memory, was left out without a word. *Changed:* it runs again alone. If it
   still can't, the hand-in waits and isn't accepted. Every result names what was skipped.
 - **New random programs found one more,** in `cudnn_attention`: a softmax written by hand overflows to NaN with large scores, and cuDNN's doesn't. We had checked

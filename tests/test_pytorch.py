@@ -97,6 +97,21 @@ def test_a_model_keeps_its_own_weights_and_answers():
         assert compiler.fired == ["skip_hidden"] and same(out, model(x))
 
 
+def test_a_pass_that_is_off_runs_only_if_you_ask_for_it():
+    def layer(x, w, b):
+        return torch.nn.functional.gelu(x @ w + b)
+
+    at = torch.Generator("cuda").manual_seed(0)
+    sizes = ((197, 256), (256, 512), (512,))
+    args = [torch.randn(*s, generator=at, device="cuda").half() / 16 for s in sizes]
+    with torch.no_grad():
+        compiler.fired.clear()
+        out = compiler.compile(compiler.fresh(layer))(*args)
+        assert compiler.fired == [] and torch.allclose(out, layer(*args), atol=1e-2)
+        compiler.compile(compiler.fresh(layer), compiler.saved())(*args)
+        assert compiler.fired == ["fuse_linear"]
+
+
 def test_two_versions_of_one_program_get_their_own_code():
     args = inputs()
     with torch.no_grad():

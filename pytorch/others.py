@@ -106,7 +106,7 @@ def look(about, task):
             plain = fresh(torch.compile(model))(x)
             here["error of torch.compile"] = error(plain, exact)
             compiler.fired.clear()
-            ours = fresh(compiler.compile(model))(x)
+            ours = fresh(compiler.compile(model, compiler.saved()))(x)
             here["passes"], here["error with the passes"] = list(compiler.fired), error(ours, exact)
             here["the same answer"] = bool(torch.equal(ours, plain))
             here["wrong"] = wrong(*(numbers(a) for a in (ours, plain, exact)))
@@ -127,13 +127,16 @@ def ways(model):
     found = {
         "as it is": model,
         "torch.compile": torch.compile(model),
-        "with the passes": compiler.compile(model),
-        "with the passes, again": compiler.compile(model),  # the same once more shows the noise
+        "with the passes": compiler.compile(model, compiler.saved()),
+        # the same once more shows the noise
+        "with the passes, again": compiler.compile(model, compiler.saved()),
     }
     for mode, options in tuning().items():  # these compile for longer
         mode = mode.replace("tuned", "max-autotune")
         found[f"torch.compile, {mode}"] = torch.compile(model, options=options)
-        found[f"with the passes, {mode}"] = compiler.compile(model, options=options)
+        found[f"with the passes, {mode}"] = compiler.compile(
+            model, compiler.saved(), options=options
+        )
     return found
 
 

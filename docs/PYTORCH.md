@@ -9,7 +9,7 @@ The same kind of passes, for PyTorch's own compiler, and the same agent loop. Th
 - **`fuse_sigmoid`** does attention with a sigmoid in one kernel. An agent in the loop wrote it ([the
   round](LOOP.md#the-first-round-in-pytorch-on-sigmoid-attention)).
 - **`fuse_linear`** and **`trim_attention`** save padding and trips to memory in vision transformers and other short inputs. An
-  agent wrote these two as well ([the round](LOOP.md#a-round-on-vision-transformers-in-pytorch)).
+  agent wrote these two as well ([the round](LOOP.md#a-round-on-vision-transformers-in-pytorch)). `fuse_linear` is [optional](#optional-fuse_linear).
 
 ## Use it on your own model
 
@@ -79,37 +79,50 @@ padding costs less than 20%, a scale of zero or less, and training.
 ## Checks
 
 Each answer is compared with the same program without the passes, and with a more exact one. The 2,028 checks cover masks
-written in different ways, odd sizes, infinities and NaNs, small models, and 250 random programs. All but one are right, and that one is the first
-[known fault](#known-faults). `skip_hidden` changes 125 of them, `fuse_sigmoid` 275, `fuse_linear` 320 and `trim_attention` 290.
+written in different ways, odd sizes, infinities and NaNs, small models, and 250 random programs. All but one are right. That one has 128 infinite keys in a
+row ([limits](#limits)). With all four passes, `skip_hidden` changes 125 of them, `fuse_sigmoid` 275, `fuse_linear` 320 and `trim_attention` 290.
 
 ```
 python pytorch/checks.py --random 250 --seed 80000
 ```
 
-### Known faults
+### Limits
 
-- **`skip_hidden` can give NaN when many keys are infinite.** A causal mask goes to PyTorch's built-in attention. Its fast kernel works in blocks of 128
-  keys, and gives NaN if all scores of a block are minus infinity. Ordinary code gives a number there. It needs at least 128 infinite keys in a row.
-- **`skip_hidden` can give a wrong answer if `q` or `k` is changed in place** between the scores and the multiply with `v`. The pass then reads the changed one.
-- **`skip_hidden` can miss a change to a mask** if the mask isn't the first input of the step that changes it, as in `torch.logical_or(a, b, out=mask)`.
-- **`skip_hidden` can give 32 bits under autocast** where ordinary code gives 16.
-- **`fuse_linear` crashes under `vmap`,** for example in `torch.vmap(lambda s: (x @ w) * s)(scales)` in 16 bits.
-- **This list isn't complete.** Agents wrote programs against what `skip_hidden`, `fuse_linear` and `trim_attention` rely on, and more of them gave wrong
-  answers or crashed. We're sorting them, and each will be listed here or repaired.
-- **A second length switches passes off.** PyTorch then compiles for any length, and `fuse_linear` and `trim_attention` do nothing. The answers stay
-  right. With `dynamic=False` the passes work for each length.
-- **`trim_attention` misses many models.** It skips built-in attention that is called with any setting by name, even `dropout_p=0.0`.
+These programs should use plain `torch.compile`. With the passes, they can get another answer or stop with an error:
 
-Two reviewing agents read the code on January 1, 2027, and found more faults, in programs that the checks didn't have:
+| Pass | Not supported |
+|---|---|
+| `skip_hidden` | `q` or `k` changed in place between the scores and the multiply with `v` |
+| | a mask changed through `out=`, as in `torch.logical_or(a, b, out=mask)` |
+| | 128 or more keys in a row that are infinite, under a causal mask |
+| | autocast: the answer can be in 32 bits instead of 16 |
+| `trim_attention` | `sdpa_kernel(SDPBackend.MATH)`: very small weights round to 0 |
+| | batch x heads over 65,535 |
+| `trim_attention`, `fuse_sigmoid` | tensors with more than 2^31 (about 2.1 billion) numbers. For a view, the whole tensor behind it counts |
+| `fuse_linear` | weight tables with more than 2^31 numbers, counted in the same way. In 16 bits that's 4.3 GB |
+| | `torch.vmap` over a matrix multiply |
 
-- **Writes that the passes missed.** PyTorch can change a tensor in many ways, such as `inplace=True`, `out=` or `x.__iadd__(1)`. In `fuse_linear`,
-  `fuse_sigmoid` and most masks of `skip_hidden`, a change at the wrong moment gave wrong answers. Each step is now tried out, and PyTorch's operators say what they change.
-- **The type of the answer** under autocast, in `trim_attention`.
-- **A bias of an unusual shape** in `fuse_linear`, and **code that counts on the order in memory** after `trim_attention`.
+Above 2^31, positions don't fit in the 32 bits that the kernels count with, so they can read the wrong memory.
 
-These are repaired, and there are checks for each. The faults of `skip_hidden` in the first list aren't.
+Agents that wrote test programs for `skip_hidden` found more cases than this table has, and they are being sorted. If your code works with attention in a way that
+[the checks](#checks) don't have, compare its answers with plain `torch.compile` once.
 
-**Three known differences:**
+**Left to PyTorch,** with the right answer and no speedup:
+
+- **A second input length.** PyTorch then compiles for any length, and `fuse_linear` and `trim_attention` do nothing. With `dynamic=False` they work for each length.
+- **Built-in attention called with settings by name,** even `dropout_p=0.0`, in `trim_attention`. Many models call it this way.
+
+### Optional: `fuse_linear`
+
+`compile(model)` uses the other three passes. `fuse_linear` is for models with weight tables of up to 2^31 numbers. To use it too:
+
+```python
+from pytorch.compiler import compile, saved
+
+model = compile(model, passes=saved())
+```
+
+### Differences in rounding and infinities
 
 - **Very large scores.** In 16 bits, a score over 65,504 becomes infinity, and then ordinary code often gives NaN. PyTorch's
   fast kernels work scores out in 32 bits, so with the pass the answer can be a number there, close to the exact one. In
@@ -156,7 +169,7 @@ is the median of the speedups within each start. Compile time is the first call,
 | sliding-window | 5.20 | 1.95 | 2.00 | 1.65 | 0.17 | **0.22** | 7.58x | 0.6 / 7.5 / 1.1 s |
 | sliding-window-given | 1.33 | 1.23 | 1.32 | 1.23 | 0.17 | **0.20** | 6.09x | 0.2 / 0.4 / 1.0 s |
 
-On average that is 4.4x as fast as `torch.compile` (2.4x to 11.7x). Against PyTorch's fast kernel called by hand it's 0.65x to 0.88x, so slower on all seven. Skipping hidden tokens also skips their
+On average that is 4.4x as fast as `torch.compile` (2.4x to 11.7x). Against PyTorch's fast kernel called by hand it's 0.65x to 0.88x. Skipping hidden tokens also skips their
 NaNs and infinities, and the pass puts those back, which is extra work.
 
 **Sigmoid attention,** changed by `fuse_sigmoid`. PyTorch has no fast kernel for it. "By hand" is
@@ -172,7 +185,7 @@ We didn't compare with Apple's [FlashSigmoid](https://arxiv.org/abs/2409.04431).
 | sigmoid-odd-size | 1.89 | 1.13 | 1.20 | 0.59 | - | **0.85** | 0.69x | 0.3 / 5.8 / 0.7 s |
 | sigmoid-small-heads | 4.24 | 2.15 | 2.45 | 1.03 | 0.73 | **0.69** | 1.47x | 0.3 / 4.6 / 0.5 s |
 
-**Vision transformers,** changed by `fuse_linear` and `trim_attention`. `torch.compile` already calls PyTorch's fast attention here. The loop's agent didn't get
+**Vision transformers,** changed by `fuse_linear` and `trim_attention`. These times are with the optional `fuse_linear`. `torch.compile` already calls PyTorch's fast attention here. The loop's agent didn't get
 `vit-huge-layer` and `image-windows`:
 
 | Program | As it is | `torch.compile` | `max-autotune`, as shipped | its fastest kind | **With the pass** | Against the fastest kind | Compile: `torch.compile` / that kind / ours |
