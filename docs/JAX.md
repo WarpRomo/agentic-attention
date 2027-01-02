@@ -35,7 +35,7 @@ cuDNN can treat infinities, NaNs and huge scores differently. So the program loo
 they are too large.
 
 **The idea isn't new.** From 2023 until [February 2025](https://github.com/openxla/xla/commit/cae096dd1b), XLA had a pass of its own that found attention and
-called cuDNN. Now JAX users call it themselves. Different here are the sliding windows and the look at the largest numbers.
+called cuDNN. It was off unless a user switched it on. Now JAX users call it themselves. Different here are the sliding windows and the look at the largest numbers.
 
 **What it leaves alone:** 32-bit numbers, fewer than 128 x 128 scores per head, and heads whose size isn't a multiple of 8 or is over 256.
 
@@ -57,7 +57,8 @@ can read and change it without any part of XLA's own code.
   timing and an example. The loop and the judge of the answers are shared with tinygrad and PyTorch. It took Claude Code less than a day.
 - **Two kinds of chips, one way in.** The same passes and checks run on the CPU and the GPU.
 - **Where it fits less:** our passes can't bring a kernel of their own, as they can in tinygrad and PyTorch. They rearrange XLA's steps or call
-  libraries that JAX knows. JAX has a way to add kernels (`jax.ffi`), which we didn't try. And XLA itself is compiled code, so an agent can't read how it picks kernels.
+  libraries that JAX knows. JAX has a way to add kernels (`jax.ffi`), which we didn't try. XLA's source is public but not part of the installed
+  package, and we didn't give it to the agent. So it couldn't read how XLA picks kernels.
 - **More steps take longer to compile.** On NVIDIA, causal attention cut into pieces took 10 seconds, because XLA tries several ways for each matrix
   multiply. With `cudnn_attention` it takes 0.4, and on the CPU 0.1.
 
@@ -74,7 +75,8 @@ DEV=CUDA python xla/checks.py --random 250 --seed 2000
 ## Speed
 
 "JAX at its best" is the fastest of `jax.jit` and JAX's own attention function called by hand, with cuDNN on NVIDIA. Medians of
-[three starts](../results/jax.json), in ms, with `python xla/measure.py`. The agent never saw the programs marked with *.
+[three starts](../results/jax.json), in ms, with `python xla/measure.py`. The loop's agent didn't get the
+programs marked with *. We knew them when we wrote `only_visible` directly, so for that pass they aren't new.
 
 **NVIDIA RTX 5060:**
 
@@ -101,7 +103,8 @@ DEV=CUDA python xla/checks.py --random 250 --seed 2000
 | sliding-window | 64.6 | 64.6 | **15.8** | 4.11x |
 | causal-short * | 22.6 | 22.6 | 21.9 | 1.04x |
 
-† We have no version by hand for `cosine`, so that is over `jax.jit`.
+† We didn't time `cosine` by hand, so that is over `jax.jit`. A person can scale the inputs and call cuDNN, which may be as fast as our passes.
+For `packed` and `padded` there are also faster ways by hand than the ones in this table. [The next timing](MODELS.md) has all three.
 
 - **Why causal attention beats cuDNN by hand:** these programs keep heads before tokens, and JAX's function wants it the other way around. So by
   hand, the data is turned before and after. The pass tells cuDNN to read it as it is.

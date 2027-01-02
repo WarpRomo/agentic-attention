@@ -375,7 +375,7 @@ def best():
             return 250 + (math.log(value) - low) / (high - low) * (picture.WIDTH - 250 - 30)
 
         end = top + row * len(rows)
-        parts = [picture.title(c, "Times as fast as the best alternative")]
+        parts = [picture.title(c, "Times as fast as the fastest way we timed")]
         for value in (0.5, 1, 2, 4):
             color = c.ink if value == 1 else c.line
             parts.append(picture.line(c, x(value), top - 12, x(value), end, color, 1.5))

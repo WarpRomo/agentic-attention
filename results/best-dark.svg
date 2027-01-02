@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 386" role="img" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
 <title>PyTorch, sigmoid, against torch.compile: 1.5x to 3.3x; PyTorch, vision, against torch.compile: 1.1x to 1.8x; PyTorch, masks, against its fast kernels, by hand: 0.8x to 0.9x; JAX, NVIDIA GPU, against cuDNN by hand *: 0.7x to 1.4x; JAX, CPU, against jax.jit: 1.0x to 4.1x</title>
 <rect width="600" height="386" fill="#0d1117"/>
-<text x="16.0" y="30.0" font-size="19" fill="#efefef" text-anchor="start" font-weight="600">Times as fast as the best alternative</text>
+<text x="16.0" y="30.0" font-size="19" fill="#efefef" text-anchor="start" font-weight="600">Times as fast as the fastest way we timed</text>
 <line x1="250.0" y1="72.0" x2="250.0" y2="334.0" stroke="#30363d" stroke-width="1.5"/>
 <text x="250.0" y="352.0" font-size="14" fill="#a8a8a8" text-anchor="middle" font-weight="400">0.5x</text>
 <line x1="346.3" y1="72.0" x2="346.3" y2="334.0" stroke="#efefef" stroke-width="1.5"/>

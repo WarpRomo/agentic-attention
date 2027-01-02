@@ -593,7 +593,8 @@ here, and after that the loop timed close calls twice, and now it adds more star
 - **New programs.** [held_out.py](../held_out.py) has four new attention types and five new sizes. The first ten
   agents could have opened it, because it was in the repo they worked from. Their transcripts show that none did. It
   was moved out before the setup runs and the four rounds. It first ran after the passes were final, and nothing was
-  changed because of it. Only its timings were repeated later, as below. The main Claude Code session, which merged
+  changed because of that run. Later held-out runs did lead to changes: a pass for the NPU was withdrawn, and the loop got a second
+  model to time. Only its timings were repeated later, as below. The main Claude Code session, which merged
   the passes, also chose these programs, so it did know what was in there. Grouped-query attention was held out at
   first, but an agent thought of it by itself, so it moved to practice before any held-out run, and two new types were
   added.

@@ -63,6 +63,17 @@ leaves out `max-autotune`. We time them again in five starts, with `max-autotune
 - **We also count** how many models get faster by at least 5%, slower by at least 5%, or neither.
 - **No pass is changed** during the test. If one gives a wrong answer, we report it, leave that model out of the count, and repair it afterwards.
 
+**Corrected on January 1 after a review, also before any timing of these or of a picked model:**
+
+- **Answers:** a model counts as wrong by the same rule as in our checks, `wrong` in [judging.py](../judging.py).
+- **Every start** begins with empty compile caches, and the order of compiling is random.
+- **Models that PyTorch cuts into several graphs:** the first script only looked at the last graph, so it could miss a change.
+- **Keras:** its fast attention is timed on, off and as Keras chooses by itself.
+- **`vit-base-patch16-224` isn't new to our passes.** One of our own practice programs has the same shapes. So its result is reported, but not
+  as evidence that the passes carry over.
+- **Five starts on one side** happen by chance for 1 setting in 16, if nothing really differs. So single small gains or losses mean little.
+- **Stronger versions by hand** for our own `cosine`, `packed` and `padded`, in PyTorch and JAX.
+
 **What we knew when writing this.** We tried the scripts on four models that aren't on the list: a tiny Qwen3, DistilRoBERTa, ViT-Tiny and
 DINOv2 small, with one start each on PyTorch. With our passes, DistilRoBERTa was slower than with `torch.compile`, DINOv2 small a little faster, and ViT-Tiny slower than with
 `max-autotune`. That's why `max-autotune` is in the plan. We changed the rule for picking three times after seeing its list, and never after a timing of a model on it: it

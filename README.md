@@ -34,7 +34,7 @@ Every PyTorch and JAX program that our passes change, against the fastest way th
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="results/best-dark.svg">
-  <img alt="Times as fast as the best alternative. PyTorch, sigmoid, against torch.compile: 1.5x to 3.3x; PyTorch, vision, against torch.compile: 1.1x to 1.8x; PyTorch, masks, against its fast kernels, by hand: 0.8x to 0.9x; JAX, NVIDIA GPU, against cuDNN by hand *: 0.7x to 1.4x; JAX, CPU, against jax.jit: 1.0x to 4.1x" src="results/best-light.svg" width="600">
+  <img alt="Times as fast as the fastest way we timed. PyTorch, sigmoid, against torch.compile: 1.5x to 3.3x; PyTorch, vision, against torch.compile: 1.1x to 1.8x; PyTorch, masks, against its fast kernels, by hand: 0.8x to 0.9x; JAX, NVIDIA GPU, against cuDNN by hand *: 0.7x to 1.4x; JAX, CPU, against jax.jit: 1.0x to 4.1x" src="results/best-light.svg" width="600">
 </picture>
 
 | | Compared with | With our passes |
@@ -44,12 +44,13 @@ Every PyTorch and JAX program that our passes change, against the fastest way th
 | Attention with a mask | PyTorch's fast kernels, called by hand | **15 to 28% slower** |
 | **JAX on NVIDIA:** causal mask | cuDNN, called by hand | 1.13x to 1.20x faster |
 | Sliding window | cuDNN, called by hand | **0.70x, so slower** |
-| Six other programs | cuDNN by hand, one `jax.jit` | 0.92x to 1.39x |
+| Five other programs | cuDNN, called by hand | 0.92x to 1.09x |
+| One other program, `cosine` | `jax.jit`. By hand wasn't timed | 1.39x faster |
 | **JAX on a CPU:** causal mask | `jax.jit` | 1.04x to 1.37x faster |
 | Sliding window | `jax.jit` | 4.1x faster |
 | **tinygrad:** Qwen3.5-0.8B reading 1,024 tokens, NVIDIA | llama.cpp, tuned by hand | **0.30x** (3,453 and 11,484 tokens per second) |
 | The same | plain tinygrad | 14.7x faster |
-| 9 programs no agent worked on, NVIDIA | PyTorch at its best | **0.65x** |
+| 9 programs kept from the agents, NVIDIA | PyTorch at its best | **0.65x** |
 | The same, on NVIDIA and Intel GPUs | plain tinygrad | 2.09x and 2.34x faster |
 | **Intel NPU:** 16 tokens of Qwen, time on the chip | the same without our passes | 1.7x faster |
 
@@ -123,7 +124,7 @@ All real rounds were done with Claude Code, and we haven't tried another agent. 
 3. **Check.** Every answer is compared with the same compiler's without our passes, and with a more exact one: odd sizes, masks,
    infinities, small models, and 40 new random programs each time.
 4. **Time.** Old and new passes take turns on the same chip. A change stays if the programs or the model get at least 3% faster on
-   average, or if the passes get shorter. No timed program may get more than 3% slower.
+   average, or if the passes get shorter. No timed program may get more than 3% slower, except when a change repairs wrong answers.
 5. **Learn.** If a change is sent back, the agent hears why and can try twice more. At the end it writes lessons for the next agent.
 
 There are 4 passes for PyTorch, 2 for JAX and 16 for tinygrad. Agents in the loop wrote most of them, and a few were written directly with
@@ -145,8 +146,9 @@ Simplified. [Every idea, kept or not](docs/IDEAS.md)
 ## How we test and measure
 
 - **Answers:** hundreds of checks for each compiler, and agents that try to break a pass. This is testing, not proof.
-- **Speed:** versions take turns in fresh starts, against the best alternative that we know.
-- **Programs that agents never see** are part of the final tests. We wrote them ourselves.
+- **Speed:** versions take turns in fresh starts, against the fastest way that we timed.
+- **Programs kept from the loop's agents** are part of the final tests. We wrote them ourselves, and we wrote or repaired a few passes
+  knowing them.
 - **Each agent round ran once.** So a round shows what an agent can do, not how often.
 
 [Every main claim, how sure we are, and what would prove it wrong](docs/CLAIMS.md)

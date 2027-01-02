@@ -124,9 +124,9 @@ That is 4.4x as fast as `torch.compile` on average, and 15 to 28% slower than ca
 difference is extra work: skipping hidden tokens also skips their NaNs and infinities, and the pass puts those back.
 
 **Sigmoid attention,** in ms, changed by `fuse_sigmoid`. These are the fastest of three starts, for every column, because `torch.compile`'s
-time jumps by 10 to 14% from start to start on four of them, and ours doesn't. PyTorch has no fast kernel for it, so
-`torch.compile` is its best way, and the speedup is over that. A single kernel for sigmoid attention isn't new: Apple's
-[FlashSigmoid](https://arxiv.org/abs/2409.04431) is one, and we didn't compare with it. The agent never saw the last 2:
+time jumps by 9 to 14% from start to start on four of them, and ours doesn't. PyTorch itself has no
+fast kernel for it, so the speedup is over `torch.compile`. Kernels made by hand exist: Apple's [FlashSigmoid](https://arxiv.org/abs/2409.04431), and
+[triton-sigmoid](https://pypi.org/project/triton-sigmoid/), a package that anyone can install. We didn't compare with them. The loop's agent didn't get the last 2:
 
 | Program | As it is | `torch.compile` | With the pass | |
 |---|---|---|---|---|
@@ -140,7 +140,7 @@ With medians of the three starts, as in the other tables, the speedups are 1.8x,
 
 **Vision transformers,** in ms, changed by `fuse_linear` and `trim_attention`. `torch.compile` is the best of PyTorch's ways that we timed. Its
 `max-autotune` mode isn't among them, and can be faster ([the plan for that test](MODELS.md)). It already
-calls PyTorch's fast attention. The agent never saw the last 2:
+calls PyTorch's fast attention. The loop's agent didn't get the last 2:
 
 | Program | As it is | `torch.compile` | With the passes | |
 |---|---|---|---|---|
@@ -162,6 +162,9 @@ of these programs ourselves, so this isn't a blind test.
 
 - **[FlexAttention](https://arxiv.org/abs/2412.05496)** is the kernel that this pass calls. You describe a mask in a small
   function, and it skips blocks.
+- **PyTorch's own matcher.** `torch.compile` already finds attention in ordinary code and calls the built-in function for it
+  ([31 patterns](https://github.com/pytorch/pytorch/blob/v2.16.0/torch/_inductor/fx_passes/fuse_attention.py) in PyTorch 2.16). Our pass does the same for more kinds of
+  masks, and skips what they hide.
 - **[FlashSigmoid](https://arxiv.org/abs/2409.04431)** (ICLR 2025) from Apple is a hand-made kernel for sigmoid attention, built on
   FlashAttention-2. `fuse_sigmoid` has the same basic idea, one kernel that never stores the scores, and applies it to ordinary code. We
   didn't compare their speeds.

@@ -42,10 +42,11 @@ The chart shows the first seven rounds:
 - **Same text** as plain tinygrad after 5 of 5 test prompts, 64 tokens each. The chart is from the rounds, which use random
   weights. [Every length and chunk size](EVALUATION.md#prompt-length-and-chunk-size)
 - **Held out,** random weights: on the first 4 layers of Qwen3.5-4B, reading went from 674 to 6,521 tokens per second
-  and writing from 44 to 100.
+  and writing from 44 to 100. That was before later repairs of wrong answers, which made the 0.8B model read 14% slower. The 4B
+  layers weren't timed again.
 
 **On an Intel NPU,** two passes from the agents cut Qwen3.5-0.8B's time for 16 tokens from
-278 to 162 ms, 1.72x faster than the same NPU running plain tinygrad's graph. A single token gains about 6%. On one text it
+278 to 162 ms, 1.72x faster than the same NPU running plain tinygrad's graph. A single token takes about the same: 6% less in the median, and more in one of three starts. On one text it
 picks the same next token as tinygrad on the RTX 5060 195 times out of 200. That is the time on the chip: copying the model's
 memory between steps makes it about 0.7 s per 16 tokens, and it takes a few minutes to prepare. A third pass makes
 softmax attention 1.3x to 1.6x faster. A first version was withdrawn, because the NPU's own softmax loses accuracy with many
@@ -65,12 +66,12 @@ with fast kernels called by hand ([PyTorch](PYTORCH.md), [JAX](JAX.md)).
    masks, overflow, infinities, NaNs, a tiny Qwen, and 40 new random programs per hand-in.
 4. **Time.** Old and new passes take turns on the same GPU. A change stays if the practice programs get 1.03x faster on
    average, or the model gets 1.03x faster at reading or writing, or the passes get 10 lines shorter. Nothing may drop
-   below 0.97x, and neither may a second model with other layer sizes. Close calls get more fresh starts.
+   below 0.97x, and neither may a second model with other layer sizes. Repairs of wrong answers may be slower. Close calls get more fresh starts.
 5. **Feedback.** If it is sent back, the agent hears why and can hand in twice more. At the end it writes a few lessons
    for the next agent.
 
 **Round 6, as an example.** The report showed that about 60% of the reading time went to matmuls of 32-bit activations
-with 16-bit weights. NVIDIA's matrix units only take 16-bit inputs, so these ran as plain loops. The agent wrote a pass that
+with 16-bit weights. NVIDIA's matrix units don't take ordinary 32-bit inputs, so these ran as plain loops. The agent wrote a pass that
 splits each 32-bit number into two 16-bit ones, the rounded value and the remainder, runs both through the matrix units
 and accumulates in 32 bits. The first hand-in crashed on a check where a tensor is multiplied by itself. The second
 passed all 257 checks and made reading 1.24x faster in the final timing. It also made chunks of 16 and 32 tokens slower,
@@ -114,7 +115,7 @@ flowchart TB
 - **Fresh starts.** The same code can run several percent faster or slower each time a program starts, so a single start
   can't settle a small gain.
 - **Bigger kernels cost compile time.** A chunk of 128 tokens takes about 21 seconds to compile with the passes, and all
-  chunk sizes together 48.
+  chunk sizes together 57 to 59.
 
 | | |
 |---|---|
@@ -133,7 +134,7 @@ flowchart TB
 
 ## Related work
 
-[KCert](https://arxiv.org/abs/2612.18795) is the closest: its agents also write reusable compiler passes, for many more
+[KCert](https://arxiv.org/abs/2612.18795) is among the closest: its agents also write reusable compiler passes, for many more
 kernels and with proofs. [KernelAgent](https://github.com/meta-pytorch/KernelAgent) and
 [TLX Agent](https://facebookexperimental.github.io/triton/website/tlx-agent.html) use agents to optimize individual
 kernels. [Comparison and more](PASSES.md#how-it-compares)
