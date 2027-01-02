@@ -94,7 +94,10 @@ def refuse_surprise_bills(agent, allowed):
 
 def tokens_in(logs):
     """What the agents' own output says they used. known: is there a count at all? exact: did every
-    session finish and give its totals? Until then the output tokens are only a lower bound."""
+    session finish and give its totals? Until then the output tokens are only a lower bound.
+
+    Reads what Claude Code prints. Any other agent can print lines of its own, one per step:
+    {"type": "tokens", "new": 1234, "cache_reads": 5000}"""
     total = dict(
         tokens=0,
         cache_reads=0,
@@ -103,7 +106,7 @@ def tokens_in(logs):
         exact=bool(logs),
     )
     for log in logs:
-        messages, final = {}, None
+        messages, final, own = {}, None, []
         for text in log.read_text(encoding="utf-8", errors="replace").splitlines():
             try:
                 line = json.loads(text)
@@ -111,6 +114,9 @@ def tokens_in(logs):
                     messages[line["message"]["id"]] = line["message"]["usage"]
                 elif line["type"] == "result":
                     final = line
+                elif line["type"] == "tokens":
+                    new, again = int(line["new"]), int(line.get("cache_reads", 0))
+                    own.append(dict(input_tokens=new, cache_read_input_tokens=again))
             except (ValueError, KeyError, TypeError):
                 continue  # not a line about tokens, or only half written
         used = list(messages.values())
@@ -127,8 +133,9 @@ def tokens_in(logs):
                 used = [{k: m.get(v, 0) for k, v in names.items()} for m in models]
             elif final.get("usage"):
                 used = [final["usage"]]
+        used += own
         total["known"] &= bool(used)
-        total["exact"] &= bool(used and final)
+        total["exact"] &= bool(own or (used and final))
         for u in used:
             new = ("input_tokens", "output_tokens", "cache_creation_input_tokens")
             total["tokens"] += sum(u.get(k) or 0 for k in new)

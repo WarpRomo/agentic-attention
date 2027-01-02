@@ -117,6 +117,13 @@ def test_it_counts_tokens_once_and_lists_cache_reads_apart(start):
     assert total["tokens_exact"] and total["dollars_estimate"] == 0.5
 
 
+def test_any_agent_can_say_what_it_used(tmp_path):
+    line = {"type": "tokens", "new": 1000, "cache_reads": 50}
+    (tmp_path / "log").write_text(f"hello\n{json.dumps(line)}\n{json.dumps(line)}\n")
+    used = loop.tokens_in([tmp_path / "log"])
+    assert (used["tokens"], used["cache_reads"], used["known"]) == (2000, 100, True)
+
+
 def test_it_stops_after_the_rounds_and_can_be_given_more(start):
     found = start(["2.0", "3.0", "4.0"], rounds=2)[1]
     assert found["stopped"] == "2 rounds done" and found["total"]["rounds"] == 2

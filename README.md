@@ -24,20 +24,20 @@ flowchart TB
 
 - **Speed up your PyTorch model** if it has masks, sigmoid attention or short inputs such as images, on an NVIDIA GPU, with [one line](#in-pytorch).
 - **Speed up attention in your JAX model,** on an NVIDIA GPU or, with a causal mask or sliding window, on a CPU, [also with one line](#in-jax).
-- **Let an agent look for a new pass** for [PyTorch, JAX or tinygrad](#improve-the-passes).
+- **Let your own coding agent look for a new pass** for [PyTorch, JAX or tinygrad](#improve-the-passes).
 - **Let an agent try to break a pass.** [breaker.py](breaker.py) found mistakes that our checks had missed.
 - **Make a whole model faster in tinygrad,** or [run one on an Intel NPU](docs/EVALUATION.md#a-language-model-on-the-npu).
 
-## Results in PyTorch and JAX
+## Results
 
-Every program that our passes change, against the fastest way we know without them. Each dot is one program:
+Every PyTorch and JAX program that our passes change, against the fastest way we know without them. Each dot is one program:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="results/best-dark.svg">
   <img alt="Times as fast as the best alternative. PyTorch, sigmoid, against torch.compile: 1.5x to 3.3x; PyTorch, vision, against torch.compile: 1.1x to 1.8x; PyTorch, masks, against its fast kernels, by hand: 0.8x to 0.9x; JAX, NVIDIA GPU, against cuDNN by hand *: 0.7x to 1.4x; JAX, CPU, against jax.jit: 1.0x to 4.1x" src="results/best-light.svg" width="600">
 </picture>
 
-| | Best alternative | With our passes |
+| | Compared with | With our passes |
 |---|---|---|
 | **PyTorch:** sigmoid attention | `torch.compile` | 1.5x to 3.3x faster |
 | Vision transformers, whole and in parts | `torch.compile` | 1.04x to 1.77x faster |
@@ -47,10 +47,16 @@ Every program that our passes change, against the fastest way we know without th
 | Six other programs | cuDNN by hand, one `jax.jit` | 0.92x to 1.39x |
 | **JAX on a CPU:** causal mask | `jax.jit` | 1.04x to 1.37x faster |
 | Sliding window | `jax.jit` | 4.1x faster |
+| **tinygrad:** Qwen3.5-0.8B reading 1,024 tokens, NVIDIA | llama.cpp, tuned by hand | **0.30x** (3,453 and 11,484 tokens per second) |
+| The same | plain tinygrad | 14.7x faster |
+| 9 programs no agent worked on, NVIDIA | PyTorch at its best | **0.65x** |
+| The same, on NVIDIA and Intel GPUs | plain tinygrad | 2.09x and 2.34x faster |
+| **Intel NPU:** 16 tokens of Qwen, time on the chip | the same without our passes | 1.7x faster |
 
 For masks, the PyTorch pass calls those fast kernels for you, which makes ordinary code 4.4x as fast as with `torch.compile`.
-Medians of three starts on an RTX 5060 laptop GPU and an Intel Core Ultra 7 255HX.
-[Every PyTorch program](docs/PYTORCH.md#speed), [every JAX program](docs/JAX.md#speed)
+Medians of three to ten starts on an RTX 5060 laptop GPU and an Intel Core Ultra 7 255HX.
+Every program in [PyTorch](docs/PYTORCH.md#speed), [JAX](docs/JAX.md#speed) and [tinygrad](docs/EVALUATION.md#every-number), [more on Qwen](docs/DESIGN.md#the-qwen-rounds),
+[the NPU](docs/EVALUATION.md#the-rounds-on-an-intel-npu)
 
 ## Use it on your model
 
@@ -72,7 +78,7 @@ from xla.compiler import jit
 model = jit(model)          # instead of jax.jit(model)
 ```
 
-**An example.** A small model with a sliding window and random weights, written in the ordinary way:
+**An example in PyTorch and JAX.** A small model with a sliding window and random weights, written in the ordinary way:
 
 | | The compiler alone | With our passes |
 |---|---|---|
@@ -85,52 +91,10 @@ PyTorch 2.16.0 and JAX 0.12.2. They use private parts of both, so other versions
 
 [How the PyTorch passes work](docs/PYTORCH.md), [how the JAX passes work](docs/JAX.md)
 
-## How a round works
+### In tinygrad
 
-1. **Report.** The loop times each kernel, which is one program on the chip, and shows the agent the slowest one and its code.
-2. **Edit.** The agent changes the compiler passes. It also gets the compiler's source and the lessons from earlier rounds.
-3. **Check.** Every answer is compared with the same compiler's without our passes, and with a more exact one: odd sizes, masks,
-   infinities, small models, and 40 new random programs each time.
-4. **Time.** Old and new passes take turns on the same chip. A change stays if the programs or the model get at least 3% faster on
-   average, or if the passes get shorter. No timed program may get more than 3% slower.
-5. **Learn.** If a change is sent back, the agent hears why and can try twice more. At the end it writes lessons for the next agent.
-
-There are 4 passes for PyTorch, 2 for JAX and 16 for tinygrad. Agents in the loop wrote most of them, and a few were written directly with
-Claude Code. Compiling a program later needs no agent and no search. The final tests include programs that the agents never see.
-
-**An example: never store the scores.** Attention first works out a large table of scores. One agent's pass for tinygrad, and another's for
-sigmoid attention in PyTorch, use each block of scores right away. So the table never goes out to slow memory and back. That's the idea behind
-[Flash Attention](https://arxiv.org/abs/2205.14135) and [FlashSigmoid](https://arxiv.org/abs/2409.04431).
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="results/idea-one-kernel-dark.svg">
-  <img alt="All scores stored, then one block at a time" src="results/idea-one-kernel-light.svg" width="600">
-</picture>
-
-Simplified. [Every idea, kept or not](docs/IDEAS.md)
-
-## Results in tinygrad
-
-**A whole model.** Qwen3.5-0.8B with its real weights, on the RTX 5060, in tokens per second:
-
-| | Plain tinygrad | With our passes | llama.cpp |
-|---|---|---|---|
-| Reading 1,024 tokens | 236 | 3,453 (14.7x) | 11,484 |
-| Reading 100 tokens | 216 | 1,349 (6.2x) | 10,413 |
-| Writing 32 tokens | 45 | 96 (2.2x) | 165 |
-
-llama.cpp, a program tuned by hand for language models, is clearly faster. [More lengths, and how the speed grew](docs/DESIGN.md#the-qwen-rounds)
-
-**Nine attention programs that no agent worked on.** On average 2.34x faster than plain tinygrad on the Intel GPU and 2.09x on NVIDIA.
-PyTorch at its best is faster on 8 of the 9 on NVIDIA, and ours reach 0.65x of its speed on average. [Each program](docs/EVALUATION.md#every-number)
-
-**Intel NPU.** Two passes cut the time on the chip for 16 tokens of Qwen from 278 to 162 ms. With the model's memory copied between steps,
-it's about 0.7 s. [NPU results](docs/EVALUATION.md#the-rounds-on-an-intel-npu)
-
-## Try it
-
-This compiles an attention program in tinygrad, times it and saves the GPU code in `out/`. You need Linux or WSL, Python 3.12, and an
-NVIDIA or Intel GPU ([setup](docs/SETUP.md)).
+This compiles an attention program, times it and saves the GPU code in `out/`. You need Python 3.12 and an NVIDIA or Intel GPU
+([setup](docs/SETUP.md), [your own program](docs/SETUP.md#in-your-own-tinygrad-program)).
 
 ```
 git clone https://github.com/WarpRomo/agentic-attention
@@ -141,21 +105,63 @@ python build.py causal --chip nvidia     # or --chip intel
 
 ### Improve the passes
 
-Open the repo in Claude Code and ask it to improve the passes for PyTorch, JAX or tinygrad. It follows
-[these instructions](.claude/skills/improve-passes/SKILL.md). A round can take up to 2.4 million new tokens.
+Open the repo in your coding agent and ask it to improve the passes for PyTorch, JAX or tinygrad. [AGENTS.md](AGENTS.md) tells it how. Or let
+the loop start any agent that runs from the command line:
+
+```
+python build.py --improve --agent "<command>" --chip nvidia --max-tokens 1000000
+```
+
+All real rounds were done with Claude Code, and we haven't tried another agent. A round has used up to 2.4 million new tokens.
+
+## How it works
+
+1. **Report.** The loop times each kernel, which is one program on the chip, and shows the agent the slowest one and its code.
+2. **Edit.** The agent changes the compiler passes. It also gets the compiler's source and the lessons from earlier rounds.
+3. **Check.** Every answer is compared with the same compiler's without our passes, and with a more exact one: odd sizes, masks,
+   infinities, small models, and 40 new random programs each time.
+4. **Time.** Old and new passes take turns on the same chip. A change stays if the programs or the model get at least 3% faster on
+   average, or if the passes get shorter. No timed program may get more than 3% slower.
+5. **Learn.** If a change is sent back, the agent hears why and can try twice more. At the end it writes lessons for the next agent.
+
+There are 4 passes for PyTorch, 2 for JAX and 16 for tinygrad. Agents in the loop wrote most of them, and a few were written directly with
+Claude Code. Compiling a program later needs no agent and no search.
+
+## What an agent found
+
+**Never store the scores.** Attention first works out a large table of scores. One agent's pass for tinygrad, and another's for
+sigmoid attention in PyTorch, use each block of scores right away. So the table never goes out to slow memory and back. That's the idea behind
+[Flash Attention](https://arxiv.org/abs/2205.14135) and [FlashSigmoid](https://arxiv.org/abs/2409.04431).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="results/idea-one-kernel-dark.svg">
+  <img alt="All scores stored, then one block at a time" src="results/idea-one-kernel-light.svg" width="600">
+</picture>
+
+Simplified. [Every idea, kept or not](docs/IDEAS.md)
+
+## How we test and measure
+
+- **Answers:** hundreds of checks for each compiler, and agents that try to break a pass. This is testing, not proof.
+- **Speed:** versions take turns in fresh starts, against the best alternative that we know.
+- **Programs that agents never see** are part of the final tests. We wrote them ourselves.
+- **Each agent round ran once.** So a round shows what an agent can do, not how often.
+
+[Every main claim, how sure we are, and what would prove it wrong](docs/CLAIMS.md)
 
 ## Limitations
 
-- **Tested, not proven correct.** A wrong pass can still slip through.
+- **A wrong pass can still slip through.**
 - **Less exact in rare cases:** in tinygrad on NVIDIA, one pass keeps fewer digits of numbers that are far larger than the rest. That shows
   if they cancel each other out. [Examples](docs/PASSES.md#the-passes)
 - **Slower with a nearly full KV cache** in tinygrad on NVIDIA: one new token can take 1.6 times as long.
   [Cause and way around it](docs/PASSES.md#with-a-kv-cache)
+- **The NPU is slow in practice:** with the model's memory copied between steps, 16 tokens take about 0.7 s.
 - **One laptop tested.** A new kind of GPU needs its own passes.
 
 ## More
 
-[All results](docs/EVALUATION.md) · [What each pass does](docs/PASSES.md) · [What each run taught us](docs/LOOP.md) ·
-[Design and files](docs/DESIGN.md) · [Related work](docs/PASSES.md#how-it-compares)
+[Related work](docs/PASSES.md#how-it-compares) · [All results](docs/EVALUATION.md) · [What each pass does](docs/PASSES.md) ·
+[What each run taught us](docs/LOOP.md) · [Design and files](docs/DESIGN.md)
 
 Apache 2.0. The code was written with Claude Code.

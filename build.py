@@ -2,10 +2,10 @@
 
     python build.py causal --chip intel                      one of the functions in programs.py
     python build.py mine.py:attend --shapes 1x8x512x64 1x8x512x64 1x8x512x64 --chip nvidia
-    python build.py --improve --chip nvidia --rounds 4       let agents improve the passes
+    python build.py --improve --agent "<command>" --chip nvidia      let agents improve the passes
 
 Without --improve it only uses the passes in passes/. No agent, no search, a few seconds.
-With it, Claude Code runs in rounds, on its own, and uses up tokens of your plan (see loop.py).
+With it, a coding agent of your choice runs in rounds, and uses up tokens (see AGENTS.md).
 """
 
 import argparse
@@ -70,12 +70,13 @@ def main():
     loop.add_argument("--minutes", type=float, default=90, help="for one agent")
     loop.add_argument(
         "--agent",
-        default="claude",
-        help="claude, harness, wait, or a command (see docs/SETUP.md)",
+        help="a command, wait, harness, or claude (see AGENTS.md)",
     )
     loop.add_argument("--setup", choices=["one-shot", "handoffs", "memory"], default="memory")
     loop.add_argument("--run", help="name of the run, in work/. The same name carries on with it")
-    loop.add_argument("--hide", nargs="*", default=[], help="files Claude Code may not read")
+    loop.add_argument(
+        "--hide", nargs="*", default=[], help="with --agent claude: files it may not read"
+    )
     loop.add_argument("--allow-api-billing", action="store_true")
     a = parser.parse_args()
     compilers.use(a.compiler)
@@ -83,6 +84,8 @@ def main():
     if DEVICES[a.chip] not in compilers.now().chips:
         parser.error(f"{compilers.now().name} isn't set up for this chip")
     if a.improve:
+        if not a.agent:
+            parser.error('which --agent? "<command>", wait, harness or claude, see AGENTS.md')
         return improve(a)
     if a.chip == "npu":
         parser.error("without --improve, use npu.py for the NPU")

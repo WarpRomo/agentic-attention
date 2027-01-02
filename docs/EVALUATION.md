@@ -1,6 +1,6 @@
 # The evaluation in full
 
-Back to the [README](../README.md). The passes are explained in [PASSES.md](PASSES.md).
+Back to the [README](../README.md). How sure we are of each main claim is in [CLAIMS.md](CLAIMS.md). The passes are explained in [PASSES.md](PASSES.md).
 
 **Machine:** GPUs: the one built into an Intel Core Ultra 7 255HX, and an NVIDIA RTX 5060 Laptop. NPU: the one in the same
 Intel chip. The only CPU times are [the ones for JAX](JAX.md).

@@ -83,7 +83,7 @@ The agent is only used to improve the passes. Compiling a program runs no agent 
 It also runs from the command line, without anyone watching. That way has only been tested with a scripted agent:
 
 ```
-python build.py --improve --chip nvidia --rounds 4      # add --model qwen3.5-0.8b to work on the model
+python build.py --improve --agent "<command>" --chip nvidia --rounds 4      # add --model qwen3.5-0.8b to work on the model
 ```
 
 **Run the tests:** `python -m pytest tests`, with `DEV=CL` or `DEV=CUDA` to include the GPU tests. [More on setup and the
