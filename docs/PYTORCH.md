@@ -166,6 +166,6 @@ of these programs ourselves, so this isn't a blind test.
   a mask, into one fused kernel of its own. Its paper says that it doesn't skip hidden blocks.
 - **[Transformers](https://github.com/huggingface/transformers)** makes FlexAttention's block masks itself when you pick
   FlexAttention for one of its models.
-- **[TorchTitan's graph trainer](https://github.com/pytorch/torchtitan/tree/main/torchtitan/experiments/graph_trainer)** from
-  Meta also has agents that write passes for PyTorch programs, for training on large GPUs. A change there has to give
+- **[TorchTitan's graph trainer](https://github.com/pytorch/torchtitan/tree/main/torchtitan/experiments/graph_trainer/autoresearch)** from
+  Meta also has an agent that edits passes for PyTorch programs, for training on large GPUs. A change there has to give
   the same numbers as plain PyTorch, bit for bit.

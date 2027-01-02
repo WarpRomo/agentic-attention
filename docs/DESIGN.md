@@ -8,7 +8,7 @@ What the [README](../README.md) leaves out.
 |---|---|
 | **GPU,** Intel and NVIDIA | The main target. The agents' passes are tuned, checked and timed here |
 | **NPU,** Intel | Runs Qwen3.5-0.8B, about 0.7 s per 16 tokens with copying. Two passes from the agents |
-| **CPU** | Programs compile and run after a [small setup step](SETUP.md). The passes target GPUs and the NPU |
+| **CPU** | Programs compile and run after a [small setup step](SETUP.md). The tinygrad passes target GPUs and the NPU, and [a JAX pass](JAX.md) speeds up masks on the CPU |
 
 ## The Qwen rounds
 
@@ -82,7 +82,7 @@ loop](SETUP.md)
 ## The compiler
 
 tinygrad lowers Python tensor code to GPU kernels in stages. The passes, in blue, hook in between them. There
-are 15, and three are only for the NPU:
+are 16, and three are only for the NPU:
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 420}}}%%

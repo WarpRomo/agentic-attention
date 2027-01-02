@@ -3,7 +3,7 @@
 Back to the [README](../README.md).
 
 **Machine:** GPUs: the one built into an Intel Core Ultra 7 255HX, and an NVIDIA RTX 5060 Laptop. NPU: the one in the same
-Intel chip. Nothing is timed on a CPU.
+Intel chip. The only CPU times are [the ones for JAX](JAX.md).
 
 ## From attention to GPU code
 
@@ -44,7 +44,7 @@ half4 a = as_half4(intel_sub_group_block_read_us4(scores + (group<<12) + (team<<
 | [neighbours](../passes/neighbours.py) | 124 | both GPUs | Neighbouring lanes read neighbouring numbers | 2.04x * | 1.05x |
 | [intel_matmul](../passes/intel_matmul.py) | 107 | Intel GPU | Matrix multiply for 16 lanes that share what they read | 2.56x * | |
 | [block_reads](../passes/block_reads.py) | 85 | Intel GPU | One read serves 16 lanes | 1.17x | |
-| [shared_heads](../passes/shared_heads.py) | 34 | both GPUs | Don't compute repeated heads twice | 1.09x | 1.00x |
+| [shared_heads](../passes/shared_heads.py) | 54 | both GPUs | Don't compute repeated heads twice | 1.09x | 1.00x |
 | [one_kernel](../passes/one_kernel.py) | 409 | NVIDIA GPU | Softmax attention in a single kernel, without the blocks a mask hides | | 1.70x, before round 5 |
 | [skip_masked](../passes/skip_masked.py) | 155 | Intel GPU | Skip blocks that the mask hides | 1.26x | |
 | [even_sizes](../passes/even_sizes.py) | 161 | both GPUs | Round awkward sizes up | 1.27x | 1.47x |
