@@ -131,54 +131,66 @@ These are repaired, and there are checks for each. The faults of `skip_hidden` i
 | `torch.compile` | 32.8 |
 | **`torch.compile` with the passes** | **13.0** |
 
-**Masks,** in ms. These programs are changed by `skip_hidden`:
+**Against `max-autotune`.** This is PyTorch's slow mode, which times many kernels while it compiles. It was faster than our pass on two programs,
+`sigmoid` and `sigmoid-odd-size`, and slower on the other 15. We timed four kinds of it:
 
-| Program | As it is | `torch.compile` | With the pass | Fast kernel by hand |
-|---|---|---|---|---|
-| causal | 2.73 | 1.29 | **0.47** | 0.41 |
-| causal-1000-tokens | 3.21 | 1.40 | **0.49** | 0.43 |
-| sliding-window | 5.16 | 1.98 | **0.22** | 0.18 |
-| sliding-window-given | 1.33 | 1.23 | **0.21** | 0.17 |
-| packed | 5.02 | 1.96 | **0.17** | 0.13 |
-| padded | 0.91 | 0.88 | **0.30** | 0.24 |
-| causal-short | 1.67 | 0.72 | **0.31** | 0.25 |
+- **As shipped,** it turns on CUDA graphs, which copy the inputs in every run. It was slower than `torch.compile` on all 17 programs.
+- **Without CUDA graphs.**
+- **With all kernels,** with and without CUDA graphs. On a GPU with fewer than 68 cores, such as ours, PyTorch leaves its own matmul kernels out. `max_autotune_gemm_min_sms=1`
+  brings them back. With CUDA graphs, this kind was the fastest on no program in the first start, so it wasn't timed again.
 
-That is 4.4x as fast as `torch.compile` on average, and 15 to 28% slower than calling PyTorch's fast kernel by hand. The
-difference is extra work: skipping hidden tokens also skips their NaNs and infinities, and the pass puts those back.
+"Its fastest kind" is picked per program, by the medians: all kernels without CUDA graphs on 16 programs, and the same without all kernels on `padded`, where
+both are level. Running our
+passes and the fastest kind together was at most 6% faster than our passes alone. Times are medians in ms. "Against the fastest kind"
+is the median of the speedups within each start. Compile time is the first call, and with our passes it's longer than `torch.compile`'s on almost all programs.
 
-**Sigmoid attention,** in ms, changed by `fuse_sigmoid`. These are the fastest of three starts, for every column, because `torch.compile`'s
-time jumps by 9 to 14% from start to start on four of them, and ours doesn't. PyTorch itself has no
-fast kernel for it, so the speedup is over `torch.compile`. Kernels made by hand exist: Apple's [FlashSigmoid](https://arxiv.org/abs/2409.04431), and
-[triton-sigmoid](https://pypi.org/project/triton-sigmoid/), a package that anyone can install. We didn't compare with them. The loop's agent didn't get the last 2:
+**Masks,** changed by `skip_hidden`. "By hand" is PyTorch's own fast kernel, called in the fastest way we found:
 
-| Program | As it is | `torch.compile` | With the pass | |
-|---|---|---|---|---|
-| sigmoid | 2.14 | 1.29 | **0.72** | 1.8x |
-| sigmoid-small-heads | 3.72 | 2.02 | **0.69** | 3.0x |
-| sigmoid-causal | 2.78 | 1.29 | **0.47** | 2.7x |
-| sigmoid-long | 4.82 | 2.52 | **0.75** | 3.4x |
-| sigmoid-odd-size | 1.78 | 1.08 | **0.83** | 1.3x |
+| Program | As it is | `torch.compile` | `max-autotune`, as shipped | its fastest kind | By hand | **With the pass** | Against the fastest kind | Compile: `torch.compile` / that kind / ours |
+|---|---|---|---|---|---|---|---|---|
+| causal | 3.01 | 1.40 | 1.54 | 1.05 | 0.41 | **0.47** | 2.24x | 0.5 / 5.6 / 0.9 s |
+| causal-1000-tokens | 3.19 | 1.37 | 1.48 | 1.10 | 0.43 | **0.49** | 2.19x | 0.4 / 5.5 / 0.9 s |
+| causal-short | 1.68 | 0.73 | 0.90 | 0.60 | 0.25 | **0.31** | 1.97x | 0.4 / 5.5 / 0.9 s |
+| packed | 5.21 | 1.95 | 2.04 | 1.74 | 0.11 | **0.17** | 10.15x | 0.7 / 8.0 / 1.1 s |
+| padded | 0.96 | 0.90 | 1.11 | 0.90 | 0.22 | **0.33** | 2.76x | 0.2 / 0.4 / 1.4 s |
+| sliding-window | 5.20 | 1.95 | 2.00 | 1.65 | 0.17 | **0.22** | 7.58x | 0.6 / 7.5 / 1.1 s |
+| sliding-window-given | 1.33 | 1.23 | 1.32 | 1.23 | 0.17 | **0.20** | 6.09x | 0.2 / 0.4 / 1.0 s |
 
-With medians of the three starts, as in the other tables, the speedups are 1.8x, 3.3x, 2.9x, 3.3x and 1.5x.
+On average that is 4.4x as fast as `torch.compile` (2.4x to 11.7x). Against PyTorch's fast kernel called by hand it's 0.65x to 0.88x, so slower on all seven. Skipping hidden tokens also skips their
+NaNs and infinities, and the pass puts those back, which is extra work.
 
-**Vision transformers,** in ms, changed by `fuse_linear` and `trim_attention`. `torch.compile` is the best of PyTorch's ways that we timed. Its
-`max-autotune` mode isn't among them, and can be faster ([the plan for that test](MODELS.md)). It already
-calls PyTorch's fast attention. The loop's agent didn't get the last 2:
+**Sigmoid attention,** changed by `fuse_sigmoid`. PyTorch has no fast kernel for it. "By hand" is
+[triton-sigmoid](https://pypi.org/project/triton-sigmoid/) 0.1.2, a package that anyone can install, with its kernel called directly so that it copies nothing. It can't run the odd size.
+Against it, our pass is 1.42x as fast on `sigmoid-causal` and about even on the other three (0.97x, 1.03x and 1.05x).
+We didn't compare with Apple's [FlashSigmoid](https://arxiv.org/abs/2409.04431). The loop's agent didn't get `sigmoid-long` and `sigmoid-odd-size`:
 
-| Program | As it is | `torch.compile` | With the passes | |
-|---|---|---|---|---|
-| vit-base | 11.88 | 10.63 | **9.92** | 1.08x |
-| vit-base-one-image | 2.95 | 2.46 | **1.90** | 1.29x |
-| vit-large-6-layers | 6.80 | 6.37 | **5.65** | 1.13x |
-| vit-huge-layer | 0.90 | 0.87 | **0.83** | 1.04x |
-| image-windows | 0.70 | 0.52 | **0.29** | 1.77x |
+| Program | As it is | `torch.compile` | `max-autotune`, as shipped | its fastest kind | By hand | **With the pass** | Against the fastest kind | Compile: `torch.compile` / that kind / ours |
+|---|---|---|---|---|---|---|---|---|
+| sigmoid | 2.46 | 1.41 | 1.60 | 0.66 | 0.71 | **0.74** | 0.91x | 0.3 / 5.7 / 0.6 s |
+| sigmoid-causal | 3.15 | 1.39 | 1.56 | 0.65 | 0.70 | **0.49** | 1.33x | 0.3 / 5.7 / 0.8 s |
+| sigmoid-long | 4.37 | 2.26 | 2.34 | 1.02 | 0.78 | **0.75** | 1.36x | 0.3 / 4.6 / 0.5 s |
+| sigmoid-odd-size | 1.89 | 1.13 | 1.20 | 0.59 | - | **0.85** | 0.69x | 0.3 / 5.8 / 0.7 s |
+| sigmoid-small-heads | 4.24 | 2.15 | 2.45 | 1.03 | 0.73 | **0.69** | 1.47x | 0.3 / 4.6 / 0.5 s |
+
+**Vision transformers,** changed by `fuse_linear` and `trim_attention`. `torch.compile` already calls PyTorch's fast attention here. The loop's agent didn't get
+`vit-huge-layer` and `image-windows`:
+
+| Program | As it is | `torch.compile` | `max-autotune`, as shipped | its fastest kind | **With the pass** | Against the fastest kind | Compile: `torch.compile` / that kind / ours |
+|---|---|---|---|---|---|---|---|
+| image-windows | 0.69 | 0.52 | 0.56 | 0.39 | **0.30** | 1.31x | 1.5 / 11.6 / 1.4 s |
+| vit-base | 12.06 | 11.06 | 12.13 | 10.63 | **10.20** | 1.06x | 3.9 / 23.0 / 7.5 s |
+| vit-base-one-image | 2.89 | 2.41 | 3.39 | 2.33 | **1.92** | 1.17x | 3.6 / 21.9 / 8.9 s |
+| vit-huge-layer | 0.90 | 0.87 | 1.11 | 0.85 | **0.83** | 1.02x | 1.1 / 23.0 / 1.7 s |
+| vit-large-6-layers | 6.75 | 6.38 | 7.47 | 6.19 | **5.55** | 1.10x | 2.2 / 20.3 / 5.1 s |
 
 The first three are whole models with random weights: ViT-Base with 8 images and with one, and 6 layers of ViT-Large with 4.
 `vit-huge-layer` is the attention of one layer, and `image-windows` attention in windows of 7 by 7.
 
-The other 10 programs are left alone. Their times stay within 2% of `torch.compile`.
+The other 10 programs are left alone. Their times stay within 2% of `torch.compile` ([three starts](../results/pytorch-pass.json)).
+We didn't time `max-autotune` on them.
 
-Medians of [three starts](../results/pytorch-pass.json), except for sigmoid attention, with `python pytorch/measure.py` and `--held-out`. We wrote all
+Medians of [five starts](../results/pytorch-autotune.json), with `python pytorch/measure.py --again --tuned --rivals` and the same with `--held-out`.
+An app restart cut off `padded` in the fifth start, so that one ran again. We wrote all
 of these programs ourselves, so this isn't a blind test.
 
 ## Related work

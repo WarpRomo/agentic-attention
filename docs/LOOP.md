@@ -74,7 +74,7 @@ Both are old names.
 
 - **Question:** is anything left for a pass when NVIDIA's library does 86% of the work?
 - **Yes, around the library.** The agent tried twelve tile shapes for the multiply itself, and none was clearly faster. Then it saved padding, and
-  trips to memory for the bias and the GELU. Whole models got 1.08x to 1.29x faster than PyTorch at its best, accepted with the second hand-in
+  trips to memory for the bias and the GELU. Whole models got 1.08x to 1.29x faster than PyTorch at its best (`max-autotune` wasn't timed then), accepted with the second hand-in
   ([the log](../results/pytorch-vision.json)).
 - **The first hand-in was too exact.** It left out a rounding step. That was a bit better on average, but small models with random weights
   are so sensitive that some answers moved far away. The agent found this with 60 random models, and put the rounding back.
@@ -94,7 +94,7 @@ Both are old names.
 - **What the agent saw:** three kernels. One multiplied `q` and `k` and wrote every score to memory (0.51 ms), one did the sigmoid and the mask
   (0.36 ms), and one multiplied with `v` (0.28 ms).
 - **Both work.** The loop picked the target, wrote the prompt, checked, timed and decided as it does for tinygrad. On the three practice programs
-  the agent's pass is 1.8x to 2.8x faster than the best of PyTorch's own ways (as it is, `torch.compile`, or a fast kernel called by hand), accepted with its third hand-in ([the log](../results/pytorch-sigmoid.json)).
+  the agent's pass is 1.8x to 2.8x faster than the best of PyTorch's own ways (as it is, `torch.compile`, or a fast kernel called by hand; `max-autotune` wasn't timed then), accepted with its third hand-in ([the log](../results/pytorch-sigmoid.json)).
 - **New random programs found an old mistake.** The first hand-in failed one. The agent showed that the mistake was there before its change, in
   `skip_hidden`: where every key that a token sees is infinite, it gave a number in place of NaN. All our fixed checks had missed it.
 - **The loop then rewarded the wrong thing.** The agent repaired it, and its repair made masked attention 5 to 12% slower. The loop compared that

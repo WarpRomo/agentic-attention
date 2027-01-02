@@ -37,8 +37,8 @@ passes. If no pass changes it, the compiled program is the same, so it isn't tim
 
 **Timing:** every model that changes, in five fresh starts, in a random order. In each start the versions take turns, 25 rounds:
 
-- PyTorch: as it is, `torch.compile`, `torch.compile` with `max-autotune`, and our passes with each of those two. `max-autotune` tries many kernels and can take
-  minutes to compile.
+- PyTorch: as it is, `torch.compile`, `torch.compile` with `max-autotune`, and our passes with each of those two. `max-autotune` tries many kernels, so it
+  takes longer to compile.
 - JAX: `jax.jit`, `jax.jit` with Keras's fast attention, and with our passes.
 
 **The measure:** the time of the fastest version without our passes, divided by the time with them, in the same start. Our default against all of theirs comes
@@ -50,13 +50,15 @@ first, because that's what somebody gets who changes one line. Our `max-autotune
 **When it ends:** after five starts. A start is only repeated if another program used the chip, and then we say so. Every picked model is reported, also if it
 fails.
 
-**Our own programs, in the same way.** The tables in [PYTORCH.md](PYTORCH.md) and [JAX.md](JAX.md) rest on three starts, and PyTorch's best there
-leaves out `max-autotune`. We time them again in five starts, with `max-autotune` in PyTorch, and those numbers replace the old ones, whatever they are.
+**Our own programs, in the same way.** The tables in [PYTORCH.md](PYTORCH.md) and [JAX.md](JAX.md) rested on three starts, and PyTorch's best there
+left out `max-autotune`. We time them again in five starts, with `max-autotune` in PyTorch, and those numbers replace the old ones, whatever they are. PyTorch's are in.
 
 **Added later on January 1, also before any timing of these or of a picked model:**
 
 - **All of `max-autotune`.** On a GPU with fewer than 68 cores, PyTorch leaves its own matmul kernels out of `max-autotune`, because they take long to
   compile. Ours is such a GPU. So PyTorch's and ours are also timed with `max_autotune_gemm_min_sms=1`, which brings them back. It counts as one of PyTorch's ways.
+- **Without CUDA graphs.** `max-autotune` turns them on, and they copy the inputs in every run. So both kinds above are also timed with `triton.cudagraphs=False`.
+  A kind that's the fastest `max-autotune` on none of our programs in the first start is left out of the other four. The one that PyTorch ships always stays.
 - **KernelBench.** Other papers use [KernelBench](https://github.com/ScalingIntelligence/KernelBench), a set of PyTorch programs for agents that write kernels.
   [kernelbench.py](../pytorch/kernelbench.py) takes each of its problems whose code has the word "softmax" or "attention", at commit 423217d. That also finds programs with
   a softmax but no attention, and they stay in. Sizes and inputs are KernelBench's own. It uses 32 bits, where most of our passes do nothing, so we run each problem in

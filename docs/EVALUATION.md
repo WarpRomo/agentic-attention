@@ -43,7 +43,8 @@ written out. Both tables are medians of ten fresh starts ([practice](../results/
 [new](../results/repeat-held-out.json)).
 
 **NVIDIA against PyTorch at its best** (ms). That is the fastest of three ways: as it is, with `torch.compile`, or with
-FlexAttention, PyTorch's own way to skip hidden blocks.
+FlexAttention, PyTorch's own way to skip hidden blocks. Its `max-autotune` mode wasn't timed here. On sigmoid attention it's much faster than `torch.compile`
+([PYTORCH.md](PYTORCH.md#speed)), so ours may well be slower there too.
 
 | Program | PyTorch at its best | How | Ours | vs PyTorch |
 |---|---|---|---|---|

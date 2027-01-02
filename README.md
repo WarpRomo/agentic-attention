@@ -34,14 +34,16 @@ Every PyTorch and JAX program that our passes change, against the fastest way th
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="results/best-dark.svg">
-  <img alt="Times as fast as the fastest way we timed. PyTorch, sigmoid, against torch.compile: 1.5x to 3.3x; PyTorch, vision, against torch.compile: 1.1x to 1.8x; PyTorch, masks, against its fast kernels, by hand: 0.8x to 0.9x; JAX, NVIDIA GPU, against cuDNN by hand *: 0.7x to 1.4x; JAX, CPU, against jax.jit: 1.0x to 4.1x" src="results/best-light.svg" width="600">
+  <img alt="Times as fast as the fastest way we timed. PyTorch, sigmoid, against max-autotune or by hand: 0.69x to 1.33x; PyTorch, vision, against max-autotune: 1.02x to 1.31x; PyTorch, masks, against its fast kernels, by hand: 0.65x to 0.88x; JAX, NVIDIA GPU, against cuDNN by hand *: 0.70x to 1.39x; JAX, CPU, against jax.jit: 1.04x to 4.11x" src="results/best-light.svg" width="600">
 </picture>
 
 | | Compared with | With our passes |
 |---|---|---|
-| **PyTorch:** sigmoid attention | `torch.compile` | 1.5x to 3.3x faster |
-| Vision transformers, whole and in parts | `torch.compile` | 1.04x to 1.77x faster |
-| Attention with a mask | PyTorch's fast kernels, called by hand | **15 to 28% slower** |
+| **PyTorch:** 5 programs with sigmoid attention | `torch.compile` | 1.3x to 3.1x faster |
+| The same | `max-autotune`, its fastest kind | **0.69x and 0.91x** on two, 1.33x to 1.47x on three |
+| 4 of them, without the odd size | [triton-sigmoid](https://pypi.org/project/triton-sigmoid/), a kernel made by hand | 1.42x on one, and about even on three (0.97x to 1.05x) |
+| Vision transformers with random weights | `max-autotune`, its fastest kind | 1.02x to 1.31x faster |
+| Attention with a mask | PyTorch's fast kernels, called by hand | **0.65x to 0.88x, so slower** |
 | **JAX on NVIDIA:** causal mask | cuDNN, called by hand | 1.13x to 1.20x faster |
 | Sliding window | cuDNN, called by hand | **0.70x, so slower** |
 | Five other programs | cuDNN, called by hand | 0.92x to 1.09x |
@@ -50,13 +52,14 @@ Every PyTorch and JAX program that our passes change, against the fastest way th
 | Sliding window | `jax.jit` | 4.1x faster |
 | **tinygrad:** Qwen3.5-0.8B reading 1,024 tokens, NVIDIA | llama.cpp, tuned by hand | **0.30x** (3,453 and 11,484 tokens per second) |
 | The same | plain tinygrad | 14.7x faster |
-| 9 programs kept from the agents, NVIDIA | PyTorch at its best | **0.65x** |
+| 9 programs kept from the agents, NVIDIA | PyTorch at its best, without `max-autotune` | **0.65x** |
 | The same, on NVIDIA and Intel GPUs | plain tinygrad | 2.09x and 2.34x faster |
 | **Intel NPU:** 16 tokens of Qwen, time on the chip | the same without our passes | 1.7x faster |
 
-For masks, the PyTorch pass calls those fast kernels for you, which makes ordinary code 4.4x as fast as with `torch.compile`.
-PyTorch's `max-autotune` mode, which compiles for minutes, isn't in these numbers and can be faster than our passes.
-[The test that includes it](docs/MODELS.md), on models that other people wrote, is planned and not done.
+For masks, the PyTorch pass calls those fast kernels for you, which makes ordinary code 4.4x as fast as with `torch.compile`, on average.
+`max-autotune` is PyTorch's slow mode, which times many kernels while it compiles. We timed it as shipped and with its settings changed, and
+[the fastest kind counts](docs/PYTORCH.md#speed). As shipped, it was slower than our passes on all 17 programs.
+On other models it can be faster, as in one trial on a small vision transformer. [The test on models that other people wrote](docs/MODELS.md) is planned and not done.
 Medians of three to ten starts on an RTX 5060 laptop GPU and an Intel Core Ultra 7 255HX.
 Every program in [PyTorch](docs/PYTORCH.md#speed), [JAX](docs/JAX.md#speed) and [tinygrad](docs/EVALUATION.md#every-number), [more on Qwen](docs/DESIGN.md#the-qwen-rounds),
 [the NPU](docs/EVALUATION.md#the-rounds-on-an-intel-npu)

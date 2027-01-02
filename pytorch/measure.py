@@ -5,7 +5,7 @@
 
 Without passes means PyTorch at its best: the fastest of the plain code, torch.compile, and the
 program written by hand with PyTorch's own attention functions (BY_HAND in programs.py), also with
-and without torch.compile.
+and without torch.compile. max-autotune only runs with --tuned.
 """
 
 import argparse
@@ -161,9 +161,13 @@ def same_code(fn, shapes, first, second):
 
 def tuning():
     """max-autotune, which tries many kernels: {how: options}. Below 68 cores, PyTorch leaves its
-    own matmul kernels out of it, because they take long to compile. The second one has them too."""
+    own matmul kernels out of it, because they take long to compile. "all kernels" has them too.
+    It also turns on CUDA graphs, which copy the inputs in every run. "no graphs" turns them off."""
     mode = torch._inductor.list_mode_options("max-autotune")
-    return {"tuned": mode, "tuned, all kernels": mode | {"max_autotune_gemm_min_sms": 1}}
+    kinds = {"tuned": mode, "tuned, all kernels": mode | {"max_autotune_gemm_min_sms": 1}}
+    return kinds | {
+        f"{how}, no graphs": o | {"triton.cudagraphs": False} for how, o in kinds.items()
+    }
 
 
 def tuned(fn, ways, passes, args):

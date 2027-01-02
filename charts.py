@@ -345,11 +345,12 @@ def model():
 
 def best():
     """The README's picture: every PyTorch and JAX program that a pass changes, as a dot."""
-    torch, jax = load("pytorch-pass")["starts"], load("jax")["starts"]
+    torch, jax = load("pytorch-autotune")["starts"], load("jax")["starts"]
+    tuned = "against max-autotune"
     masks = "against its fast kernels, by hand"
     groups = [
-        ("PyTorch, sigmoid", "against torch.compile", torch, "fuse_sigmoid"),
-        ("PyTorch, vision", "against torch.compile", torch, "trim_attention"),
+        ("PyTorch, sigmoid", f"{tuned} or by hand", torch, "fuse_sigmoid"),
+        ("PyTorch, vision", tuned, torch, "trim_attention"),
         ("PyTorch, masks", masks, torch, "skip_hidden"),
         ("JAX, NVIDIA GPU", "against cuDNN by hand *", jax["CUDA"], ""),
         ("JAX, CPU", "against jax.jit", jax["CPU"], ""),
@@ -359,12 +360,15 @@ def best():
         speeds = []
         for program, first in starts[0].items():
             if any(part in fired for fired in first["passes"]):
-                ours = statistics.median(s[program]["ours"] for s in starts)
-                others = [{k: v for k, v in s[program].items() if k != "passes"} for s in starts]
-                other = statistics.median(
-                    min(v for k, v in o.items() if k != "ours") for o in others
+                ways = set.intersection(*(set(s[program]) for s in starts))
+                ways = [w for w in ways if w not in ("passes", "compile seconds")]
+                speeds.append(
+                    min(
+                        statistics.median(s[program][w] / s[program]["ours"] for s in starts)
+                        for w in ways
+                        if not w.startswith("ours")
+                    )
                 )
-                speeds.append(other / ours)
         rows.append((name, rival, sorted(speeds)))
         print(f"{name:18} {len(speeds):2} programs, {min(speeds):.2f}x to {max(speeds):.2f}x")
     top, row, low, high = 84, 50, math.log(0.5), math.log(5)
@@ -392,7 +396,8 @@ def best():
         parts.append(picture.text(c, picture.SIDE, end + 42, note, picture.SMALL, c.soft))
         return parts
 
-    says = "; ".join(f"{n}, {r}: {s[0]:.1f}x to {s[-1]:.1f}x" for n, r, s in rows)
+    ranges = "; ".join(f"{n}, {r}: {s[0]:.2f}x to {s[-1]:.2f}x" for n, r, s in rows)
+    says = f"Times as fast as the fastest way we timed. {ranges}"
     picture.save(RESULTS / "best", height, draw, says)
 
 
