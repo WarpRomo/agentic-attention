@@ -9,8 +9,9 @@ Each one has a folder with the same files, and the loop calls the same functions
     look.py        shows an agent one check or program with its passes
     prompt.md, lessons.md and passes/
 
-tinygrad's are next to this file, and PyTorch's are in pytorch/. The environment variable COMPILER
-says which one to use, and the loop has to run in the Python that has it installed.
+tinygrad's are next to this file, PyTorch's are in pytorch/ and JAX's in xla/. The environment
+variable COMPILER says which one to use, and the loop has to run in the Python that has it
+installed.
 """
 
 import importlib.util
@@ -55,6 +56,15 @@ ALL = {
         chips=("CUDA",),
         skip=("*.so*", "*.a", "bin", "include", "lib", "share", "testing", "test"),
         opens="import sys, torch; torch.zeros(1, device=sys.argv[1].lower())",
+    ),
+    "jax": Compiler(
+        name="JAX",
+        package="jax",
+        folder=HERE / "xla",
+        plain="JAX at its best",  # see measure.py there
+        chips=("CUDA", "CPU"),
+        skip=("*.so*", "testing", "tools", "example_libraries"),
+        opens="import sys, jax; jax.devices(sys.argv[1].lower())",
     ),
 }
 

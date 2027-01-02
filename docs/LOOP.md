@@ -4,6 +4,20 @@ One entry per run: what we wanted to find out, what happened, and what we change
 [EVALUATION.md](EVALUATION.md), and the agents' own notes for each other are in [lessons.md](../lessons.md). The question is
 written down before a run starts. Newest first.
 
+## A round in JAX
+
+- **Question:** can an agent close the gap to NVIDIA's own kernel in a compiler that it can only change from the outside?
+- **Mostly, and with that kernel.** The loop picked a sliding window on NVIDIA, 15 times slower than cuDNN called by hand. The agent wrote a pass that
+  finds attention in ordinary code and calls cuDNN. It was accepted on the first hand-in. The practice programs got 1.65x faster on average, and are
+  now at 0.96x of JAX at its best ([all numbers](JAX.md#speed)). XLA once had a pass like it, and dropped it in 2025.
+- **The prompt gave the way.** It says that a pass may call the libraries that JAX calls, and the fastest versions by hand were in its folder.
+- **The loop's speedup was wrong.** It said 3.1x. Our checks switch XLA's tuning off to compile faster, and the timing inherited that. It slowed XLA's
+  kernels and not cuDNN's. *Changed:* only the checks run untuned. We timed the pass from before and the new one again, in three starts each.
+- **The checks ran in the wrong place.** The new pass imported `compiler`, which in the JAX folder is ours for JAX, and from the repo's folder is the one for
+  tinygrad. *Changed:* a test now uses the passes the way a user does.
+- **Steps by a person:** we fixed that import and the timing by hand.
+- **Cost:** 350,004 new tokens of a limit of 1 million, and 162,860 as reported.
+
 ## A round for the KV cache
 
 - **Question:** one of our passes helps some programs and slows down others. Can an agent remove the slowdown and keep the gain?

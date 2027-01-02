@@ -193,6 +193,7 @@ def loop(found, path):
     """One automatic run: the speed after every round, and what was sent back. loop.py draws it."""
     left, right, top, bottom = 60, 700, 100, 320
     names = {"CL": CHIPS["intel"], "CUDA": CHIPS["nvidia"], "NPU": ("Intel NPU", "#7a5ad0")}
+    names["CPU"] = ("CPU", "#1a8a7a")
     label, color = names[found["chip"]]
     rounds, start = found["rounds"], found["speed_at_start"] or 1
     speeds, unit = [start] + [r["speed_after"] or start for r in rounds], "x"

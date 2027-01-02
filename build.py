@@ -15,7 +15,7 @@ from pathlib import Path
 import compilers
 
 HERE = Path(__file__).resolve().parent
-DEVICES = {"intel": "CL", "nvidia": "CUDA", "npu": "NPU"}
+DEVICES = {"intel": "CL", "nvidia": "CUDA", "cpu": "CPU", "npu": "NPU"}
 
 
 def build(name, fn, shapes, passes_from, out=None):

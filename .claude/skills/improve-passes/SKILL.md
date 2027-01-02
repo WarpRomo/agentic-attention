@@ -19,7 +19,9 @@ a change is kept, and when to stop.
 Rules:
 - Never write or fix a pass yourself, also not when an agent is stuck. If the loop itself has a bug, fix that in a general
   way and note it: `python improve.py human <run folder> "what you did"`. Do the same for anything a person decides.
-- A round can use about 200k tokens. Ask the user before you go past the limits they gave.
+- Rounds have used from 150,000 to 2.4 million new tokens by the agent's log. The number your harness reports can be much
+  lower, because it leaves out most of what is loaded again after a long wait. Ask the user before you go past the limits
+  they gave.
 - Read every accepted change before you report it. Passes run in the same process as the checks, so look for code that
   recognises a program or a check instead of a pattern.
 

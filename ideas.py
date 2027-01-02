@@ -16,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 # in the order they ran
 RUNS = ["long-run.json", "repair.json", "qwen.json", "masks.json", "npu.json", "npu-repair.json"]
 RUNS += ["cache-repair.json", "npu-qwen.json", "cache-round.json"]
-CHIPS = {"CL": "Intel GPU", "CUDA": "NVIDIA GPU", "NPU": "Intel NPU"}
+CHIPS = {"CL": "Intel GPU", "CUDA": "NVIDIA GPU", "CPU": "CPU", "NPU": "Intel NPU"}
 OPEN = re.compile(r"not tried|not done|still (open|slow)|also open|untested|nobody has tuned", re.I)
 GUESS = re.compile(
     r"\bguess|not measured|probably|from reading the code|seems?\b|not known|don't know|may be",

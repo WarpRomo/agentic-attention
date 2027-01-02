@@ -2,8 +2,8 @@
 
 An agentic system for improving ML compilers, focused on attention, the core step of most language models. AI agents write compiler
 passes, which are steps that rewrite a program to run faster. Checks and timing on the real chip decide which ones stay. It works on GPUs
-and an NPU, and programs also run on CPUs. The passes plug into [tinygrad](https://github.com/tinygrad/tinygrad) and
-[PyTorch](docs/PYTORCH.md).
+and an NPU, and programs also run on CPUs. The passes plug into [tinygrad](https://github.com/tinygrad/tinygrad),
+[PyTorch](docs/PYTORCH.md) and [JAX](docs/JAX.md).
 
 One of three connected projects. [agentic-kernels](https://github.com/WarpRomo/agentic-kernels) is an agentic system for writing and tuning
 kernels across chips, and [agentic-compute-proofs](https://github.com/WarpRomo/agentic-compute-proofs) checks and proves optimizations in Lean.
@@ -27,7 +27,7 @@ flowchart TB
 |---|---|
 | **GPU** (NVIDIA and Intel) | Agents improve the passes. More than 2x faster than plain tinygrad on programs they never saw |
 | **NPU** (Intel) | Runs a language model, with two passes of its own |
-| **CPU** | Programs compile and run after a [small setup step](docs/SETUP.md). The passes target GPUs and the NPU |
+| **CPU** | Programs compile and run after a [small setup step](docs/SETUP.md). The tinygrad passes target GPUs and the NPU, and a JAX pass speeds up masks on the CPU |
 
 ## What you can use it for
 
@@ -37,6 +37,7 @@ flowchart TB
 - **Let an agent look for a new pass,** for attention programs or a whole model. [How to start one](#try-it)
 - **Speed up attention in your own tinygrad program,** on an NVIDIA or Intel GPU, with [two lines of Python](docs/SETUP.md#in-your-own-tinygrad-program).
 - **Speed up your own PyTorch model** if it has masks, sigmoid attention or short inputs such as images, on an NVIDIA GPU, with [one line of Python](#in-pytorch).
+- **Speed up attention in your own JAX model,** on an NVIDIA GPU or, with a causal mask or sliding window, on a CPU, [also with one line](#in-jax).
 - **Let an agent try to break a pass.** With [breaker.py](breaker.py), agents found wrong answers and crashes that our checks had missed.
 
 ## Results
@@ -158,11 +159,33 @@ Good to know:
 
 [How it works, all numbers and related work](docs/PYTORCH.md)
 
+### In JAX
+
+```python
+from xla.compiler import jit     # with this repo's folder on the Python path
+
+model = jit(model)               # instead of jax.jit(model)
+```
+
+The same small model in JAX:
+
+| | `jax.jit` | With the passes |
+|---|---|---|
+| RTX 5060 | 45.8 ms | 14.5 ms |
+| CPU | 1,016 ms | 462 ms |
+
+- **On NVIDIA,** an agent's pass finds attention in ordinary code and calls cuDNN, NVIDIA's fast library. Calling cuDNN yourself is still faster for a
+  sliding window: 0.16 ms, and 0.23 with the pass.
+- **On the CPU,** a pass skips what a fixed mask hides. Without a mask it changes nothing.
+- **Tested with JAX 0.12.2.** It uses private parts of JAX, so other versions may not work.
+
+[How it works, all numbers and how well XLA fits](docs/JAX.md)
+
 ### Improve the passes
 
 **To let an agent improve the tinygrad passes,** open the repo in Claude Code and ask it to. It follows
-[these instructions](.claude/skills/improve-passes/SKILL.md). A round can take up to 2 million
-tokens ([every round](docs/EVALUATION.md#the-rounds-on-qwen)).
+[these instructions](.claude/skills/improve-passes/SKILL.md). A round can take up to 2.4 million
+new tokens ([every round](docs/EVALUATION.md#the-rounds-on-qwen)).
 
 ## Limitations
 
@@ -178,7 +201,7 @@ tokens ([every round](docs/EVALUATION.md#the-rounds-on-qwen)).
 - [What each pass does](docs/PASSES.md) and [every idea the agents tried](docs/IDEAS.md)
 - [What each run taught us about the loop](docs/LOOP.md)
 - [Design, files and sources](docs/DESIGN.md)
-- [The PyTorch passes](docs/PYTORCH.md)
+- [The PyTorch passes](docs/PYTORCH.md) and [the JAX passes](docs/JAX.md)
 - [Related work](docs/PASSES.md#how-it-compares)
 
 Apache 2.0. The code was written with Claude Code.

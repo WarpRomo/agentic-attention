@@ -34,6 +34,7 @@ HERE = Path(__file__).resolve().parent
 CHIPS = {
     "CL": "an Intel laptop GPU (Core Ultra 7 255HX, 16 lanes, no matrix units), through OpenCL",
     "CUDA": "an NVIDIA RTX 5060 laptop GPU (Blackwell, 32 lanes, 8 GB), through CUDA",
+    "CPU": "the processor of a laptop, an Intel Core Ultra 7 255HX with 20 cores",
     "NPU": "an Intel NPU (in a Core Ultra 7 255HX), through OpenVINO. It has no kernels: `npu.py` \
 translates tinygrad's graph into OpenVINO operations, and Intel's compiler does the rest. So only \
 the `graph` function of a pass is used, and `npu.py`, not `measure.py`, checks and times programs. \

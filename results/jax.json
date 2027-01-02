@@ -1,0 +1,1463 @@
+{
+ "about": "JAX's programs with jax.jit, with JAX's own attention function called by hand, and with our passes. ms, three fresh starts of `python xla/measure.py` and `python xla/measure.py --held-out` on each chip. Inputs are random numbers, 32-bit on the CPU and 16-bit on NVIDIA. `before the round` has only the pass only_visible.",
+ "versions": {
+  "jax": "0.12.2",
+  "cpu": "Intel Core Ultra 7 255HX",
+  "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU"
+ },
+ "date": "2027-01-01",
+ "example, ms, three starts of xla/example.py": {
+  "CPU": {
+   "jax.jit": [
+    1035.18,
+    1015.7,
+    1010.58
+   ],
+   "with our passes": [
+    478.85,
+    448.69,
+    462.49
+   ]
+  },
+  "CUDA": {
+   "jax.jit": [
+    45.86,
+    45.77,
+    43.51
+   ],
+   "with our passes": [
+    14.36,
+    14.65,
+    14.45
+   ]
+  }
+ },
+ "round": {
+  "program": "sliding-window-given on CUDA",
+  "hand-ins": 1,
+  "new tokens in the agent's log": 350004,
+  "tokens as reported": 162860
+ },
+ "starts": {
+  "CPU": [
+   {
+    "normal": {
+     "as it is": 22.4238,
+     "by hand 1": 50.9099,
+     "ours": 22.5277,
+     "passes": []
+    },
+    "causal": {
+     "as it is": 40.1097,
+     "by hand 1": 56.6884,
+     "ours": 29.2874,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "causal-1000-tokens": {
+     "as it is": 38.0277,
+     "by hand 1": 53.3537,
+     "ours": 28.108,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "sliding-window": {
+     "as it is": 64.8003,
+     "by hand 1": 97.2819,
+     "ours": 15.7547,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "sliding-window-given": {
+     "as it is": 93.0941,
+     "ours": 97.3248,
+     "passes": []
+    },
+    "grouped-query": {
+     "as it is": 24.2229,
+     "by hand 1": 51.3444,
+     "ours": 26.8663,
+     "passes": []
+    },
+    "linear": {
+     "as it is": 5.6706,
+     "ours": 5.8569,
+     "passes": []
+    },
+    "gated-deltanet-token": {
+     "as it is": 4.9237,
+     "ours": 4.8341,
+     "passes": []
+    },
+    "sigmoid": {
+     "as it is": 31.301,
+     "ours": 31.3135,
+     "passes": []
+    },
+    "relu-squared": {
+     "as it is": 31.0564,
+     "ours": 31.1327,
+     "passes": []
+    },
+    "silu-windowed": {
+     "as it is": 64.1435,
+     "ours": 63.6423,
+     "passes": []
+    },
+    "cosine": {
+     "as it is": 23.846,
+     "ours": 23.7751,
+     "passes": []
+    },
+    "packed": {
+     "as it is": 63.2834,
+     "by hand 1": 93.7087,
+     "ours": 62.5963,
+     "passes": []
+    },
+    "padded": {
+     "as it is": 34.8982,
+     "ours": 35.1637,
+     "passes": []
+    },
+    "normal-long": {
+     "as it is": 35.9182,
+     "by hand 1": 98.8464,
+     "ours": 35.92,
+     "passes": []
+    },
+    "causal-short": {
+     "as it is": 22.6242,
+     "by hand 1": 32.6391,
+     "ours": 22.0173,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "linear-small-heads": {
+     "as it is": 5.549,
+     "ours": 5.5009,
+     "passes": []
+    },
+    "gated-deltanet-token-big": {
+     "as it is": 1.9044,
+     "ours": 1.8994,
+     "passes": []
+    }
+   },
+   {
+    "normal": {
+     "as it is": 22.1269,
+     "by hand 1": 51.0478,
+     "ours": 22.2048,
+     "passes": []
+    },
+    "causal": {
+     "as it is": 39.9569,
+     "by hand 1": 57.024,
+     "ours": 29.3277,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "causal-1000-tokens": {
+     "as it is": 38.8083,
+     "by hand 1": 53.2962,
+     "ours": 28.2851,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "sliding-window": {
+     "as it is": 63.4046,
+     "by hand 1": 96.2516,
+     "ours": 15.7877,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "sliding-window-given": {
+     "as it is": 94.1265,
+     "ours": 93.709,
+     "passes": []
+    },
+    "grouped-query": {
+     "as it is": 24.508,
+     "by hand 1": 51.3318,
+     "ours": 24.2187,
+     "passes": []
+    },
+    "linear": {
+     "as it is": 6.1258,
+     "ours": 6.0532,
+     "passes": []
+    },
+    "gated-deltanet-token": {
+     "as it is": 5.5067,
+     "ours": 5.3632,
+     "passes": []
+    },
+    "sigmoid": {
+     "as it is": 30.9311,
+     "ours": 31.6419,
+     "passes": []
+    },
+    "relu-squared": {
+     "as it is": 30.6306,
+     "ours": 30.6026,
+     "passes": []
+    },
+    "silu-windowed": {
+     "as it is": 60.1453,
+     "ours": 59.707,
+     "passes": []
+    },
+    "cosine": {
+     "as it is": 22.7775,
+     "ours": 22.2613,
+     "passes": []
+    },
+    "packed": {
+     "as it is": 62.1363,
+     "by hand 1": 93.5065,
+     "ours": 62.2081,
+     "passes": []
+    },
+    "padded": {
+     "as it is": 34.7804,
+     "ours": 35.2192,
+     "passes": []
+    },
+    "normal-long": {
+     "as it is": 36.2166,
+     "by hand 1": 98.244,
+     "ours": 36.4024,
+     "passes": []
+    },
+    "causal-short": {
+     "as it is": 22.917,
+     "by hand 1": 32.5339,
+     "ours": 21.9145,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "linear-small-heads": {
+     "as it is": 5.4523,
+     "ours": 5.3649,
+     "passes": []
+    },
+    "gated-deltanet-token-big": {
+     "as it is": 2.7363,
+     "ours": 2.7136,
+     "passes": []
+    }
+   },
+   {
+    "normal": {
+     "as it is": 23.4484,
+     "by hand 1": 51.2641,
+     "ours": 23.6538,
+     "passes": []
+    },
+    "causal": {
+     "as it is": 40.0262,
+     "by hand 1": 56.5192,
+     "ours": 28.7184,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "causal-1000-tokens": {
+     "as it is": 37.7316,
+     "by hand 1": 53.6902,
+     "ours": 27.6436,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "sliding-window": {
+     "as it is": 64.6278,
+     "by hand 1": 97.8459,
+     "ours": 15.389,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "sliding-window-given": {
+     "as it is": 98.4411,
+     "ours": 98.3848,
+     "passes": []
+    },
+    "grouped-query": {
+     "as it is": 26.7817,
+     "by hand 1": 52.4512,
+     "ours": 26.9417,
+     "passes": []
+    },
+    "linear": {
+     "as it is": 6.1494,
+     "ours": 6.1667,
+     "passes": []
+    },
+    "gated-deltanet-token": {
+     "as it is": 5.0846,
+     "ours": 5.142,
+     "passes": []
+    },
+    "sigmoid": {
+     "as it is": 33.4288,
+     "ours": 33.1451,
+     "passes": []
+    },
+    "relu-squared": {
+     "as it is": 31.0608,
+     "ours": 30.9137,
+     "passes": []
+    },
+    "silu-windowed": {
+     "as it is": 58.3312,
+     "ours": 59.1035,
+     "passes": []
+    },
+    "cosine": {
+     "as it is": 23.537,
+     "ours": 23.3905,
+     "passes": []
+    },
+    "packed": {
+     "as it is": 62.7994,
+     "by hand 1": 93.0295,
+     "ours": 61.8167,
+     "passes": []
+    },
+    "padded": {
+     "as it is": 34.4069,
+     "ours": 34.6652,
+     "passes": []
+    },
+    "normal-long": {
+     "as it is": 35.1343,
+     "by hand 1": 98.7656,
+     "ours": 36.1165,
+     "passes": []
+    },
+    "causal-short": {
+     "as it is": 22.166,
+     "by hand 1": 31.8512,
+     "ours": 21.4155,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "linear-small-heads": {
+     "as it is": 5.2858,
+     "ours": 5.1878,
+     "passes": []
+    },
+    "gated-deltanet-token-big": {
+     "as it is": 2.0667,
+     "ours": 2.4948,
+     "passes": []
+    }
+   }
+  ],
+  "CUDA": [
+   {
+    "normal": {
+     "as it is": 0.9625,
+     "by hand 1": 1.3912,
+     "by hand 2": 0.7372,
+     "ours": 0.6662,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "causal": {
+     "as it is": 0.9379,
+     "by hand 1": 1.3457,
+     "by hand 2": 0.5285,
+     "ours": 0.4743,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "causal-1000-tokens": {
+     "as it is": 0.9715,
+     "by hand 1": 1.3772,
+     "by hand 2": 0.5352,
+     "ours": 0.4758,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "sliding-window": {
+     "as it is": 1.8385,
+     "by hand 1": 2.5196,
+     "by hand 2": 0.1613,
+     "by hand 3": 0.6596,
+     "ours": 0.2289,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "sliding-window-given": {
+     "as it is": 2.5205,
+     "by hand 1": 0.1616,
+     "by hand 2": 0.651,
+     "ours": 0.2319,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "grouped-query": {
+     "as it is": 0.9636,
+     "by hand 1": 1.338,
+     "by hand 2": 0.7047,
+     "ours": 0.709,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "linear": {
+     "as it is": 0.1952,
+     "ours": 0.1841,
+     "passes": []
+    },
+    "gated-deltanet-token": {
+     "as it is": 0.056,
+     "ours": 0.058,
+     "passes": []
+    },
+    "sigmoid": {
+     "as it is": 0.9758,
+     "ours": 0.9898,
+     "passes": []
+    },
+    "relu-squared": {
+     "as it is": 0.9355,
+     "ours": 0.9369,
+     "passes": []
+    },
+    "silu-windowed": {
+     "as it is": 1.7881,
+     "ours": 1.7741,
+     "passes": []
+    },
+    "cosine": {
+     "as it is": 1.0287,
+     "ours": 0.7407,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "packed": {
+     "as it is": 1.872,
+     "by hand 1": 2.5515,
+     "by hand 2": 0.6594,
+     "ours": 0.6885,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "padded": {
+     "as it is": 0.6396,
+     "by hand 1": 0.5606,
+     "ours": 0.5392,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "normal-long": {
+     "as it is": 1.9035,
+     "by hand 1": 2.821,
+     "by hand 2": 0.6537,
+     "ours": 0.7305,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "causal-short": {
+     "as it is": 0.5062,
+     "by hand 1": 0.7382,
+     "by hand 2": 0.3973,
+     "ours": 0.3214,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "linear-small-heads": {
+     "as it is": 0.1624,
+     "ours": 0.1615,
+     "passes": []
+    },
+    "gated-deltanet-token-big": {
+     "as it is": 0.0612,
+     "ours": 0.0641,
+     "passes": []
+    }
+   },
+   {
+    "normal": {
+     "as it is": 0.9755,
+     "by hand 1": 1.3847,
+     "by hand 2": 0.7468,
+     "ours": 0.6883,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "causal": {
+     "as it is": 0.9653,
+     "by hand 1": 1.3801,
+     "by hand 2": 0.5351,
+     "ours": 0.4739,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "causal-1000-tokens": {
+     "as it is": 0.9828,
+     "by hand 1": 1.3916,
+     "by hand 2": 0.5426,
+     "ours": 0.4787,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "sliding-window": {
+     "as it is": 1.8633,
+     "by hand 1": 2.5933,
+     "by hand 2": 0.163,
+     "by hand 3": 0.6942,
+     "ours": 0.2308,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "sliding-window-given": {
+     "as it is": 2.562,
+     "by hand 1": 0.1625,
+     "by hand 2": 0.6978,
+     "ours": 0.2313,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "grouped-query": {
+     "as it is": 0.9957,
+     "by hand 1": 1.3802,
+     "by hand 2": 0.7436,
+     "ours": 0.7282,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "linear": {
+     "as it is": 0.1823,
+     "ours": 0.1797,
+     "passes": []
+    },
+    "gated-deltanet-token": {
+     "as it is": 0.0583,
+     "ours": 0.0556,
+     "passes": []
+    },
+    "sigmoid": {
+     "as it is": 0.9977,
+     "ours": 0.9993,
+     "passes": []
+    },
+    "relu-squared": {
+     "as it is": 0.9431,
+     "ours": 0.9385,
+     "passes": []
+    },
+    "silu-windowed": {
+     "as it is": 1.6627,
+     "ours": 1.6679,
+     "passes": []
+    },
+    "cosine": {
+     "as it is": 1.0767,
+     "ours": 0.7766,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "packed": {
+     "as it is": 1.8766,
+     "by hand 1": 2.5898,
+     "by hand 2": 0.7472,
+     "ours": 0.7603,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "padded": {
+     "as it is": 0.6414,
+     "by hand 1": 0.5762,
+     "ours": 0.5468,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "normal-long": {
+     "as it is": 1.8939,
+     "by hand 1": 2.8143,
+     "by hand 2": 0.731,
+     "ours": 0.7651,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "causal-short": {
+     "as it is": 0.501,
+     "by hand 1": 0.7382,
+     "by hand 2": 0.4026,
+     "ours": 0.3369,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "linear-small-heads": {
+     "as it is": 0.1532,
+     "ours": 0.1554,
+     "passes": []
+    },
+    "gated-deltanet-token-big": {
+     "as it is": 0.0592,
+     "ours": 0.0615,
+     "passes": []
+    }
+   },
+   {
+    "normal": {
+     "as it is": 1.0074,
+     "by hand 1": 1.3959,
+     "by hand 2": 0.7888,
+     "ours": 0.7269,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "causal": {
+     "as it is": 1.0046,
+     "by hand 1": 1.4246,
+     "by hand 2": 0.5645,
+     "ours": 0.495,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "causal-1000-tokens": {
+     "as it is": 1.0082,
+     "by hand 1": 1.3847,
+     "by hand 2": 0.5579,
+     "ours": 0.4937,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "sliding-window": {
+     "as it is": 1.8178,
+     "by hand 1": 2.5396,
+     "by hand 2": 0.1613,
+     "by hand 3": 0.7363,
+     "ours": 0.2304,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "sliding-window-given": {
+     "as it is": 2.5273,
+     "by hand 1": 0.1766,
+     "by hand 2": 0.7519,
+     "ours": 0.2341,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "grouped-query": {
+     "as it is": 1.0084,
+     "by hand 1": 1.3775,
+     "by hand 2": 0.767,
+     "ours": 0.7688,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "linear": {
+     "as it is": 0.1799,
+     "ours": 0.1873,
+     "passes": []
+    },
+    "gated-deltanet-token": {
+     "as it is": 0.0597,
+     "ours": 0.059,
+     "passes": []
+    },
+    "sigmoid": {
+     "as it is": 0.999,
+     "ours": 1.0098,
+     "passes": []
+    },
+    "relu-squared": {
+     "as it is": 0.94,
+     "ours": 0.9398,
+     "passes": []
+    },
+    "silu-windowed": {
+     "as it is": 1.6404,
+     "ours": 1.6276,
+     "passes": []
+    },
+    "cosine": {
+     "as it is": 1.0484,
+     "ours": 0.7426,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "packed": {
+     "as it is": 1.8185,
+     "by hand 1": 2.5559,
+     "by hand 2": 0.7005,
+     "ours": 0.7318,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "padded": {
+     "as it is": 0.6294,
+     "by hand 1": 0.5597,
+     "ours": 0.5406,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "normal-long": {
+     "as it is": 1.9205,
+     "by hand 1": 2.8033,
+     "by hand 2": 0.7132,
+     "ours": 0.7716,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "causal-short": {
+     "as it is": 0.495,
+     "by hand 1": 0.722,
+     "by hand 2": 0.3941,
+     "ours": 0.332,
+     "passes": [
+      "cudnn_attention"
+     ]
+    },
+    "linear-small-heads": {
+     "as it is": 0.1594,
+     "ours": 0.1593,
+     "passes": []
+    },
+    "gated-deltanet-token-big": {
+     "as it is": 0.0588,
+     "ours": 0.0562,
+     "passes": []
+    }
+   }
+  ]
+ },
+ "before the round": {
+  "CPU": [
+   {
+    "normal": {
+     "as it is": 22.5776,
+     "by hand 1": 48.4076,
+     "ours": 23.059,
+     "passes": []
+    },
+    "causal": {
+     "as it is": 35.5036,
+     "by hand 1": 53.9223,
+     "ours": 28.0145,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "causal-1000-tokens": {
+     "as it is": 35.4559,
+     "by hand 1": 51.3085,
+     "ours": 26.7731,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "sliding-window": {
+     "as it is": 60.4069,
+     "by hand 1": 93.1807,
+     "ours": 15.6921,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "sliding-window-given": {
+     "as it is": 92.3522,
+     "ours": 92.5656,
+     "passes": []
+    },
+    "grouped-query": {
+     "as it is": 25.32,
+     "by hand 1": 49.6587,
+     "ours": 25.3079,
+     "passes": []
+    },
+    "linear": {
+     "as it is": 5.7515,
+     "ours": 5.685,
+     "passes": []
+    },
+    "gated-deltanet-token": {
+     "as it is": 5.1031,
+     "ours": 4.9146,
+     "passes": []
+    },
+    "sigmoid": {
+     "as it is": 30.7907,
+     "ours": 31.097,
+     "passes": []
+    },
+    "relu-squared": {
+     "as it is": 31.3831,
+     "ours": 31.6137,
+     "passes": []
+    },
+    "silu-windowed": {
+     "as it is": 56.5293,
+     "ours": 56.7169,
+     "passes": []
+    },
+    "cosine": {
+     "as it is": 23.0136,
+     "ours": 22.9203,
+     "passes": []
+    },
+    "packed": {
+     "as it is": 61.5299,
+     "by hand 1": 94.0641,
+     "ours": 61.639,
+     "passes": []
+    },
+    "padded": {
+     "as it is": 35.8036,
+     "ours": 35.0377,
+     "passes": []
+    },
+    "normal-long": {
+     "as it is": 37.6791,
+     "by hand 1": 92.624,
+     "ours": 36.5867,
+     "passes": []
+    },
+    "causal-short": {
+     "as it is": 21.3042,
+     "by hand 1": 32.0408,
+     "ours": 21.6728,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "linear-small-heads": {
+     "as it is": 5.5273,
+     "ours": 5.5718,
+     "passes": []
+    },
+    "gated-deltanet-token-big": {
+     "as it is": 2.0084,
+     "ours": 2.0684,
+     "passes": []
+    }
+   },
+   {
+    "normal": {
+     "as it is": 22.6912,
+     "by hand 1": 47.0432,
+     "ours": 22.6583,
+     "passes": []
+    },
+    "causal": {
+     "as it is": 37.0745,
+     "by hand 1": 54.7576,
+     "ours": 28.157,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "causal-1000-tokens": {
+     "as it is": 36.7161,
+     "by hand 1": 51.4532,
+     "ours": 27.4529,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "sliding-window": {
+     "as it is": 60.4611,
+     "by hand 1": 94.5214,
+     "ours": 15.5475,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "sliding-window-given": {
+     "as it is": 94.5132,
+     "ours": 94.2327,
+     "passes": []
+    },
+    "grouped-query": {
+     "as it is": 26.4426,
+     "by hand 1": 48.4861,
+     "ours": 24.1348,
+     "passes": []
+    },
+    "linear": {
+     "as it is": 6.174,
+     "ours": 5.8474,
+     "passes": []
+    },
+    "gated-deltanet-token": {
+     "as it is": 5.0812,
+     "ours": 4.8503,
+     "passes": []
+    },
+    "sigmoid": {
+     "as it is": 31.4069,
+     "ours": 31.3374,
+     "passes": []
+    },
+    "relu-squared": {
+     "as it is": 31.7316,
+     "ours": 32.2341,
+     "passes": []
+    },
+    "silu-windowed": {
+     "as it is": 58.0305,
+     "ours": 57.546,
+     "passes": []
+    },
+    "cosine": {
+     "as it is": 21.9963,
+     "ours": 22.2865,
+     "passes": []
+    },
+    "packed": {
+     "as it is": 60.7738,
+     "by hand 1": 93.6339,
+     "ours": 60.9756,
+     "passes": []
+    },
+    "padded": {
+     "as it is": 34.9715,
+     "ours": 34.9032,
+     "passes": []
+    },
+    "normal-long": {
+     "as it is": 37.3149,
+     "by hand 1": 93.4423,
+     "ours": 37.4988,
+     "passes": []
+    },
+    "causal-short": {
+     "as it is": 21.2361,
+     "by hand 1": 31.8289,
+     "ours": 21.9313,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "linear-small-heads": {
+     "as it is": 5.6115,
+     "ours": 5.5425,
+     "passes": []
+    },
+    "gated-deltanet-token-big": {
+     "as it is": 1.996,
+     "ours": 2.0101,
+     "passes": []
+    }
+   },
+   {
+    "normal": {
+     "as it is": 23.8965,
+     "by hand 1": 52.1503,
+     "ours": 23.9387,
+     "passes": []
+    },
+    "causal": {
+     "as it is": 39.9888,
+     "by hand 1": 56.9425,
+     "ours": 28.3071,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "causal-1000-tokens": {
+     "as it is": 38.7392,
+     "by hand 1": 54.3058,
+     "ours": 26.9691,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "sliding-window": {
+     "as it is": 63.943,
+     "by hand 1": 97.8334,
+     "ours": 15.1997,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "sliding-window-given": {
+     "as it is": 95.7258,
+     "ours": 97.3694,
+     "passes": []
+    },
+    "grouped-query": {
+     "as it is": 27.0199,
+     "by hand 1": 51.0526,
+     "ours": 25.3218,
+     "passes": []
+    },
+    "linear": {
+     "as it is": 5.6569,
+     "ours": 5.679,
+     "passes": []
+    },
+    "gated-deltanet-token": {
+     "as it is": 4.9694,
+     "ours": 5.0747,
+     "passes": []
+    },
+    "sigmoid": {
+     "as it is": 32.2585,
+     "ours": 32.1028,
+     "passes": []
+    },
+    "relu-squared": {
+     "as it is": 32.8626,
+     "ours": 32.154,
+     "passes": []
+    },
+    "silu-windowed": {
+     "as it is": 60.8552,
+     "ours": 60.8897,
+     "passes": []
+    },
+    "cosine": {
+     "as it is": 24.4615,
+     "ours": 23.9771,
+     "passes": []
+    },
+    "packed": {
+     "as it is": 65.0998,
+     "by hand 1": 96.6912,
+     "ours": 63.2772,
+     "passes": []
+    },
+    "padded": {
+     "as it is": 34.8433,
+     "ours": 35.3585,
+     "passes": []
+    },
+    "normal-long": {
+     "as it is": 36.9133,
+     "by hand 1": 98.4709,
+     "ours": 38.6107,
+     "passes": []
+    },
+    "causal-short": {
+     "as it is": 22.8157,
+     "by hand 1": 33.3706,
+     "ours": 22.4637,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "linear-small-heads": {
+     "as it is": 5.8283,
+     "ours": 5.6584,
+     "passes": []
+    },
+    "gated-deltanet-token-big": {
+     "as it is": 2.4832,
+     "ours": 2.5149,
+     "passes": []
+    }
+   }
+  ],
+  "CUDA": [
+   {
+    "normal": {
+     "as it is": 0.9523,
+     "by hand 1": 1.3257,
+     "by hand 2": 0.73,
+     "ours": 0.9367,
+     "passes": []
+    },
+    "causal": {
+     "as it is": 0.9721,
+     "by hand 1": 1.424,
+     "by hand 2": 0.5419,
+     "ours": 0.6556,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "causal-1000-tokens": {
+     "as it is": 0.9953,
+     "by hand 1": 1.375,
+     "by hand 2": 0.5453,
+     "ours": 0.7841,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "sliding-window": {
+     "as it is": 1.8158,
+     "by hand 1": 2.5785,
+     "by hand 2": 0.1621,
+     "by hand 3": 0.6655,
+     "ours": 0.3941,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "sliding-window-given": {
+     "as it is": 2.4103,
+     "by hand 1": 0.1617,
+     "by hand 2": 0.6552,
+     "ours": 2.3941,
+     "passes": []
+    },
+    "grouped-query": {
+     "as it is": 0.9707,
+     "by hand 1": 1.3403,
+     "by hand 2": 0.7188,
+     "ours": 0.9779,
+     "passes": []
+    },
+    "linear": {
+     "as it is": 0.1804,
+     "ours": 0.1792,
+     "passes": []
+    },
+    "gated-deltanet-token": {
+     "as it is": 0.0596,
+     "ours": 0.0598,
+     "passes": []
+    },
+    "sigmoid": {
+     "as it is": 0.9845,
+     "ours": 0.9737,
+     "passes": []
+    },
+    "relu-squared": {
+     "as it is": 0.9402,
+     "ours": 0.9396,
+     "passes": []
+    },
+    "silu-windowed": {
+     "as it is": 1.6394,
+     "ours": 1.6417,
+     "passes": []
+    },
+    "cosine": {
+     "as it is": 1.0365,
+     "ours": 1.0199,
+     "passes": []
+    },
+    "packed": {
+     "as it is": 1.7198,
+     "by hand 1": 2.422,
+     "by hand 2": 0.654,
+     "ours": 1.7436,
+     "passes": []
+    },
+    "padded": {
+     "as it is": 0.6227,
+     "by hand 1": 0.5595,
+     "ours": 0.6348,
+     "passes": []
+    },
+    "normal-long": {
+     "as it is": 1.9429,
+     "by hand 1": 2.8451,
+     "by hand 2": 0.667,
+     "ours": 1.9509,
+     "passes": []
+    },
+    "causal-short": {
+     "as it is": 0.5195,
+     "by hand 1": 0.7501,
+     "by hand 2": 0.4008,
+     "ours": 0.4766,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "linear-small-heads": {
+     "as it is": 0.1528,
+     "ours": 0.1585,
+     "passes": []
+    },
+    "gated-deltanet-token-big": {
+     "as it is": 0.0596,
+     "ours": 0.0609,
+     "passes": []
+    }
+   },
+   {
+    "normal": {
+     "as it is": 0.9358,
+     "by hand 1": 1.3214,
+     "by hand 2": 0.7262,
+     "ours": 0.9393,
+     "passes": []
+    },
+    "causal": {
+     "as it is": 0.9951,
+     "by hand 1": 1.4073,
+     "by hand 2": 0.5472,
+     "ours": 0.6864,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "causal-1000-tokens": {
+     "as it is": 0.9923,
+     "by hand 1": 1.3785,
+     "by hand 2": 0.5515,
+     "ours": 0.7933,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "sliding-window": {
+     "as it is": 1.8621,
+     "by hand 1": 2.5846,
+     "by hand 2": 0.164,
+     "by hand 3": 0.6949,
+     "ours": 0.4264,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "sliding-window-given": {
+     "as it is": 2.4071,
+     "by hand 1": 0.1637,
+     "by hand 2": 0.6832,
+     "ours": 2.403,
+     "passes": []
+    },
+    "grouped-query": {
+     "as it is": 0.9991,
+     "by hand 1": 1.3707,
+     "by hand 2": 0.7355,
+     "ours": 1.0043,
+     "passes": []
+    },
+    "linear": {
+     "as it is": 0.1878,
+     "ours": 0.1872,
+     "passes": []
+    },
+    "gated-deltanet-token": {
+     "as it is": 0.0589,
+     "ours": 0.0614,
+     "passes": []
+    },
+    "sigmoid": {
+     "as it is": 0.9844,
+     "ours": 0.9825,
+     "passes": []
+    },
+    "relu-squared": {
+     "as it is": 0.942,
+     "ours": 0.9365,
+     "passes": []
+    },
+    "silu-windowed": {
+     "as it is": 1.661,
+     "ours": 1.6617,
+     "passes": []
+    },
+    "cosine": {
+     "as it is": 1.0167,
+     "ours": 1.0235,
+     "passes": []
+    },
+    "packed": {
+     "as it is": 1.7451,
+     "by hand 1": 2.4081,
+     "by hand 2": 0.6568,
+     "ours": 1.739,
+     "passes": []
+    },
+    "padded": {
+     "as it is": 0.63,
+     "by hand 1": 0.5556,
+     "ours": 0.6211,
+     "passes": []
+    },
+    "normal-long": {
+     "as it is": 1.8106,
+     "by hand 1": 2.6593,
+     "by hand 2": 0.6522,
+     "ours": 1.8171,
+     "passes": []
+    },
+    "causal-short": {
+     "as it is": 0.5184,
+     "by hand 1": 0.7416,
+     "by hand 2": 0.3975,
+     "ours": 0.4754,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "linear-small-heads": {
+     "as it is": 0.146,
+     "ours": 0.1456,
+     "passes": []
+    },
+    "gated-deltanet-token-big": {
+     "as it is": 0.0413,
+     "ours": 0.0414,
+     "passes": []
+    }
+   },
+   {
+    "normal": {
+     "as it is": 0.9808,
+     "by hand 1": 1.4003,
+     "by hand 2": 0.7424,
+     "ours": 0.9789,
+     "passes": []
+    },
+    "causal": {
+     "as it is": 0.9937,
+     "by hand 1": 1.4288,
+     "by hand 2": 0.5549,
+     "ours": 0.6946,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "causal-1000-tokens": {
+     "as it is": 1.039,
+     "by hand 1": 1.3844,
+     "by hand 2": 0.5739,
+     "ours": 0.8432,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "sliding-window": {
+     "as it is": 1.8187,
+     "by hand 1": 2.5216,
+     "by hand 2": 0.1707,
+     "by hand 3": 0.7429,
+     "ours": 0.4324,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "sliding-window-given": {
+     "as it is": 2.3816,
+     "by hand 1": 0.1795,
+     "by hand 2": 0.7599,
+     "ours": 2.3839,
+     "passes": []
+    },
+    "grouped-query": {
+     "as it is": 1.0081,
+     "by hand 1": 1.3598,
+     "by hand 2": 0.7741,
+     "ours": 1.0151,
+     "passes": []
+    },
+    "linear": {
+     "as it is": 0.1803,
+     "ours": 0.1878,
+     "passes": []
+    },
+    "gated-deltanet-token": {
+     "as it is": 0.0561,
+     "ours": 0.0573,
+     "passes": []
+    },
+    "sigmoid": {
+     "as it is": 1.001,
+     "ours": 1.004,
+     "passes": []
+    },
+    "relu-squared": {
+     "as it is": 0.9541,
+     "ours": 0.9576,
+     "passes": []
+    },
+    "silu-windowed": {
+     "as it is": 1.6418,
+     "ours": 1.636,
+     "passes": []
+    },
+    "cosine": {
+     "as it is": 1.0461,
+     "ours": 1.0464,
+     "passes": []
+    },
+    "packed": {
+     "as it is": 1.7334,
+     "by hand 1": 2.4031,
+     "by hand 2": 0.7645,
+     "ours": 1.7461,
+     "passes": []
+    },
+    "padded": {
+     "as it is": 0.613,
+     "by hand 1": 0.5638,
+     "ours": 0.6066,
+     "passes": []
+    },
+    "normal-long": {
+     "as it is": 1.8083,
+     "by hand 1": 2.6457,
+     "by hand 2": 0.7468,
+     "ours": 1.8161,
+     "passes": []
+    },
+    "causal-short": {
+     "as it is": 0.5072,
+     "by hand 1": 0.7012,
+     "by hand 2": 0.413,
+     "ours": 0.5069,
+     "passes": [
+      "only_visible"
+     ]
+    },
+    "linear-small-heads": {
+     "as it is": 0.1448,
+     "ours": 0.1446,
+     "passes": []
+    },
+    "gated-deltanet-token-big": {
+     "as it is": 0.0581,
+     "ours": 0.0577,
+     "passes": []
+    }
+   }
+  ]
+ }
+}
