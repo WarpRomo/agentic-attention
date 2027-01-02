@@ -21,7 +21,7 @@ from pytorch.compiler import compile
 model = compile(model)      # instead of torch.compile(model)
 ```
 
-It takes the same settings as `torch.compile`. To see which passes changed the last program, print
+It takes the settings of `torch.compile`, except `mode`. To see which passes changed the last program, print
 `pytorch.compiler.fired`. An empty list means that you got plain `torch.compile`.
 
 **You need** an NVIDIA GPU, Linux or WSL, and PyTorch. Tested with PyTorch 2.16.0 for CUDA 13.2 on an RTX 5060 laptop GPU.
@@ -85,6 +85,19 @@ written in different ways, odd sizes, infinities and NaNs, small models, and 250
 ```
 python pytorch/checks.py --random 250 --seed 70000
 ```
+
+### Known faults
+
+A reviewing agent read the code on January 1, 2027, and ran programs that the checks above don't have. These faults aren't repaired:
+
+- **Wrong answers in `fuse_linear`, if a tensor is changed in place by `inplace=True` or `out=`** between a matrix multiply and the addition after
+  it. For example `y = x @ w; F.relu(x, inplace=True); y + b`. Methods that end in `_`, such as `mul_`, are fine.
+- **Wrong answers in `fuse_linear`, if the bias of `F.linear` has an unusual shape:** one number, or a row for each token. `nn.Linear` is fine.
+- **Another type under autocast.** With inputs in `float16` inside `autocast("cuda", bfloat16)`, `trim_attention` gives `float16`.
+- **A crash after `trim_attention`,** if the answer is transposed twice and then goes through `.view`.
+- **A second length switches passes off.** PyTorch then compiles for any length, and `fuse_linear` and `trim_attention` do nothing. The answers stay
+  right. With `dynamic=False` the passes work for each length.
+- **`trim_attention` misses many models.** It skips built-in attention that is called with any setting by name, even `dropout_p=0.0`.
 
 **Three known differences:**
 

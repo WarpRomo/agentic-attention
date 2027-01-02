@@ -22,7 +22,7 @@ flowchart TB
 
 ## What you can use it for
 
-- **Speed up your PyTorch model** if it has masks, sigmoid attention or short inputs such as images, on an NVIDIA GPU, with [one line](#in-pytorch).
+- **Speed up your PyTorch model** if it has masks, sigmoid attention or works on images, on an NVIDIA GPU, with [one line](#in-pytorch).
 - **Speed up attention in your JAX model,** on an NVIDIA GPU or, with a causal mask or sliding window, on a CPU, [also with one line](#in-jax).
 - **Let your own coding agent look for a new pass** for [PyTorch, JAX or tinygrad](#improve-the-passes).
 - **Let an agent try to break a pass.** [breaker.py](breaker.py) found mistakes that our checks had missed.
@@ -155,6 +155,8 @@ Simplified. [Every idea, kept or not](docs/IDEAS.md)
 
 ## Limitations
 
+- **Known faults.** Some programs crash and a few unusual ones get wrong answers with our passes for [PyTorch](docs/PYTORCH.md#known-faults) and
+  [JAX](docs/JAX.md#known-faults). Read those lists before you use them.
 - **A wrong pass can still slip through.**
 - **Less exact in rare cases:** in tinygrad on NVIDIA, one pass keeps fewer digits of numbers that are far larger than the rest. That shows
   if they cancel each other out. [Examples](docs/PASSES.md#the-passes)

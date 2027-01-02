@@ -18,6 +18,8 @@ from xla.compiler import jit
 model = jit(model)      # instead of jax.jit(model)
 ```
 
+`jit` takes only the function. What doesn't work is under [known faults](#known-faults).
+
 To see which passes changed the last program, print `xla.compiler.fired`. An empty list means that you got plain `jax.jit`.
 
 **You need** Linux or WSL and JAX. Tested with JAX 0.12.2 on an Intel Core Ultra 7 255HX and an RTX 5060 laptop GPU. Nobody has tried it on a
@@ -45,7 +47,7 @@ If a mask only depends on sizes, the pass works it out while compiling. It cuts 
 from the first to the last that it can see. That works on any chip that XLA has code for, but a kernel that skips hidden parts itself is
 faster.
 
-**What it leaves alone:** masks that come in as an input, depend on the data or differ per head, masks that hide too little, JAX's own
+**What it should leave alone** (see [known faults](#known-faults)): masks that come in as an input, depend on the data or differ per head, masks that hide too little, JAX's own
 attention function, and attention written in a way it doesn't recognise.
 
 ## How well XLA fits
@@ -71,6 +73,17 @@ cover masks written in different ways, odd sizes, infinities and NaNs, and 250 r
 ```
 DEV=CUDA python xla/checks.py --random 250 --seed 2000
 ```
+
+### Known faults
+
+A reviewing agent read the code on January 1, 2027, and ran programs that the checks above don't have. These faults aren't repaired:
+
+- **`cudnn_attention` stops the whole Python process if the mask is an input of the function.** To be safe, build the mask inside it.
+- **`only_visible` raises an error** for a batch of 1 that mixes `einsum` and `@`, and for 16-bit inputs whose scores are asked for in 32 bits.
+- **`only_visible` can give infinity where NaN is right,** if `v` is infinite at a key that a query sees and at one that it doesn't.
+- **The type of the answer can depend on earlier calls,** if one input is a Python number in one call and an array in another.
+- **It doesn't replace all of `jax.jit`.** `vmap` around it, `static_argnums`, `jax.debug.print`, `pure_callback`, and inputs on the CPU while JAX uses the GPU
+  give an error. `grad` works. Large weights that aren't inputs make compiling slow.
 
 ## Speed
 

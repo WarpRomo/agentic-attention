@@ -8,6 +8,10 @@ list your GPU. Don't use Ubuntu 24.04's own `intel-opencl-icd` (23.43): on this 
 Tested in a throwaway copy of an Ubuntu 24.04 system, with the loader from `apt` and the files of Intel's release
 26.44.40734.8 copied to their usual places, not with the `.deb` installer itself.
 
+**PyTorch and JAX.** `requirements.txt` is for tinygrad only. Each of the others goes into an environment of its own: PyTorch with its CUDA build
+([how](https://pytorch.org/get-started/locally/)), or `pip install "jax[cuda13]"`. We tested PyTorch 2.16.0 and JAX 0.12.2. This isn't a package: the
+repo's folder has to be on the Python path, and its files have plain names like `models` and `checks`, which can clash with yours.
+
 **Your own chip.** Add its tinygrad name to `DEVICES` in `build.py` and `open_chip` in `compiler.py`. It works right
 away in plain tinygrad, and passes join in once you add the chip to their `CHIPS`. Tried with a CPU: it compiled and
 ran, but no pass helped, because they are about GPU lanes. A new chip needs its own passes, which is what the agent is
