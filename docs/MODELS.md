@@ -79,3 +79,18 @@ DINOv2 small, with one start each on PyTorch. With our passes, DistilRoBERTa was
 `max-autotune`. That's why `max-autotune` is in the plan. We changed the rule for picking three times after seeing its list, and never after a timing of a model on it: it
 left out models for having an extra ONNX file, it believed wrong sizes, and it let in a copy of a model that needs permission. We also added the fourth task,
 because three of the five models for classifying pictures have no attention.
+
+The trials with PyTorch, in ms and with one start each, so only as a record of what we knew:
+
+| Model | Input | `torch.compile` | `max-autotune` | With our passes |
+|---|---|---|---|---|
+| ViT-Tiny | 1 picture | 1.36 | 0.67 | 1.15 |
+| ViT-Tiny | 8 pictures | 2.28 | 1.68 | 1.85 |
+| DistilRoBERTa | 8 x 128 tokens | 6.65 | 6.48 | 8.89 |
+| DistilRoBERTa | 1 x 512 tokens | 4.06 | 3.95 | 4.42 |
+| DINOv2 small | 1 picture | 4.81 | 4.58 | 4.31 |
+| DINOv2 small | 8 pictures | 29.60 | 28.99 | 27.70 |
+
+**For our own sigmoid programs** we also time [triton-sigmoid](https://pypi.org/project/triton-sigmoid/) 0.1.2, a package with a kernel made by hand
+([rivals.py](../pytorch/rivals.py)).
+**KernelBench** in 16 and in 32 bits is reported apart, never as one number.
