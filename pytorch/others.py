@@ -26,6 +26,7 @@ sys.path.append(str(Path(__file__).resolve().parent.parent))
 import compiler  # noqa: E402
 from improve import undisturbed  # noqa: E402
 from judging import take_turns, wrong  # noqa: E402
+from measure import tuning  # noqa: E402
 
 TEXT = {"1 x 512 tokens": (1, 512), "8 x 128 tokens": (8, 128)}
 PICTURES = {"1 image": 1, "8 images": 8}
@@ -121,6 +122,20 @@ def run(program, x):
     return (time.perf_counter() - begin) * 1000
 
 
+def ways(model):
+    """{version: the model compiled that way}"""
+    found = {
+        "as it is": model,
+        "torch.compile": torch.compile(model),
+        "with the passes": compiler.compile(model),
+    }
+    for mode, options in tuning().items():  # these compile for minutes
+        mode = mode.replace("tuned", "max-autotune")
+        found[f"torch.compile, {mode}"] = torch.compile(model, options=options)
+        found[f"with the passes, {mode}"] = compiler.compile(model, options=options)
+    return found
+
+
 def measure(about, task, settings):
     """{setting: {version: ms}} for one fresh start"""
     found, seconds = {}, {}
@@ -129,14 +144,7 @@ def measure(about, task, settings):
         if name not in settings:
             continue
         torch._dynamo.reset()
-        tuned = torch._inductor.list_mode_options("max-autotune")  # compiles for minutes
-        versions = {
-            "as it is": model,
-            "torch.compile": torch.compile(model),
-            "torch.compile, max-autotune": torch.compile(model, options=tuned),
-            "with the passes": compiler.compile(model),
-            "with the passes, max-autotune": compiler.compile(model, options=tuned),
-        }
+        versions = ways(model)
         runs, first = {}, seconds.setdefault(name, {})
         for version in np.random.permutation(list(versions)):
             program = versions[version := str(version)]

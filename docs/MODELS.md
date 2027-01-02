@@ -55,6 +55,8 @@ leaves out `max-autotune`. We time them again in five starts, with `max-autotune
 
 **Added later on January 1, also before any timing of these or of a picked model:**
 
+- **All of `max-autotune`.** On a GPU with fewer than 68 cores, PyTorch leaves its own matmul kernels out of `max-autotune`, because they take long to
+  compile. Ours is such a GPU. So PyTorch's and ours are also timed with `max_autotune_gemm_min_sms=1`, which brings them back. It counts as one of PyTorch's ways.
 - **KernelBench.** Other papers use [KernelBench](https://github.com/ScalingIntelligence/KernelBench), a set of PyTorch programs for agents that write kernels.
   [kernelbench.py](../pytorch/kernelbench.py) takes each of its problems whose code has the word "softmax" or "attention", at commit 423217d. That also finds programs with
   a softmax but no attention, and they stay in. Sizes and inputs are KernelBench's own. It uses 32 bits, where most of our passes do nothing, so we run each problem in

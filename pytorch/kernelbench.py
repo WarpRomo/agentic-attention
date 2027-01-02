@@ -70,17 +70,10 @@ def look(path):
 def measure(path, settings):
     """{setting: {version: ms}} for one fresh start"""
     found, seconds = {}, {}
-    more = dict(options=torch._inductor.list_mode_options("max-autotune"))
     for name in settings:
         model, args = load(path, BITS[name])
         torch._dynamo.reset()
-        versions = {
-            "as it is": model,
-            "torch.compile": torch.compile(model),
-            "torch.compile, max-autotune": torch.compile(model, **more),
-            "with the passes": compiler.compile(model),
-            "with the passes, max-autotune": compiler.compile(model, **more),
-        }
+        versions = others.ways(model)
         runs, first = {}, seconds.setdefault(name, {})
         for version in np.random.permutation(list(versions)):
             program = versions[version := str(version)]

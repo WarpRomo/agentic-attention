@@ -155,14 +155,22 @@ def same_code(fn, shapes, first, second):
     return found[0] == found[1]
 
 
+def tuning():
+    """max-autotune, which tries many kernels: {how: options}. Below 68 cores, PyTorch leaves its
+    own matmul kernels out of it, because they take long to compile. The second one has them too."""
+    mode = torch._inductor.list_mode_options("max-autotune")
+    return {"tuned": mode, "tuned, all kernels": mode | {"max_autotune_gemm_min_sms": 1}}
+
+
 def tuned(fn, ways, passes, args):
-    """Add max-autotune, which tries many kernels, to the ways. Returns how long the first call took
-    for each way of compiling, without anything kept from before."""
-    more = dict(options=torch._inductor.list_mode_options("max-autotune"))
+    """Add max-autotune to the ways. Returns how long the first call took for each way of
+    compiling, without anything kept from before."""
     hand = {k: w for k, w in ways.items() if k.startswith("by hand") and "," not in k}
-    for how, way in {"compiled": fn, **hand}.items():
-        ways[f"{how}, tuned"] = compiler.compile(compiler.fresh(way), [], **more)
-    ways["ours, tuned"] = compiler.compile(compiler.fresh(fn), passes, **more)
+    for mode, options in tuning().items():
+        for how, way in {"compiled": fn, **hand}.items():
+            way = compiler.fresh(way)
+            ways[f"{how}, {mode}"] = compiler.compile(way, [], options=options)
+        ways[f"ours, {mode}"] = compiler.compile(compiler.fresh(fn), passes, options=options)
     timed = {k: w for k, w in ways.items() if "tuned" in k}
     timed["compiled"] = compiler.compile(compiler.fresh(fn), [])
     timed["ours"] = compiler.compile(compiler.fresh(fn), passes)
