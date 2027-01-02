@@ -142,3 +142,58 @@ def plus(x, y):
     kernel = torch.library.wrap_triton(kernel_for_test.add)
     kernel[(x.numel() // 32,)](x, y, out, 32)
     return out
+
+
+def test_it_takes_a_mode_like_torch_compile():
+    args = inputs()
+    with torch.no_grad():
+        out = compiler.compile(compiler.fresh(causal), mode="reduce-overhead")(*args)
+    assert compiler.fired == ["skip_hidden"] and same(out, causal(*args))
+
+
+F = torch.nn.functional
+WRITE = [
+    lambda x, y: F.relu(x, inplace=True),
+    lambda x, y: F.relu(x, True),
+    lambda x, y: torch.add(y, 1, out=x),
+    lambda x, y: x.mul_(2),
+    lambda x, y: x.__iadd__(1),
+    lambda x, y: torch.ops.aten.mul_.Scalar(x, 2),
+    lambda x, y: F.normalize(y, 2.0, -1, 1e-12, x),
+    lambda x, y: F.embedding(y[0].long(), x, None, 0.01),
+    lambda x, y: torch._foreach_mul_([y + 1, x], 2),
+    lambda x, y: x.t_(),
+    lambda x, y: x.set_(y * 2),
+]
+ONLY_READ = [
+    lambda x, y: F.relu(x),
+    lambda x, y: F.relu(x, inplace=False),
+    lambda x, y: F.embedding(y[0].long(), x),
+    lambda x, y: F.dropout(x, 0.5, training=False),
+    lambda x, y: x.view(-1)[2:] * 2,
+    lambda x, y: (x @ y).softmax(-1),
+    lambda x, y: torch.nn.functional.scaled_dot_product_attention(x, y, y),
+]
+
+
+@pytest.mark.parametrize("program", WRITE + ONLY_READ)
+def test_it_sees_every_way_to_write_into_a_tensor(program):
+    """And which tensor it is. The metadata of a tensor counts as the tensor."""
+    seen = {}
+
+    def look(graph):
+        x = next(n for n in graph.nodes if n.op.startswith("call"))  # the first step makes it
+        before = {n: n.meta["example_value"].shape for n in graph.find_nodes(op="placeholder")}
+        seen["x"] = any(x in compiler.written(n) for n in graph.nodes)
+        assert before == {n: n.meta["example_value"].shape for n in before}
+
+    torch._dynamo.reset()  # it gives up after eight versions of one line of code
+    with torch.no_grad():
+        x, y = torch.ones(4, 4, device="cuda"), torch.ones(4, 4, device="cuda")
+
+        def inside(x, y):
+            x = x + 1  # on an input, PyTorch runs some of these steps outside of the graph
+            return program(x, y), x * 1
+
+        compiler.compile(inside, [a_pass(look)], strict=True)(x, y)
+    assert seen["x"] == (program in WRITE)

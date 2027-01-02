@@ -35,6 +35,8 @@ def graph(program):
 def replace(program, old, names, q, k, v, scale, mask, fill):
     t, batch = old.dtype, [x for x in names if x and x[0] == "batch"]
     given = list(dict.fromkeys(x for x, _ in (q, k, v)))
+    if mask and any(x.op == "parameter" and x not in given for x in before(mask[0], given)):
+        return  # the mask is an input too, and the steps below only hand on q, k and v
     q, k, v = (flat(program, *x, [*batch, *last]) for x, last in ((q, "QH"), (k, "KH"), (v, "KD")))
     (_, heads, tokens, size), (_, _, keys, wide) = q.shape, v.shape
     if tokens * keys < LEAST or any(n % 8 or n > 256 for n in (size, wide)):
@@ -150,6 +152,8 @@ def function(program, name, given, root):
     types = ", ".join(x.type for x in given)
     lines = [f"  %given = ({types}) parameter(0)"]
     for step in before(root, given):
+        if step.op == "parameter" and step not in given:
+            raise ValueError(f"{name} needs the input {step.name}")  # XLA would stop the process
         inside = ", ".join(f"%{x.name}" for x in step.args) or step.inside
         code = f"{step.op}({inside}){step.rest}"
         if step in given:
@@ -196,8 +200,9 @@ def softmax(program, step, names):
     if power.op != "exponential" or total is None or masks.through(total, "convert") is not power:
         return None
     x = power.args[0]
-    if x.op == "subtract" and per_row(program, x.args[1], axis, "maximum", -np.inf) is x.args[0]:
-        x = x.args[0]
+    if x.op != "subtract" or per_row(program, x.args[1], axis, "maximum", -np.inf) is not x.args[0]:
+        return None  # without taking the largest off first, large scores give NaN. cuDNN's don't
+    x = x.args[0]
     x, names = back(x, names)
     mask, fill = None, -np.inf
     if x.op == "select":

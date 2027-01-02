@@ -39,10 +39,11 @@ def graph(program):
         for a, b, c, d in pieces:
             part = program.cut(q, axis, a, b), program.cut(k, axis + turned, c, d)
             hide = program.cut(program.cut(mask, axis, a, b), axis + 1, c, d)
-            answers.append(attend(program, *part, program.cut(v, axis, c, d), turned, scale, hide))
+            new = attend(program, *part, program.cut(v, axis, c, d), turned, scale, hide)
+            answers.append(spoil(program, new, v, axis, c, d))
         rest = f"dimensions={{{axis}}}"
         new = program.add("concatenate", step.dtype, step.shape, *answers, rest=rest)
-        program.replace(step, spoil(program, new, v, axis))
+        program.replace(step, new)
 
 
 def attend(program, q, k, v, turned, scale, mask):
@@ -71,15 +72,17 @@ def multiply(program, a, b, over, dtype, shape):
     return program.add("dot", dtype, shape, a, b, rest=rest)
 
 
-def spoil(program, answer, v, axis):
-    """A hidden infinity or NaN in v still counts: 0 times it is NaN, and we never multiply it."""
+def spoil(program, answer, v, axis, start, stop):
+    """An infinity or NaN in what we left out of v still counts: 0 times it is NaN."""
     shape, t = answer.shape, answer.dtype
-    zero = program.add("multiply", t, v.shape, v, program.number(0, t, v.shape))
-    lost = program.reduce("add", zero, 0, axis)
-    lost = program.spread(lost, shape, [i for i in range(len(shape)) if i != axis])
-    fine = program.add("is-finite", "pred", shape, answer)
-    lost = program.add("select", t, shape, fine, lost, program.number(0, t, shape))
-    return program.add("add", t, shape, answer, lost)
+    for a, b in ((0, start), (stop, v.shape[axis])):
+        if a < b:
+            rest = program.cut(v, axis, a, b)
+            zero = program.add("multiply", t, rest.shape, rest, program.number(0, t, rest.shape))
+            lost = program.reduce("add", zero, 0, axis)
+            lost = program.spread(lost, shape, [i for i in range(len(shape)) if i != axis])
+            answer = program.add("add", t, shape, answer, lost)
+    return answer
 
 
 # ---- recognising it
@@ -122,6 +125,9 @@ def attention(program, step):
     if not (found := times(scores)) or len(program.users(scores)) > 1 or len(program.users(x)) > 2:
         return None
     q, k, over = found
+    every = (q, k, v, scores, x, step)
+    if len({a.dtype for a in every}) > 1 or len({a.shape[:-2] for a in (q, k, v, step)}) > 1:
+        return None  # `attend` works in one type, and with the same batch and heads everywhere
     if hides:
         mask = program.add("not", "pred", mask.shape, mask)
     return q, k, v, over == len(q.shape) - 2, scale, mask

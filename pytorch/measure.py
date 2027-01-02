@@ -25,6 +25,7 @@ from torch._inductor.graph import GraphLowering
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 import compiler  # noqa: E402
 import programs  # noqa: E402
+from improve import quiet  # noqa: E402
 from judging import take_turns  # noqa: E402
 
 codes = []  # what torch.compile wrote, one text per graph
@@ -85,12 +86,15 @@ def best_plain(fn, shapes, args):
 
 def measure(fn, shapes, versions, warm_up=1.5, rounds=25):
     """Time each version (a list of passes). Returns {name: ms} and {name: speedup over the first}.
-    No passes at all means the fastest plain way."""
+    [] means the fastest way without passes, and None the same code without them."""
     torch.cuda.empty_cache()
     torch._dynamo.reset()
     args, runs = programs.inputs(shapes), {}
     for name, passes in versions.items():
-        program = compiled(fn, args, passes)[0] if passes else best_plain(fn, shapes, args)[1]
+        if passes == []:
+            program = best_plain(fn, shapes, args)[1]
+        else:
+            program = compiled(fn, args, passes or [])[0]
         runs[name, 0] = partial(run, program, args)
     return take_turns(runs, list(versions), 1, warm_up, rounds)
 
@@ -216,7 +220,7 @@ def main():
     suite = programs.PRACTICE | programs.ALL_FAMILIES
     if a.held_out:
         suite = importlib.import_module("held_out").HELD_OUT
-    results = {}
+    results, disturbed = {}, []
     print(f"{'ms on NVIDIA':26}  as it is  compiled   by hand      ours  passes that changed it")
     for name, (fn, shapes) in suite.items():
         if a.only and name not in a.only:
@@ -231,7 +235,12 @@ def main():
         if a.rivals:
             ways |= working_rivals(fn, args)
         runs = {(how, 0): partial(run, way, args) for how, way in ways.items()}
+        before = quiet()
         ms = {how: round(t, 4) for how, t in take_turns(runs, list(ways), rounds=25)[0].items()}
+        if not (before and quiet()):
+            print(f"{name:26} doesn't count, because something else used the GPU", flush=True)
+            disturbed.append(name)
+            continue
         results[name] = ms | {"passes": by} | ({"compile seconds": seconds} if seconds else {})
         hand = min((t for how, t in ms.items() if how.startswith("by hand")), default=None)
         row = (ms["as it is"], ms["compiled"], hand, ms["ours"])
@@ -239,6 +248,7 @@ def main():
         print(f"{name:26}{text}  {' '.join(by) or '-'}", flush=True)
     if a.json:
         a.json.write_text(json.dumps(results, indent=1) + "\n")
+    raise SystemExit(bool(disturbed))
 
 
 if __name__ == "__main__":

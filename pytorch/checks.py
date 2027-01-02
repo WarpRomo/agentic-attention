@@ -13,6 +13,7 @@ random masks, scores that somebody else reads, and so on.
 
 import collections
 import importlib
+import operator
 import random
 import sys
 from functools import partial
@@ -20,7 +21,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from torch.nn.functional import gelu, relu
+from torch.nn.functional import embedding, gelu, normalize, relu, silu
 from torch.nn.functional import linear as torch_linear
 from torch.nn.functional import scaled_dot_product_attention as builtin
 from torch.utils._python_dispatch import TorchDispatchMode
@@ -56,16 +57,18 @@ used = collections.Counter()  # in how many checks each pass changed something
 torch.set_grad_enabled(False)
 
 
-def answer(program, args):
-    """All numbers of the answer, in one row."""
+def answer(program, args, types=None):
+    """All numbers of the answer, in one row. Its type goes into the list `types`."""
     out = program(*[a.clone() if isinstance(a, torch.Tensor) else a for a in args])
+    if types is not None:
+        types.append((out[0] if isinstance(out, tuple) else out).dtype)
     return torch.cat([p.flatten().double() for p in (out if isinstance(out, tuple) else (out,))])
 
 
 def compare(fn, make, passes, noisy=False):
     """What is wrong with the answers, or None."""
     torch._dynamo.reset()
-    draws, changed = [make(i) for i in range(DRAWS if noisy else 1)], []
+    draws, changed, types = [make(i) for i in range(DRAWS if noisy else 1)], [], []
     wide = [[a.double() if is_float(a) else a for a in args] for args in draws]
     try:
         plain = torch.cat([answer(fn, args) for args in draws])
@@ -73,7 +76,7 @@ def compare(fn, make, passes, noisy=False):
         if fn in LINEAR:
             rounded = exact.to(draws[0][0].dtype).double()
             plain = library_right(fn, draws, plain, rounded)
-        length = fn(*draws[0])
+        length = fn(*(a.clone() if isinstance(a, torch.Tensor) else a for a in draws[0]))
         dtype = (length[0] if isinstance(length, tuple) else length).dtype
         length = length.shape[-1] if isinstance(length, torch.Tensor) and length.ndim else None
     except Exception as problem:
@@ -83,12 +86,14 @@ def compare(fn, make, passes, noisy=False):
         program = compiler.compile(compiler.fresh(fn), these, strict=True)
         found = []
         for args in draws:
-            found.append(answer(program, args))
+            found.append(answer(program, args, types))
             changed.extend(compiler.fired)
         return torch.cat(found)
 
     problem = judge(ours_with(passes), plain, exact, length, noisy, dtype)
     used.update(set(changed))
+    if changed and types[-1] != dtype:
+        return f"the answer's type is {types[-1]} and should be {dtype}"
     if problem and not changed:
         return None  # no pass did anything, so this is torch.compile's own
     if problem:
@@ -221,6 +226,10 @@ LEFT_ALONE = {
 }
 
 
+def causal_mask(q, k):
+    return ones(q, k).tril()
+
+
 def hidden(q, k, v, mask):
     return scores_of(q, k).masked_fill(~mask(q, k), -float("inf")).softmax(-1) @ v
 
@@ -348,6 +357,20 @@ def unusual_scale(q, k, v):
     return torch.softmax(scores.masked_fill(~window_mask(q, k), -float("inf")), dim=3) @ v
 
 
+def mask_changed(q, k, v, change):
+    """The mask isn't what its first line says."""
+    mask = window_mask(q, k, 100)
+    change(mask)
+    return hidden(q, k, v, lambda q, k: mask)
+
+
+MASK_CHANGED = {
+    "&=": lambda mask: operator.iand(mask, mask.roll(50, 0)),
+    "by its method": lambda mask: mask.__iand__(mask.roll(50, 0)),
+    "as out": lambda mask: torch.logical_and(mask, mask.roll(50, 0), out=mask),
+    "set_": lambda mask: mask.set_(mask & mask.roll(50, 0)),
+    "filled": lambda mask: mask[:, 40:].masked_fill_(mask[:, :-40].roll(9, 0), False),
+}
 SIGMOIDS = [switched_off, filled_before, filled_after]
 FORMULAS = [other_way, sigmoid_twice, sigmoid_of_minus, sigmoid_learned, sigmoid_flat]
 FORMULAS += [sigmoid_changed, sigmoid_values_changed]
@@ -384,7 +407,44 @@ def scaled_window(q, k, v, scale):
     return builtin(q, k, v, attn_mask=window_mask(q, k), scale=scale)
 
 
+def builtin_autocast(q, k, v):
+    with torch.autocast("cuda", torch.bfloat16):
+        return builtin(q, k, v)
+
+
+def builtin_swapped_twice(q, k, v):
+    return builtin(q, k, v).transpose(1, 2).transpose(1, 2).view(len(q), -1, v.shape[-1])
+
+
+def builtin_heads_apart(q, k, v):
+    """The reshape does nothing, so what comes after it meets the heads as they lie in memory."""
+    batch, heads, tokens, dim = q.shape
+    y = builtin(q, k, v).transpose(1, 2).reshape(batch, tokens, heads, dim)
+    return y.transpose(1, 2).view(batch, heads, -1)
+
+
+def builtin_batch_flat(q, k, v):
+    return builtin(q[:1], k[:1], v[:1]).transpose(1, 2).flatten(0, 1).transpose(0, 1).sum(-1)
+
+
+def builtin_copy_changed(q, k, v):
+    """`contiguous` makes a copy here, and a change to it doesn't reach the first one."""
+    y = builtin(q, k, v).transpose(1, 2)
+    y.contiguous().zero_()
+    return y
+
+
+def builtin_copied(q, k, v):
+    return builtin(q, k, v).transpose(1, 2).contiguous().view(q.shape[0], q.shape[2], -1)
+
+
+def builtin_settings(q, k, v):
+    return builtin(q, k, v, attn_mask=None, dropout_p=0.0, is_causal=False)
+
+
 BUILT_IN = [builtin_view, builtin_swapped, builtin_both]
+BUILT_IN += [builtin_autocast, builtin_swapped_twice, builtin_settings]
+BUILT_IN += [builtin_heads_apart, builtin_batch_flat, builtin_copy_changed, builtin_copied]
 BUILT_IN += [partial(builtin_scaled, scale=x) for x in (0.3, 0.0, -0.1)]
 
 
@@ -453,6 +513,72 @@ LINEAR = [
 LINEAR += [linear_every_second, linear_used_twice, linear_changed]
 
 
+def linear_writes_x(x, w, b):
+    y = x @ w
+    relu(x, inplace=True)
+    return gelu(y + b[0])
+
+
+def linear_writes_by_place(x, w, b):
+    y = x @ w
+    silu(x, True)
+    return relu(y + b[0])
+
+
+def linear_out(x, w, b):
+    y = x @ w
+    torch.mul(w, 2, out=w)
+    return gelu(y + b[0])
+
+
+def linear_out_bias(x, w, b):
+    y = x @ w
+    b = b[0]
+    torch.add(b, 3, out=b)
+    return y + b
+
+
+def linear_one_bias(x, w, b):
+    return torch_linear(x, w.t().contiguous(), b[0, :1])
+
+
+def linear_number_bias(x, w, b):
+    return gelu(torch_linear(x, w.t().contiguous(), b[0, 0]))
+
+
+def linear_bias_per_row(x, w, b):
+    return torch_linear(x[0], w.t().contiguous(), x[1, :, :1] * b)
+
+
+def linear_autocast(x, w, b):
+    with torch.autocast("cuda", torch.bfloat16):
+        return gelu(x @ w + b[0])
+
+
+LINEAR += [linear_writes_x, linear_writes_by_place, linear_out, linear_out_bias, linear_one_bias]
+LINEAR += [linear_number_bias, linear_bias_per_row, linear_autocast]
+
+
+def linear_then(x, w, b, change):
+    """Something is written into between the multiply and the bias."""
+    y = x @ w
+    change(x, w)
+    return gelu(y + b[0])
+
+
+WRITES = {
+    "x += 1, by name": lambda x, w: x.__iadd__(1),
+    "w *= 2, by name": lambda x, w: w.__imul__(2),
+    "x, by its operator": lambda x, w: torch.ops.aten.mul_.Scalar(x, 2),
+    "x, as the fifth argument": lambda x, w: normalize(x, 2.0, -1, 1e-12, x),
+    "w, to keep rows short": lambda x, w: embedding(
+        torch.arange(9, device=w.device), w, None, 0.01
+    ),
+    "x, two at once": lambda x, w: torch._foreach_mul_([x, w], 2),
+    "x, in part": lambda x, w: x[:, 3:7].index_fill_(1, torch.zeros(1).long().to(x.device), 5),
+}
+
+
 def name_of(fn):
     return f"{fn.func.__name__} {fn.keywords}" if isinstance(fn, partial) else fn.__name__
 
@@ -480,8 +606,9 @@ def random_program(seed):
     else:
         fn = pick.choice(plain)
         text = fn.__name__
-        if fn is in_a_layer:
+        if fn in (in_a_layer, sigmoid_changed):  # they add values to queries or keys
             wide = dim
+        if fn is in_a_layer:
             # With large numbers plain code gives NaN in nearly all rows, and rounding between the
             # two attentions moves the rest a lot, so there is nothing to compare with.
             kind = "normal" if kind in BIG else kind
@@ -566,7 +693,13 @@ def everything(suite, randoms=40, seed=0):
                     make,
                     kind in BIG,
                 )
+    for text, change in WRITES.items():
+        make = partial(make_inputs, [(2, 197, 100), (100, 70), (1, 70)], "normal", torch.half)
+        yield f"linear_then, {text}", partial(linear_then, change=change), make, False
     full = programs.qkv(600, 2, 32)
+    for text, change in MASK_CHANGED.items():
+        make = partial(make_inputs, full, "normal", torch.half)
+        yield f"mask_changed, {text}", partial(mask_changed, change=change), make, False
     for way in WRITTEN:
         make = partial(with_mask, full)
         yield (

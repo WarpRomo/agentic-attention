@@ -19,9 +19,11 @@ from pytorch.compiler import call, load, shape
 
 fuse_linear = load(Path(__file__).with_name("fuse_linear.py"))
 is_call, split, TYPES = fuse_linear.is_call, fuse_linear.split, fuse_linear.TYPES
+only_user = fuse_linear.only_user
 
 CHIPS = ["CUDA"]
 SAVES = 1.2  # PyTorch's padded work has to be this many times ours
+FLATTENS = (torch.reshape, torch.flatten, "reshape", "flatten")
 ATTENTION = (torch.nn.functional.scaled_dot_product_attention,)
 
 
@@ -137,8 +139,15 @@ def fits(q, k, v):
 
 
 def swaps(n):
-    """Does this step only swap heads and tokens?"""
-    return is_call(n, torch.transpose, "transpose") and set(n.args[1:]) in ({1, 2}, {-3, -2})
+    """Does this step only swap heads and tokens, and the only one after it put each token's heads
+    into one row? PyTorch copies there. Anything else may count on its order in memory."""
+    swapped = is_call(n, torch.transpose, "transpose") and set(n.args[1:]) in ({1, 2}, {-3, -2})
+    if not swapped or not (after := only_user(n)):
+        return False
+    if is_call(after, "contiguous"):
+        return len(after.args) == 1 and not after.kwargs
+    batch, tokens, heads, dim = shape(n)
+    return is_call(after, *FLATTENS) and shape(after) == (batch, tokens, heads * dim)
 
 
 def graph(graph):
@@ -149,7 +158,10 @@ def graph(graph):
             scale = shape(n.args[0])[-1] ** -0.5
         if not isinstance(scale, (int, float)) or scale <= 0 or not fits(*n.args):
             continue
+        if n.meta["example_value"].dtype != n.args[0].meta["example_value"].dtype:
+            continue  # inside autocast the answer gets another type
         with graph.inserting_before(n):
-            new = call(graph, attend, *n.args, float(scale), all(map(swaps, n.users)))
+            after = only_user(n)
+            new = call(graph, attend, *n.args, float(scale), bool(after and swaps(after)))
         n.replace_all_uses_with(new)
         graph.erase_node(n)

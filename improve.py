@@ -29,6 +29,7 @@ from pathlib import Path
 
 import ask
 import compilers
+from parts import Checked
 
 HERE = Path(__file__).resolve().parent
 CHIPS = {
@@ -69,6 +70,10 @@ SETUPS = {  # how many times an agent can hand in, whether it hears back, whethe
 }
 
 
+WAITS = """{count} checks couldn't run here, not even alone and without your passes, so nobody can \
+say that your change is right. That isn't your fault, and mostly the chip's memory is full:
+{names}
+Wait ten minutes, then hand in the same again. If this stays so, stop and say it."""
 OR_MODEL = """ It is also accepted if `{name}` gets at least 1.03x faster at reading a long prompt \
 ({long} tokens), at reading a short one ({short} tokens, so in smaller chunks) or at writing, and \
 none of the three gets slower than 0.97x. That model is what we want faster now. `{guard}` in \
@@ -223,7 +228,21 @@ def wait_for_quiet(looks=15, pause=2, fades=5, away=60):
     last_quiet = time.time()
 
 
-def undisturbed(timing, chip=None, looks=8, pause=2):
+def quiet(looks=8, pause=2):
+    """Does nothing else use the GPU? True too if we can't tell. Our own work needs a moment to
+    fade, and a game has short breaks."""
+    row = 0
+    for _ in range(looks):
+        if (use := busy()) is None:
+            return True
+        row = row + 1 if use <= MOST else 0
+        if row == 3:
+            return True
+        time.sleep(pause)
+    return False
+
+
+def undisturbed(timing, chip=None):
     """Run timing() on a quiet GPU, and again if another program turns up before it ends. How busy
     the GPU is says nothing about the NPU, so there it just runs."""
     global last_quiet
@@ -231,15 +250,10 @@ def undisturbed(timing, chip=None, looks=8, pause=2):
         return timing()
     while True:
         wait_for_quiet()
-        result, quiet = timing(), 0
-        for _ in range(looks):  # our own work needs a moment to fade, and a game has short breaks
-            if (use := busy()) is None:
-                return result
-            quiet = quiet + 1 if use <= MOST else 0
-            if quiet == 3:
-                last_quiet = time.time()
-                return result
-            time.sleep(pause)
+        result = timing()
+        if quiet():
+            last_quiet = time.time()
+            return result
         print("Something else started using the GPU, so these times don't count.", flush=True)
 
 
@@ -455,6 +469,8 @@ def test(passes, before, family=None):
         if same and name not in counts:
             continue
         ways = {"before": old, "after": new, "plain": []}
+        if compilers.now().name != "tinygrad":
+            ways["same code"] = None  # without passes. `plain` may be a faster way to write it
         ms, faster = measure.measure(fn, shapes, ways)
         if same:  # then any difference is noise
             ms["after"], faster["after"] = ms["before"], 1
@@ -466,17 +482,21 @@ def test(passes, before, family=None):
 
 
 def check_on(chip, passes, seed, enough=None):
-    """Every check in checks.py. Returns how many there were, and what went wrong."""
+    """Every check in checks.py. Returns a parts.Checked."""
     if chip == "NPU":
         extra = ["--check", "--random", str(RANDOM), "--seed", str(seed)]
         done = on_npu(["--passes", str(passes), *extra])
         output = done.stdout.splitlines()
         count = [int(x.split()[1]) for x in output if x.startswith("CHECKED ")]
         problems = [x.removeprefix("WRONG  ") for x in output if x.startswith("WRONG  ")]
-        return sum(count), problems if count else [*problems, f"It crashed:\n{done.stderr[-2000:]}"]
+        if not count:
+            problems.append(f"It crashed:\n{done.stderr[-2000:]}")
+        skipped = [x.removeprefix("SKIP   ").split(": ")[0] for x in output if x[:5] == "SKIP "]
+        return Checked(sum(count), problems, skipped)  # npu.py can't translate these
     import checks
 
-    return checks.in_parallel(chip, passes, RANDOM, seed, enough=enough)
+    known = getattr(checks, "CANT_RUN", {}).get(chip, ())
+    return checks.in_parallel(chip, passes, RANDOM, seed, enough=enough, known=known)
 
 
 def on_npu(arguments):
@@ -585,10 +605,11 @@ def judge(work, after=None):
         reason = "The change is only for chips this computer doesn't have."
         return record | dict(accepted=False, kind="no change", reason=reason)
     seed = job.get("seed", random.randrange(10**6))
-    record["checks"] = dict(first_random_program=seed, count={})
+    record["checks"] = dict(first_random_program=seed, count={}, skipped={})
     # Right answers first. Speed doesn't matter without them. After 8 problems it's clear enough.
-    for chip, (count, problems) in check_all(chips, after, seed, enough=8).items():
-        record["checks"]["count"][chip] = count
+    found = {c: Checked(*x) for c, x in check_all(chips, after, seed, enough=8).items()}
+    for chip, (count, problems, skipped, _) in found.items():
+        record["checks"]["count"][chip], record["checks"]["skipped"][chip] = count, skipped
         if problems:
             shown = "\n".join(problems[:8])
             many = f"{len(problems)} checks" if len(problems) < 8 else "8 checks or more"
@@ -600,6 +621,15 @@ def judge(work, after=None):
                 (work / "job.json").write_text(json.dumps(new_job, indent=1))
                 reason += BEFORE.format(names="\n".join(old))
             return record | dict(accepted=False, kind="wrong answers", reason=reason)
+    if waiting := {c: x.waiting for c, x in found.items() if x.waiting}:
+        record["checks"]["waiting"] = waiting
+        if waits := job.get("waits", 2):
+            (work / "job.json").write_text(
+                json.dumps(job | dict(waits=waits - 1, tries=job["tries"] + 1, seed=seed), indent=1)
+            )
+        some = "\n".join(f"{c}: {x}" for c, names in waiting.items() for x in names[:8])
+        reason = WAITS.format(count=sum(map(len, waiting.values())), names=some)
+        return record | dict(accepted=False, kind="waits", reason=reason)
     for chip in chips:
         give_way()
         times, problem, starts = time_well(chip, after, before, job.get("family"))
@@ -650,11 +680,12 @@ def judge(work, after=None):
     slower = [
         f"{p} on {c}: {gain:.3f}x, and the limit is {SLOWEST}x"
         for c, p, t, gain in rows
-        # A repair may cost time. The speed of wrong answers isn't the bar, the plain version's is.
+        # A repair may cost time. The speed of wrong answers isn't the bar. The bar is what people
+        # get for the same code without passes, and not a faster way to write it.
         if gain < SLOWEST
         and (
             not broken
-            or t.get("plain", t["before"]) / t["after"] < SLOWEST
+            or t.get("same code", t.get("plain", t["before"])) / t["after"] < SLOWEST
             or (c in job.get("found_late", []) and not repaired_in(c, p, before, changed))
         )
     ]

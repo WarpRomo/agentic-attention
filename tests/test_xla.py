@@ -6,6 +6,7 @@ import types
 import warnings
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 jax = pytest.importorskip("jax")
@@ -114,6 +115,75 @@ def test_a_program_that_calls_a_library_comes_through(monkeypatch):
 
     monkeypatch.setattr(compiler.export, "export", lambda f: lambda *a, **k: refuse(f))
     x = inputs()
-    with pytest.warns(UserWarning, match="calls a library itself"):
+    with pytest.warns(UserWarning, match="leave it alone"):
         assert same(compiler.jit(causal)(*x), causal(*x))
     assert compiler.fired == []
+
+
+def test_a_python_number_and_an_array_get_their_own_programs():
+    """A plain number takes the type of what it meets, and an array of the same type doesn't.
+    NumPy's numbers don't either, though Python takes some of them for its own."""
+
+    def program(q, k, v, scale):
+        return causal(q, k, v) * scale
+
+    args = [x.astype("float16") for x in inputs()]
+    for numbers in ((2.0, jnp.float32(2)), (np.float64(2), 2.0), (2, np.float32(2))):
+        fast = compiler.jit(program)
+        for number in numbers * 2:
+            assert fast(*args, number).dtype == jax.jit(program)(*args, number).dtype
+    assert compiler.fired  # the last one got compiled with a pass
+
+
+def test_a_changed_setting_of_jax_gets_its_own_program():
+    fast, args = compiler.jit(lambda *x: causal(*x) * jnp.arange(3.0).sum()), inputs()
+    first = fast(*args).dtype
+    with jax.enable_x64(True):
+        assert (first, fast(*args).dtype) == ("float32", "float64")
+
+
+def test_what_our_way_in_cannot_do_is_left_to_plain_jax():
+    args, fast = inputs(), compiler.jit(causal)
+    with pytest.warns(UserWarning, match="jvp"):
+        found = jax.jvp(fast, args, args)
+    assert all(map(same, found, jax.jvp(causal, args, args)))
+
+    def outer(q, k, v):  # the inner function takes q from the outer one
+        return compiler.jit(lambda k, v: causal(q, k, v))(k, v)
+
+    with pytest.warns(UserWarning):
+        assert same(jax.jit(outer)(*args), causal(*args))
+
+
+def test_passes_do_nothing_under_vmap_and_say_so():
+    args = [jnp.stack([x, 2 * x]) for x in inputs()]
+    fast = compiler.jit(causal, strict=True)
+    with pytest.warns(UserWarning, match="vmap"):
+        out = jax.vmap(fast)(*args)
+    right = jax.vmap(causal)(*args)
+    assert same(out, right) and same(compiler.jit(jax.vmap(causal))(*args), right)
+
+
+def test_gradients_work():
+    args, fast = inputs(), compiler.jit(causal)
+    found, right = (jax.grad(lambda *a, f=f: f(*a).sum())(*args) for f in (fast, causal))
+    assert jnp.allclose(found, right, atol=1e-2)
+
+
+def test_programs_that_call_python_come_through():
+    seen = []
+
+    def program(x):
+        jax.debug.callback(lambda y: seen.append(float(y)), x.sum())
+        return jax.pure_callback(lambda y: 2 * y, x, x)
+
+    with pytest.warns(UserWarning, match="leave it alone"):
+        out = compiler.jit(program)(jnp.ones(4))
+    jax.effects_barrier()
+    assert same(out, 2 * jnp.ones(4)) and seen == [4.0]
+
+
+def test_numbers_on_another_chip_stay_with_plain_jax(monkeypatch):
+    monkeypatch.setattr(compiler, "on_this_chip", lambda x: False)
+    monkeypatch.setattr(compiler, "change", None)
+    assert same(compiler.jit(causal)(*inputs()), causal(*inputs()))

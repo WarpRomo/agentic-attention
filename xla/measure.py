@@ -25,6 +25,7 @@ import numpy as np  # noqa: E402
 
 import compiler  # noqa: E402
 import programs  # noqa: E402
+from improve import quiet  # noqa: E402
 from judging import take_turns  # noqa: E402
 
 AT_ONCE = 40  # ms. Waiting for the GPU takes over 1 ms by itself, so we time many calls in a row
@@ -77,10 +78,11 @@ def timed(ways, args, warm_up=0.5, rounds=12):
 
 def measure(fn, shapes, versions):
     """Time each version (a list of passes). Returns {name: ms} and {name: speedup over the first}.
-    No passes at all means the fastest plain way."""
+    [] means the fastest way without passes, and None the same code without them."""
     args, ways = programs.inputs(shapes), {}
     for name, passes in versions.items():
-        ways[name] = (compiled(fn, args, passes) if passes else best_plain(fn, args))[0]
+        plain = passes == []
+        ways[name] = (best_plain(fn, args) if plain else compiled(fn, args, passes or []))[0]
     return timed(ways, args)
 
 
@@ -150,7 +152,7 @@ def main():
     suite = programs.PRACTICE | programs.ALL_FAMILIES
     if a.held_out:
         suite = importlib.import_module("held_out").HELD_OUT
-    results = {}
+    results, disturbed = {}, []
     print(f"ms on {programs.CHIP:20}   jax.jit   by hand      ours  passes that changed it")
     for name, (fn, shapes) in suite.items():
         if a.only and name not in a.only:
@@ -160,7 +162,12 @@ def main():
         ways["ours"], _, by = compiled(fn, args, passes)
         if a.again:
             ways["ours, again"] = compiled(fn, args, passes)[0]
+        before = quiet()
         ms = {how: round(t, 4) for how, t in timed(ways, args)[0].items()}
+        if not (before and quiet()):
+            print(f"{name:26} doesn't count, because something else used the GPU", flush=True)
+            disturbed.append(name)
+            continue
         results[name] = ms | {"passes": by}
         hand = min((t for how, t in ms.items() if how.startswith("by hand")), default=None)
         row = (ms["as it is"], hand, ms["ours"])
@@ -168,6 +175,7 @@ def main():
         print(f"{name:26}{text}  {' '.join(by) or '-'}", flush=True)
     if a.json:
         a.json.write_text(json.dumps(results, indent=1) + "\n")
+    raise SystemExit(bool(disturbed))
 
 
 if __name__ == "__main__":

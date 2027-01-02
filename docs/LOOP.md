@@ -8,6 +8,27 @@ written down before a run starts. Newest first.
 direction. The logs in [results/](../results) call them `human_steps`, and the passes from before the loop are in `history/1-by-hand`.
 Both are old names.
 
+## A review of accepted passes
+
+- **Question:** what do the checks miss in passes that the loop has accepted?
+- **Eight faults in four passes.** An agent read the PyTorch and JAX code and wrote programs of its own. Six gave a wrong answer, a wrong type or an
+  error while compiling, one crashed in the user's next step, and one stopped the whole process. Two of the passes were written in the loop, one in
+  the loop with a gap in code around it, and one directly.
+- **All were programs that no check had:** a mask that comes in as an input, a bias of one number, a write through `out=` or `inplace=True`, autocast. Our
+  random programs vary sizes and numbers, and hardly vary how something is written. *Changed:* a check for each, with variations, that fails on the old passes.
+- **The first repairs missed cases too.** A second agent tried to break them, and five more ways to write into a tensor got through, because we had listed
+  the ways by hand. *Changed:* we no longer list them. Each step is tried out on tensors without numbers, and PyTorch's own operators say what they change.
+- **The repairs only make passes do less.** They leave such programs alone. Four faults in `skip_hidden` are [still
+  open](PYTORCH.md#known-faults). What that costs in speed is a task for later rounds.
+- **The judge had a gap too.** A check that couldn't run, for example with a full memory, was left out without a word. *Changed:* it runs again alone. If it
+  still can't, the hand-in waits and isn't accepted. Every result names what was skipped.
+- **New random programs found one more,** in `cudnn_attention`: a softmax written by hand overflows to NaN with large scores, and cuDNN's doesn't. We had checked
+  that program only with ordinary numbers and infinities. *Changed:* it's checked with large and huge ones too, and the pass leaves it alone.
+- **Some random programs weren't valid,** so they were skipped every time. *Changed:* the generators only make valid ones.
+- **A repair is now compared with the same code without passes.** Before, it had to keep up with the fastest way by hand, although somebody who switches
+  a broken pass off gets the plain code.
+- **Steps outside the loop:** all of this. Claude Code wrote the repairs directly.
+
 ## A round in JAX
 
 - **Question:** can an agent close the gap to NVIDIA's own kernel in a compiler that it can only change from the outside?

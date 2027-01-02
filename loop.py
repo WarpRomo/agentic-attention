@@ -26,6 +26,7 @@ from pathlib import Path
 import compilers
 import ideas
 import improve
+from parts import Checked
 
 HERE = Path(__file__).resolve().parent
 PATIENCE = 2  # rounds in a row without a gain
@@ -336,6 +337,17 @@ def checks_now():
     return hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()
 
 
+def wrong_in(found):
+    """{chip: what is wrong}, for what improve.check_all returned. It stops if a check couldn't run,
+    because then nobody knows where the passes stand."""
+    found = {chip: Checked(*x) for chip, x in found.items()}
+    for chip, x in found.items():
+        if x.waiting:
+            names = ", ".join(x.waiting[:5])
+            raise SystemExit(f"{len(x.waiting)} checks couldn't run on {chip}, such as {names}")
+    return {chip: x.wrong for chip, x in found.items() if x.wrong}
+
+
 def in_vain(a_round):
     """Whether a round made nothing faster. It may have been kept for making passes shorter."""
     return not a_round["accepted"] or (a_round.get("gain") or 0) < improve.FASTER
@@ -442,9 +454,8 @@ class Run:
             print("Checking and timing the passes we start with.", flush=True)
             passes, broken = self.folder / "start", {}
             with improve.gpu():
-                for chip, (_, problems) in improve.check_all(chips, passes, 0).items():
-                    if problems:
-                        broken[chip] = problems
+                for chip, problems in wrong_in(improve.check_all(chips, passes, 0)).items():
+                    broken[chip] = problems
                 times, problem = improve.time_on(self.chip, passes, passes, self.family)
             if times is None:
                 raise SystemExit(f"Timing failed on {self.chip}:\n{problem}")
@@ -466,7 +477,7 @@ class Run:
             print("The checks changed, so the newest passes are checked again.", flush=True)
             with improve.gpu():
                 found = improve.check_all(start["chips"], self.newest_passes(), 0)
-            last = dict(broken={chip: wrong for chip, (_, wrong) in found.items() if wrong})
+            last = dict(broken=wrong_in(found))
         elif last["kept"] != kept:
             last = dict(broken={})
         self.write("checked.json", last | dict(kept=kept, checks=checks))

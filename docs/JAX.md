@@ -47,7 +47,7 @@ If a mask only depends on sizes, the pass works it out while compiling. It cuts 
 from the first to the last that it can see. That works on any chip that XLA has code for, but a kernel that skips hidden parts itself is
 faster.
 
-**What it should leave alone** (see [known faults](#known-faults)): masks that come in as an input, depend on the data or differ per head, masks that hide too little, JAX's own
+**What it leaves alone:** masks that come in as an input, depend on the data or differ per head, masks that hide too little, JAX's own
 attention function, and attention written in a way it doesn't recognise.
 
 ## How well XLA fits
@@ -66,9 +66,9 @@ can read and change it without any part of XLA's own code.
 
 ## Checks
 
-Each answer is compared with the same program without the passes, and with one in 64 bits. The 709 checks on each chip
+Each answer is compared with the same program without the passes, and with one in 64 bits. The 775 checks on each chip
 cover masks written in different ways, odd sizes, infinities and NaNs, and 250 random programs. All are right. On NVIDIA,
-`cudnn_attention` changes 296 of them and `only_visible` 77. On the CPU, `only_visible` changes 180.
+`cudnn_attention` changes 282 of them and `only_visible` 81. On the CPU, `only_visible` changes 196.
 
 ```
 DEV=CUDA python xla/checks.py --random 250 --seed 2000
@@ -76,14 +76,17 @@ DEV=CUDA python xla/checks.py --random 250 --seed 2000
 
 ### Known faults
 
-A reviewing agent read the code on January 1, 2027, and ran programs that the checks above don't have. These faults aren't repaired:
+- **It doesn't take all settings of `jax.jit`,** such as `static_argnums`. Under `vmap` and `jvp`, with `jax.debug.print` or `pure_callback`, and for inputs on the CPU while
+  JAX uses the GPU, the passes do nothing. For `vmap` there's a warning, and `jit(vmap(f))` works. `grad` works.
+  Inside another `jax.jit` or `lax.scan`, `vmap` and `jvp` stop with an error instead: use `jit(vmap(f))` there too.
+- **Large weights that aren't inputs make compiling slow.** Give them to the function as inputs.
 
-- **`cudnn_attention` stops the whole Python process if the mask is an input of the function.** To be safe, build the mask inside it.
-- **`only_visible` raises an error** for a batch of 1 that mixes `einsum` and `@`, and for 16-bit inputs whose scores are asked for in 32 bits.
-- **`only_visible` can give infinity where NaN is right,** if `v` is infinite at a key that a query sees and at one that it doesn't.
-- **The type of the answer can depend on earlier calls,** if one input is a Python number in one call and an array in another.
-- **It doesn't replace all of `jax.jit`.** `vmap` around it, `static_argnums`, `jax.debug.print`, `pure_callback`, and inputs on the CPU while JAX uses the GPU
-  give an error. `grad` works. Large weights that aren't inputs make compiling slow.
+Two reviewing agents read the code on January 1, 2027, and found more faults, in programs that the checks didn't have. `cudnn_attention` stopped the whole
+Python process if the mask was an input. `only_visible` gave an error for a batch of 1 that mixes `einsum` and `@` and for scores in another type than the
+inputs, and it gave infinity instead of NaN if `v` was infinite at a key that a query sees and at one that it doesn't. And the type of an answer could
+depend on earlier calls with a plain Python number, or before a setting of JAX changed. New random programs found
+one more: if a program writes the softmax by hand and its scores are too large, plain JAX gives NaN, and `cudnn_attention` gave a number
+(from its first version, 397a992, to 87982c5). All of these are repaired, and there is a check for each. `cudnn_attention` now leaves a softmax alone if it doesn't take the largest score off first.
 
 ## Speed
 

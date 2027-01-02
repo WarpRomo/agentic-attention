@@ -29,7 +29,7 @@ programs, not for attention in general. Ranges in brackets are the lowest and hi
 
 | Claim | Evidence | How sure | What would prove it wrong |
 |---|---|---|---|
-| **The passes keep answers right** | [PyTorch](PYTORCH.md#checks) 1,492 checks, [JAX](JAX.md#checks) 709 on each chip, [tinygrad](EVALUATION.md#how-it-was-tested) 540 on NVIDIA and 542 on Intel | Partial: tested, not proved. [Breaking agents](LOOP.md) and reading found mistakes that earlier checks had missed. Known faults: [PyTorch](PYTORCH.md#known-faults), [JAX](JAX.md#known-faults) | One wrong answer outside the [known differences](PYTORCH.md#checks) |
+| **The passes keep answers right** | [PyTorch](PYTORCH.md#checks) 2,028 checks with one wrong ([known fault](PYTORCH.md#known-faults)), [JAX](JAX.md#checks) 775 on each chip, [tinygrad](EVALUATION.md#how-it-was-tested) 540 on NVIDIA and 542 on Intel | Partial: tested, not proved. [Breaking agents](LOOP.md) and reading found mistakes that earlier checks had missed. Known faults: [PyTorch](PYTORCH.md#known-faults), [JAX](JAX.md#known-faults) | One wrong answer outside the [known differences](PYTORCH.md#checks) |
 | **The checks catch mistakes** | 14 faults planted in the tinygrad passes: 9 caught at first, all 14 after we extended the checks | Partial: we made those faults and then extended the checks for them, so 14 of 14 says little about new ones. Not done for PyTorch, JAX and the NPU | A planted fault that gets through |
 
 ## The agents and the loop

@@ -155,8 +155,8 @@ Simplified. [Every idea, kept or not](docs/IDEAS.md)
 
 ## Limitations
 
-- **Known faults.** Some programs crash and a few unusual ones get wrong answers with our passes for [PyTorch](docs/PYTORCH.md#known-faults) and
-  [JAX](docs/JAX.md#known-faults). Read those lists before you use them.
+- **Known faults.** In [PyTorch](docs/PYTORCH.md#known-faults), `skip_hidden`, `fuse_linear` and `trim_attention` can give wrong answers or crash in
+  rare cases, two passes do nothing for a second input length, and one skips attention called with settings by name, as many models do. [JAX](docs/JAX.md#known-faults) doesn't take all settings of `jax.jit`.
 - **A wrong pass can still slip through.**
 - **Less exact in rare cases:** in tinygrad on NVIDIA, one pass keeps fewer digits of numbers that are far larger than the rest. That shows
   if they cancel each other out. [Examples](docs/PASSES.md#the-passes)

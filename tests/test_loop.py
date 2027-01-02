@@ -252,6 +252,19 @@ def test_a_repair_may_cost_speed_but_not_be_slower_than_plain_tinygrad(monkeypat
         assert improve.judge(tmp_path)["kind"] == kind
 
 
+def test_a_repair_is_measured_by_the_same_code_and_not_by_the_best_by_hand(monkeypatch, tmp_path):
+    for name in ("before", "passes"):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "a.py").write_text(f'CHIPS = ("CUDA",)\n# {name}\n')
+    monkeypatch.setattr(improve, "check_all", lambda chips, *_, **__: {c: (1, []) for c in chips})
+    job = dict(chip="CUDA", chips=["CUDA"], broken=["CUDA"])
+    (tmp_path / "job.json").write_text(json.dumps(job))
+    for after, kind in ((6.0, "accepted"), (9.0, "slower")):
+        times = {"causal": {"same code": 8.0, "plain": 4.0, "before": 5.0, "after": after}}
+        monkeypatch.setattr(improve, "time_well", lambda *_, t=times: (t, None, [t]))
+        assert improve.judge(tmp_path)["kind"] == kind
+
+
 def test_an_old_mistake_is_not_the_agents_fault(monkeypatch, tmp_path):
     """A random program fails with the passes from before too: one more try, as a repair."""
     for name in ("before", "passes"):

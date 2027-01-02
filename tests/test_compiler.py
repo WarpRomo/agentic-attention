@@ -209,15 +209,52 @@ def test_a_crash_of_plain_tinygrad_is_nobodys_fault(monkeypatch, capsys):
     assert "SKIPPED  one: it crashes without passes too" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("skipped, enough", [(0, True), (1, True), (20, False)])
-def test_too_many_skipped_checks_say_nothing(tmp_path, skipped, enough):
+FULL_MEMORY = """
+import sys; sys.path.append({here!r})
+import parts
+
+def compare(name, make, noisy):
+    if name == "never" or name == "only alone" and not any(x == "--name" for x in sys.argv):
+        raise parts.PlainCrashed("no memory")
+    return "off by 3" if name == "wrong" else None
+
+def run(passes, held_out, randoms, seed, part, parts_):
+    yield from parts.one_part([(n, n, None, False) for n in {names}], compare, part, parts_)
+
+parts.command_line("", run, "it")
+"""
+
+
+@pytest.mark.parametrize(
+    "names, known, expect",
+    [
+        (["one", "two"], (), (2, [], [], [])),
+        (["one", "only alone"], (), (2, [], [], [])),
+        (["one", "never"], (), (1, [], [], ["never"])),
+        (["one", "never"], ("never",), (1, [], ["never"], [])),
+        (["never", "wrong", "only alone"], (), (2, ["wrong: off by 3"], [], ["never"])),
+    ],
+)
+def test_a_check_that_did_not_run_gets_one_more_chance_alone(tmp_path, names, known, expect):
     script = tmp_path / "checks.py"
-    script.write_text(
-        f"print('SKIPPED  one: no memory\\n' * {skipped} + 'CHECKED 100 on it, 0 wrong')"
-    )
-    count, problems = parts.in_parallel(str(script), "CPU", tmp_path, randoms=1, seed=0, parts=2)
-    assert count == 200
-    assert not problems if enough else "couldn't run" in problems[0] and "no memory" in problems[0]
+    script.write_text(FULL_MEMORY.format(here=str(Path(parts.__file__).parent), names=names))
+    about = dict(randoms=1, seed=0, parts=2, known=known)
+    assert parts.in_parallel(str(script), "CPU", tmp_path, **about) == expect
+
+
+def test_a_hand_in_waits_if_one_check_could_not_run(tmp_path, monkeypatch):
+    """Even one. It costs no try, but only twice, so an agent can't wait forever."""
+    found = parts.Checked(200, [], ["known"], ["causal"])
+    monkeypatch.setattr(improve, "check_on", lambda *_: found)
+    work = handoff(tmp_path)
+    (work / "passes" / "a.py").write_text('CHIPS = ("CL",)  # changed\n')
+    before = json.loads((work / "job.json").read_text())["tries"]
+    for more in (1, 2, 2):
+        record = improve.judge(work)
+        assert not record["accepted"] and record["kind"] == "waits" and "causal" in record["reason"]
+        assert json.loads((work / "job.json").read_text())["tries"] == before + more
+    assert record["checks"]["skipped"] == {"CL": ["known"]}
+    assert record["checks"]["waiting"] == {"CL": ["causal"]}
 
 
 # ---- GPU

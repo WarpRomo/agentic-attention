@@ -12,10 +12,23 @@ import tempfile
 import time
 import traceback
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 
-MANY_SKIPPED = 0.05  # with more than this share skipped, the checks as a whole don't count
+MOST_ALONE = 20  # so many checks run once more by themselves. With more, something else is wrong
+ALONE = 600  # seconds for each of them
+SKIPPED = "SKIPPED  "
+WHY = ": it crashes without passes too: "
+
+
+class Checked(NamedTuple):
+    """What came out of all the checks for one chip."""
+
+    count: int  # how many ran
+    wrong: list  # what is wrong, one text per check
+    skipped: list = []  # the names of those that this chip can't run, which we knew
+    waiting: list = []  # those that should have run and couldn't. Then nobody can say "all right"
 
 
 class PlainCrashed(Exception):
@@ -23,16 +36,17 @@ class PlainCrashed(Exception):
 
 
 def one_part(checks, compare, part=1, parts=1):
-    """Yields (name, what is wrong or None) for one part of the checks.
+    """Yields (name, what is wrong or None) for one part of the checks. Or part is the name of one.
 
     checks: (name, program, a function that makes its inputs, is rounding noisy)"""
     for i, (name, *check) in enumerate(checks):
-        if i % parts == part - 1:
+        if part == name if isinstance(part, str) else i % parts == part - 1:
             print(f"NOW    {name}", flush=True)  # so we know which one it was if this gets stuck
             try:
                 yield name, compare(*check)
             except PlainCrashed as problem:
-                print(f"SKIPPED  {name}: it crashes without passes too: {problem}", flush=True)
+                said = " ".join(str(problem).split())
+                print(f"{SKIPPED}{name}{WHY}{said}", flush=True)
             except Exception as problem:  # noqa: BLE001, a pass broke the compiler or the GPU code
                 said = str(problem)
                 said = said if len(said) < 500 else f"{said[:250]} ... {said[-250:]}"
@@ -52,10 +66,14 @@ def so_far(output):
     return os.pread(output.fileno(), os.fstat(output.fileno()).st_size, 0).decode(errors="replace")
 
 
-def in_parallel(script, device, passes, randoms, seed, parts=4, held_out=False, enough=None):
-    """Every check, split over a few processes. Returns how many there were, and what is wrong.
+def in_parallel(
+    script, device, passes, randoms, seed, parts=4, held_out=False, enough=None, known=()
+):
+    """Every check, split over a few processes. Returns a Checked.
 
-    With enough=8 it stops once that many are wrong.
+    With enough=8 it stops once that many are wrong. A check that can't run without passes either
+    runs once more by itself, because it may only have missed some memory. known: the names of
+    those that this chip can't run at all.
     """
     command = [sys.executable, script, "--passes", str(passes), "--random", str(randoms)]
     command += ["--seed", str(seed)] + ["--held-out"] * held_out
@@ -79,7 +97,7 @@ def in_parallel(script, device, passes, randoms, seed, parts=4, held_out=False, 
         process.wait()
         found = so_far(output).splitlines()
         problems += [x.removeprefix("WRONG  ") for x in found if x.startswith("WRONG  ")]
-        skipped += [x for x in found if x.startswith("SKIPPED  ")]
+        skipped += [x for x in found if x.startswith(SKIPPED)]
         done = [x for x in found if x.startswith("CHECKED ")]
         if done:
             count += int(done[0].split()[1])
@@ -87,10 +105,25 @@ def in_parallel(script, device, passes, randoms, seed, parts=4, held_out=False, 
             at = [x.removeprefix("NOW    ") for x in found if x.startswith("NOW    ")][-1:]
             text = "\n".join(x for x in found[-15:] if not x.startswith("NOW    "))
             problems.append(f"The checks got stuck or crashed at: {''.join(at)}\n{text}")
-    if not stopped and len(skipped) > MANY_SKIPPED * (count + len(skipped)):
-        text = f"{len(skipped)} checks couldn't run, also without passes, and {count} did. So this "
-        problems.append(text + f"says too little. The first one: {skipped[0][9:]}")
-    return count, problems
+    names = [x.removeprefix(SKIPPED).split(WHY)[0] for x in skipped]
+    waiting = [x for x in names if x not in known]
+    if stopped or not waiting or len(waiting) > MOST_ALONE:
+        return Checked(count, problems, [x for x in names if x in known], waiting)
+    still = []
+    for name in waiting:
+        alone = [*command, "--name", name]
+        try:
+            done = subprocess.run(alone, env=env, capture_output=True, text=True, timeout=ALONE)
+            found = done.stdout.splitlines()
+        except subprocess.TimeoutExpired:
+            found = []
+        problems += [x.removeprefix("WRONG  ") for x in found if x.startswith("WRONG  ")]
+        ended = [x for x in found if x.startswith("CHECKED ") and x.split()[1] != "0"]
+        if ended and not any(x.startswith(SKIPPED) for x in found):
+            count += 1
+        else:
+            still.append(name)
+    return Checked(count, problems, [x for x in names if x in known], still)
 
 
 def command_line(about, run, device):
@@ -103,10 +136,11 @@ def command_line(about, run, device):
     parser.add_argument("--random", type=int, default=40, help="how many random programs")
     parser.add_argument("--seed", type=int, default=0, help="the first random program's number")
     parser.add_argument("--part", default="1/1", help="2/4 does the second quarter")
+    parser.add_argument("--name", help="only the check with this name")
     parser.add_argument("--held-out", action="store_true", help="the programs agents never get")
     a = parser.parse_args()
     np.seterr(invalid="ignore")
-    part, parts = map(int, a.part.split("/"))
+    part, parts = (a.name, 1) if a.name else map(int, a.part.split("/"))
     count, failed = 0, 0
     for name, problem in run(a.passes, a.held_out, a.random, a.seed, part, parts):
         count, failed = count + 1, failed + bool(problem)

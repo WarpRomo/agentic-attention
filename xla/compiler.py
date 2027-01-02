@@ -31,7 +31,9 @@ import warnings
 from pathlib import Path
 
 import jax
+import numpy as np
 from jax import export
+from jax._src.config import trace_context
 from jax._src.interpreters.mlir import make_ir_context
 from jax.extend.mlir import ir
 from jax.extend.mlir.dialects import stablehlo
@@ -206,17 +208,40 @@ def jit(program, passes=None, strict=False):
     """jax.jit with our passes. Every new size of the inputs is another compile."""
     passes, ready = saved() if passes is None else passes, {}
 
+    plain = jax.jit(program)
+
     def call(*args, **kwargs):
         leaves, form = jax.tree.flatten((args, kwargs))
+        if not all(map(on_this_chip, leaves)):
+            return plain(*args, **kwargs)
         key = (
             form,
-            tuple((jax.numpy.shape(x), jax.numpy.result_type(x)) for x in leaves),
+            trace_context(),
+            *((jax.numpy.shape(x), jax.numpy.result_type(x), is_weak(x)) for x in leaves),
         )
         if key not in ready:
             ready[key] = jax.jit(change(program, passes, strict, args, kwargs))
-        return ready[key](*args, **kwargs)
+        try:
+            return ready[key](*args, **kwargs)
+        except (NotImplementedError, TypeError, ValueError) as problem:
+            text = "Under vmap and jvp our passes do nothing. Use jit(vmap(f)). JAX says: "
+            warnings.warn(f"{text}{problem}"[:300], stacklevel=2)
+            return plain(*args, **kwargs)
 
     return call
+
+
+def is_weak(x):
+    """Does x take the type of what it meets? A plain Python number does."""
+    number = isinstance(x, (bool, int, float, complex)) and not isinstance(x, np.generic)
+    return getattr(x, "weak_type", number)
+
+
+def on_this_chip(x):
+    """Numbers on another chip than JAX's first one stay with plain JAX."""
+    if not isinstance(x, jax.Array) or isinstance(x, jax.core.Tracer):
+        return True
+    return all(d.platform == jax.default_backend() for d in x.devices())
 
 
 def change(program, passes, strict, args, kwargs):
@@ -224,13 +249,10 @@ def change(program, passes, strict, args, kwargs):
     chip = CHIPS.get(jax.default_backend())
     try:
         found = export.export(jax.jit(program))(*args, **kwargs)
-    except ValueError as problem:  # a program that calls a library itself can't be exported
-        if "custom call" not in str(problem):
-            raise
+    except Exception as problem:  # noqa: BLE001, it calls Python itself, or a library, or is wrong
         fired[:], crashed[:] = [], []
-        warnings.warn(
-            "This program calls a library itself, so our passes leave it alone", stacklevel=3
-        )
+        text = "JAX can't export this program, so our passes leave it alone: "
+        warnings.warn(f"{text}{problem}"[:300], stacklevel=3)
         return program
     code = _jax.mlir.mlir_module_to_xla_computation(found.mlir_module(), use_tuple_args=False)
     new = run(
@@ -244,6 +266,13 @@ def change(program, passes, strict, args, kwargs):
         module = ir.Module.parse(_jax.mlir.hlo_to_stablehlo(new))
         code = _jax.mlir.serialize_portable_artifact(module, stablehlo.get_current_version())
     return dataclasses.replace(found, mlir_module_serialized=code).call
+
+
+def readable(text):
+    """XLA reads it, so its grammar is right, and JAX does, so its shapes and types are too."""
+    given = _hlo.hlo_module_from_text(text).as_serialized_hlo_module_proto()
+    with make_ir_context():
+        ir.Module.parse(_jax.mlir.hlo_to_stablehlo(given))
 
 
 def run(passes, strict, given):
@@ -262,7 +291,7 @@ def run(passes, strict, given):
             same = program.text()
             p.graph(program)
             if (new := program.text()) != same:
-                _hlo.hlo_module_from_text(new)  # XLA reads it, so its grammar and shapes are right
+                readable(new)
                 fired.append(p.__name__)
                 text = new
         except Exception as problem:  # noqa: BLE001

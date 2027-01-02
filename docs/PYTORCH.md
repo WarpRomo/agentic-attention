@@ -21,7 +21,7 @@ from pytorch.compiler import compile
 model = compile(model)      # instead of torch.compile(model)
 ```
 
-It takes the settings of `torch.compile`, except `mode`. To see which passes changed the last program, print
+It takes the settings of `torch.compile`. To see which passes changed the last program, print
 `pytorch.compiler.fired`. An empty list means that you got plain `torch.compile`.
 
 **You need** an NVIDIA GPU, Linux or WSL, and PyTorch. Tested with PyTorch 2.16.0 for CUDA 13.2 on an RTX 5060 laptop GPU.
@@ -78,26 +78,36 @@ padding costs less than 20%, a scale of zero or less, and training.
 
 ## Checks
 
-Each answer is compared with the same program without the passes, and with a more exact one. The 1492 checks cover masks
-written in different ways, odd sizes, infinities and NaNs, small models, and 250 random programs. All are right.
-`skip_hidden` changes 123 of them, `fuse_sigmoid` 275, `fuse_linear` 310 and `trim_attention` 140.
+Each answer is compared with the same program without the passes, and with a more exact one. The 2,028 checks cover masks
+written in different ways, odd sizes, infinities and NaNs, small models, and 250 random programs. All but one are right, and that one is the first
+[known fault](#known-faults). `skip_hidden` changes 125 of them, `fuse_sigmoid` 275, `fuse_linear` 320 and `trim_attention` 290.
 
 ```
-python pytorch/checks.py --random 250 --seed 70000
+python pytorch/checks.py --random 250 --seed 80000
 ```
 
 ### Known faults
 
-A reviewing agent read the code on January 1, 2027, and ran programs that the checks above don't have. These faults aren't repaired:
-
-- **Wrong answers in `fuse_linear`, if a tensor is changed in place by `inplace=True` or `out=`** between a matrix multiply and the addition after
-  it. For example `y = x @ w; F.relu(x, inplace=True); y + b`. Methods that end in `_`, such as `mul_`, are fine.
-- **Wrong answers in `fuse_linear`, if the bias of `F.linear` has an unusual shape:** one number, or a row for each token. `nn.Linear` is fine.
-- **Another type under autocast.** With inputs in `float16` inside `autocast("cuda", bfloat16)`, `trim_attention` gives `float16`.
-- **A crash after `trim_attention`,** if the answer is transposed twice and then goes through `.view`.
+- **`skip_hidden` can give NaN when many keys are infinite.** A causal mask goes to PyTorch's built-in attention. Its fast kernel works in blocks of 128
+  keys, and gives NaN if all scores of a block are minus infinity. Ordinary code gives a number there. It needs at least 128 infinite keys in a row.
+- **`skip_hidden` can give a wrong answer if `q` or `k` is changed in place** between the scores and the multiply with `v`. The pass then reads the changed one.
+- **`skip_hidden` can miss a change to a mask** if the mask isn't the first input of the step that changes it, as in `torch.logical_or(a, b, out=mask)`.
+- **`skip_hidden` can give 32 bits under autocast** where ordinary code gives 16.
+- **`fuse_linear` crashes under `vmap`,** for example in `torch.vmap(lambda s: (x @ w) * s)(scales)` in 16 bits.
+- **This list isn't complete.** Agents wrote programs against what `skip_hidden`, `fuse_linear` and `trim_attention` rely on, and more of them gave wrong
+  answers or crashed. We're sorting them, and each will be listed here or repaired.
 - **A second length switches passes off.** PyTorch then compiles for any length, and `fuse_linear` and `trim_attention` do nothing. The answers stay
   right. With `dynamic=False` the passes work for each length.
 - **`trim_attention` misses many models.** It skips built-in attention that is called with any setting by name, even `dropout_p=0.0`.
+
+Two reviewing agents read the code on January 1, 2027, and found more faults, in programs that the checks didn't have:
+
+- **Writes that the passes missed.** PyTorch can change a tensor in many ways, such as `inplace=True`, `out=` or `x.__iadd__(1)`. In `fuse_linear`,
+  `fuse_sigmoid` and most masks of `skip_hidden`, a change at the wrong moment gave wrong answers. Each step is now tried out, and PyTorch's operators say what they change.
+- **The type of the answer** under autocast, in `trim_attention`.
+- **A bias of an unusual shape** in `fuse_linear`, and **code that counts on the order in memory** after `trim_attention`.
+
+These are repaired, and there are checks for each. The faults of `skip_hidden` in the first list aren't.
 
 **Three known differences:**
 

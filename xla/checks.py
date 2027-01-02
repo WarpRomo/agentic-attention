@@ -54,12 +54,16 @@ def row(out):
     return np.concatenate([np.asarray(x.astype("f8")).ravel() for x in jax.tree.leaves(out)])
 
 
+def in_64_bits(a):
+    return jnp.asarray(a, "f8") if jnp.issubdtype(a.dtype, jnp.floating) else a
+
+
 def compare(fn, make, passes, noisy=False):
     """What is wrong with the answers, or None."""
     draws = [make(i) for i in range(DRAWS if noisy else 1)]
     try:
         with jax.enable_x64(True):
-            exact = [fn(*(jnp.asarray(a, "f8") for a in args)) for args in draws]
+            exact = [fn(*map(in_64_bits, args)) for args in draws]
             exact = np.concatenate([row(x) for x in exact])
         plain = jax.jit(fn)
         plain = [plain(*args) for args in draws]
@@ -78,7 +82,9 @@ def compare(fn, make, passes, noisy=False):
         rounded = np.asarray(jnp.asarray(exact).astype(first.dtype).astype("f8"))
     exact = np.where(np.isinf(rounded), rounded, exact)  # too large for this type: infinity
     found = [x.astype("f4") for x in (ours, plain, exact)]
-    one_answer = len(jax.tree.leaves(changed(*draws[0]))) == 1
+    one_answer = len(leaves := jax.tree.leaves(changed(*draws[0]))) == 1
+    if leaves[0].dtype != first.dtype:
+        return f"the answer's type is {leaves[0].dtype} and should be {first.dtype}"
     return wrong(*found) or (
         wrong_row(*found, first.shape[-1]) if one_answer and not noisy else None
     )
@@ -252,6 +258,57 @@ OTHERS = [
     two_answers,
 ]
 OTHERS += [a_table, *(partial(scaled, by=x) for x in (0.3, 0.0, -0.1))]
+
+
+# ---- masks that come in from outside, and mixed ways of writing
+
+
+def from_outside(q, k, v, mask, way):
+    return way(q, k, v, lambda *_: mask)
+
+
+def mask_first(mask, q, k, v):
+    return hidden_the_other_way(q, k, v, lambda *_: mask)
+
+
+def up_to_a_length(q, k, v, length):
+    return hidden_the_other_way(q, k, v, lambda q, k: jnp.arange(k.shape[-2]) < length)
+
+
+def einsum_then_at(q, k, v):
+    scores = jnp.einsum("bhqd,bhkd->bhqk", q, k) * q.shape[-1] ** -0.5
+    return jax.nn.softmax(jnp.where(causal_mask(q, k), scores, -jnp.inf), axis=-1) @ v
+
+
+def at_then_einsum(q, k, v):
+    scores = jnp.where(window_mask(q, k, 100), scores_of(q, k), -jnp.inf)
+    return jnp.einsum("bhqk,bhkd->bhqd", jax.nn.softmax(scores, axis=-1), v)
+
+
+def more(x):
+    """32 bits, or 64 where the exact answer is worked out"""
+    return jnp.promote_types(x.dtype, jnp.float32)
+
+
+def scores_in_32_bits(q, k, v):
+    scores = jnp.einsum("bhqd,bhkd->bhqk", q, k, preferred_element_type=more(q)) * 0.1
+    weights = jax.nn.softmax(jnp.where(causal_mask(q, k), scores, -jnp.inf), axis=-1)
+    return jnp.einsum("bhqk,bhkd->bhqd", weights.astype(v.dtype), v)
+
+
+def all_in_32_bits(q, k, v):
+    scores = jnp.einsum("bhqd,bhkd->bhqk", q, k, preferred_element_type=more(q)) * 0.1
+    weights = jax.nn.softmax(jnp.where(causal_mask(q, k), scores, -jnp.inf), axis=-1)
+    return jnp.einsum("bhqk,bhkd->bhqd", weights, v, preferred_element_type=more(q))
+
+
+def infinities(q, k, v):
+    """Infinity in v where some tokens see it and where others don't."""
+    v = v.at[:, :, 0, 0].set(jnp.inf).at[:, :, v.shape[2] // 2, 1].set(-jnp.inf)
+    return programs.causal(q, k, v.at[:, :, -1, :2].set(jnp.inf))
+
+
+MIXED = [einsum_then_at, at_then_einsum, scores_in_32_bits, all_in_32_bits, infinities]
 UNEVEN = [
     (3, 2, 64, 64),
     (1, 2, 64, 48),
@@ -289,6 +346,10 @@ def random_program(seed):
     else:
         fn = pick.choice([programs.normal, programs.sigmoid, programs.causal, *OTHERS])
         text = name_of(fn)
+    if getattr(fn, "func", None) is given:
+        wide = dim  # JAX's own function takes no other size
+    if fn is other_largest:
+        keys = queries
     shapes = [
         (batch, heads, queries, dim),
         (batch, heads, keys, dim),
@@ -323,7 +384,18 @@ def everything(suite, randoms=40, seed=0):
                 yield check(f"{fn.__name__}, {dtype}, {kind}", fn, full, kind, dtype)
     for fn in OTHERS:
         yield check(name_of(fn), fn, full)
+    for dtype in FLOATS:
+        for kind in BIG:
+            fn = partial(by_hand, mask=causal_mask)
+            yield check(f"by_hand, {dtype}, {kind}", fn, full, kind, dtype)
     yield check("two_in_a_row", two_in_a_row, full)
+    for batch in (1, 2):
+        for fn in MIXED:
+            for dtype in FLOATS:
+                shapes = [(batch, *s[1:]) for s in full]
+                yield check(f"{fn.__name__}, batch {batch}, {dtype}", fn, shapes, dtype=dtype)
+    for name, fn, make in given_masks(full):
+        yield name, fn, make, False
     for batch, heads, queries, keys in UNEVEN:
         shapes = [(batch, heads, queries, 32)] + [(batch, heads, keys, 32)] * 2
         size = f"{batch} x {heads} heads, {queries} queries, {keys} keys"
@@ -337,6 +409,26 @@ def everything(suite, randoms=40, seed=0):
     for i in range(seed, seed + randoms):
         text, *rest = random_program(i)
         yield f"random program {i} ({text})", *rest
+
+
+def given_masks(shapes):
+    def make(draw, first=False, lead=()):
+        args = tensors(shapes, seed=draw)
+        mask = jnp.asarray(window_mask(*args[:2], 100)).reshape(*lead, 600, 600)
+        return [mask, *args] if first else [*args, mask]
+
+    for way in WRITTEN:
+        for lead in ((), (1, 1)):
+            text = f"{way.__name__}, the mask is an input with {2 + len(lead)} dimensions"
+            yield text, partial(from_outside, way=way), partial(make, lead=lead)
+    yield "mask_first", mask_first, partial(make, first=True)
+    for length in (600, 200):
+        number = jnp.asarray(length)
+        yield (
+            f"up_to_a_length {length}",
+            up_to_a_length,
+            lambda draw, number=number: [*tensors(shapes, seed=draw), number],
+        )
 
 
 SMALL_ONES = {fn for fn, _ in programs.SMALL.values()}
@@ -357,17 +449,7 @@ def run_from(folder, held_out, randoms, seed, part, of):
         print(f"USED   {name} in {count} checks")
 
 
-def in_parallel(device, passes, randoms, seed, held_out=False, enough=None, parts_=4):
-    return parts.in_parallel(
-        __file__,
-        device,
-        passes,
-        randoms,
-        seed,
-        parts_,
-        held_out=held_out,
-        enough=enough,
-    )
+in_parallel = partial(parts.in_parallel, __file__)
 
 
 if __name__ == "__main__":

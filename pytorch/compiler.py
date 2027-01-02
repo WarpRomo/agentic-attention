@@ -17,7 +17,8 @@ It also says which chips it is for: CHIPS = ["CUDA"] is NVIDIA. Helpers for pass
                                     torch.library.wrap_triton(kernel)[grid](...)
     table(graph, tensor)            add a tensor that was worked out while compiling
     shape(node)                     the sizes of a tensor in the graph
-    writes(node)                    does this step write into its first input?
+    writes(node)                    does this step write into something it reads?
+    written(node)                   the nodes that it writes into
 
 The passes are for using a model, not for training it. If anything needs a gradient, they leave the
 program alone. A pass that crashes is undone with a warning, so a program still compiles. With
@@ -25,7 +26,6 @@ strict=True the crash comes through. The checks use that, because such a pass ha
 """
 
 import importlib.util
-import operator
 import os
 import types
 import warnings
@@ -35,6 +35,8 @@ from pathlib import Path
 import torch
 from torch._dynamo.source import SyntheticLocalSource
 from torch._inductor.custom_graph_pass import CustomGraphPass
+from torch.utils._python_dispatch import TorchDispatchMode
+from torch.utils._pytree import tree_leaves
 
 HERE = Path(__file__).resolve().parent
 fired = []  # the passes that changed the last program, in any of its parts
@@ -57,7 +59,7 @@ def load(path):
     return module
 
 
-def compile(program, passes=None, strict=False, options=None, **settings):
+def compile(program, passes=None, strict=False, options=None, mode=None, **settings):
     """torch.compile with our passes. It takes the same settings."""
     passes = saved() if passes is None else passes
     passes = [p for p in passes if os.environ.get("DEV", "CUDA") in p.CHIPS]
@@ -79,6 +81,8 @@ def compile(program, passes=None, strict=False, options=None, **settings):
     # Early: before PyTorch looks in its cache. Later, the tables that passes add don't work.
     ours = {"pre_grad_custom_pass": Ours(), "pre_grad_pass_timing": "early"}
     ours["force_disable_caches"] = True
+    if mode not in (None, "default"):  # torch.compile takes a mode or options, and we need options
+        options = torch._inductor.list_mode_options(mode) | (options or {})
     return torch.compile(program, options={**(options or {}), **ours}, **settings)
 
 
@@ -117,17 +121,61 @@ def put_back(graph, spare):
 
 
 def writes(n):
-    """Does this step write into its first input? `x[i] = y`, `x += y`, `x.fill_(y)`"""
-    name = n.target if isinstance(n.target, str) else getattr(n.target, "__name__", "")
-    if n.op == "call_function" and getattr(operator, name, None) is n.target:
-        return name == "setitem" or name in IN_PLACE
-    return n.op.startswith("call") and name.endswith("_") and not name.endswith("__")
+    """Does this step write into something it reads? As in `x[i] = y` and `relu(x, inplace=True)`"""
+    return bool(written(n))
 
 
-IN_PLACE = (
-    "iadd iand iconcat ifloordiv ilshift imatmul imod imul ior ipow irshift isub itruediv ixor"
-)
-IN_PLACE = IN_PLACE.split()
+def written(n):
+    """The steps whose tensors this one writes into. If it can't be tried out, all that it reads."""
+    if n.meta.get("written", (None,))[0] is not n:  # a copy of a step has the notes of the first
+        n.meta["written"] = n, try_out(n)
+    return n.meta["written"][1]
+
+
+def try_out(n):
+    """Run one step on copies that only have sizes, and see what it writes into."""
+    values = {x: x.meta.get("example_value") for x in n.all_input_nodes}
+    tensors = {x: v for x, v in values.items() if isinstance(v, torch.Tensor)}
+    if not n.op.startswith("call") or not tensors:
+        return set()
+    try:
+        with torch.no_grad(), next(iter(tensors.values())).fake_mode:
+            values |= {x: v.detach().clone() for x, v in tensors.items()}
+            before = {x: values[x].untyped_storage() for x in tensors}  # `set_` swaps it
+            args, kwargs = torch.fx.map_arg((n.args, n.kwargs), values.__getitem__)
+            with Watch() as watch:
+                if n.op == "call_method":
+                    getattr(args[0], n.target)(*args[1:], **kwargs)
+                elif n.op == "call_module":
+                    n.graph.owning_module.get_submodule(n.target)(*args, **kwargs)
+                else:
+                    n.target(*args, **kwargs)
+        return {x for x in tensors if before[x]._cdata in watch.places}
+    except Exception:  # noqa: BLE001, then nobody knows, and a missed speedup is fine
+        return set(tensors)
+
+
+def place(tensor):
+    return tensor.untyped_storage()._cdata
+
+
+class Watch(TorchDispatchMode):
+    """Notes what is written into. PyTorch's operators all say which of their inputs they change."""
+
+    def __init__(self):
+        super().__init__()
+        self.places = set()
+
+    def __torch_dispatch__(self, function, types, args=(), kwargs=None):
+        kwargs = kwargs or {}
+        if hasattr(function, "_schema"):
+            for i, x in enumerate(function._schema.arguments):
+                if x.alias_info and x.alias_info.is_write:
+                    given = args[i] if i < len(args) else kwargs.get(x.name)
+                    self.places |= {
+                        place(t) for t in tree_leaves(given) if isinstance(t, torch.Tensor)
+                    }
+        return function(*args, **kwargs)
 
 
 def needs_gradient(node):

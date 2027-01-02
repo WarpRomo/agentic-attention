@@ -595,6 +595,7 @@ def run_from(folder, held_out, *more):
     return run(suite, compiler.saved(folder) if folder else compiler.saved(), *more)
 
 
+CANT_RUN = {}  # {chip: names of the checks that it can't run, also without passes}
 in_parallel = partial(parts.in_parallel, __file__)
 
 

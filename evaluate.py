@@ -43,9 +43,14 @@ def correct(chip, folder, held_out=False, quick=False):
     import checks
 
     randoms = 10 if quick else 200
-    count, wrong = checks.in_parallel(DEVICES[chip], folder, randoms, 0, 6, held_out)
+    known = checks.CANT_RUN.get(DEVICES[chip], ())
+    count, wrong, skipped, waiting = checks.in_parallel(
+        DEVICES[chip], folder, randoms, 0, 6, held_out, known=known
+    )
     print(f"{count - len(wrong)} of {count} checks right. {' '.join(wrong)}")
-    return dict(checks=count, random_programs=randoms, wrong=wrong)
+    print(f"{len(skipped)} can't run on this chip, and {len(waiting)} didn't for another reason")
+    skips = dict(skipped=skipped, waiting=waiting)
+    return dict(checks=count, random_programs=randoms, wrong=wrong) | skips
 
 
 # ---- fast

@@ -158,6 +158,8 @@ def product(n):
     if values[0].dtype not in TYPES or values[1].ndim < 2 or values[2].ndim != 2:
         return None
     k, wide = values[1].shape[-1], values[0].shape[-1]
+    if bias is not None and values[3].shape != (wide,):
+        return None  # PyTorch also takes one number for all, or a row for each token
     rows = values[1].numel() // k
     if min(rows, k, wide) < 16 or max(rows * k, rows * wide, k * wide) >= 2**31:
         return None
