@@ -53,6 +53,16 @@ fails.
 **Our own programs, in the same way.** The tables in [PYTORCH.md](PYTORCH.md) and [JAX.md](JAX.md) rest on three starts, and PyTorch's best there
 leaves out `max-autotune`. We time them again in five starts, with `max-autotune` in PyTorch, and those numbers replace the old ones, whatever they are.
 
+**Added later on January 1, also before any timing of these or of a picked model:**
+
+- **KernelBench.** Other papers use [KernelBench](https://github.com/ScalingIntelligence/KernelBench), a set of PyTorch programs for agents that write kernels.
+  [kernelbench.py](../pytorch/kernelbench.py) takes each of its problems whose code has the word "softmax" or "attention", at commit 423217d. That also finds programs with
+  a softmax but no attention, and they stay in. Sizes and inputs are KernelBench's own. It uses 32 bits, where most of our passes do nothing, so we run each problem in
+  32 and in 16 bits. The exact answer is from a run in 64 bits.
+- **Compile time:** we note how long the first call takes, next to the times.
+- **We also count** how many models get faster by at least 5%, slower by at least 5%, or neither.
+- **No pass is changed** during the test. If one gives a wrong answer, we report it, leave that model out of the count, and repair it afterwards.
+
 **What we knew when writing this.** We tried the scripts on four models that aren't on the list: a tiny Qwen3, DistilRoBERTa, ViT-Tiny and
 DINOv2 small, with one start each on PyTorch. With our passes, DistilRoBERTa was slower than with `torch.compile`, DINOv2 small a little faster, and ViT-Tiny slower than with
 `max-autotune`. That's why `max-autotune` is in the plan. We changed the rule for picking three times after seeing its list, and never after a timing of a model on it: it

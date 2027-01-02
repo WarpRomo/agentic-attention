@@ -116,7 +116,7 @@ def run(program, x):
 
 def measure(about, task, settings):
     """{setting: {version: ms}} for one fresh start"""
-    found = {}
+    found, seconds = {}, {}
     model, size = load(about, task, torch.half)
     for name, x in inputs(task, size, model, torch.half).items():
         if name not in settings:
@@ -130,18 +130,20 @@ def measure(about, task, settings):
             "with the passes": compiler.compile(model),
             "with the passes, max-autotune": compiler.compile(model, options=tuned),
         }
-        runs = {}
+        runs, first = {}, seconds.setdefault(name, {})
         for version, program in versions.items():
+            begin = time.perf_counter()
             program(x)
+            first[version] = round(time.perf_counter() - begin, 2)
             runs[version, 0] = partial(run, program, x)
         found[name] = take_turns(runs, list(versions), 1, 1.5, 25)[0]
-    return found
+    return found | {"seconds for the first call, with compiling": seconds}
 
 
-def in_a_process(*words):
+def in_a_process(*words, file=__file__):
     """Run one model by itself, so nothing is left over from the one before."""
     wait = os.environ.get("RUN_WITH", "").split()
-    command = [*wait, sys.executable, __file__, "one", *words]
+    command = [*wait, sys.executable, file, "one", *words]
     done = subprocess.run(command, capture_output=True, text=True)
     last = (done.stdout.strip().splitlines() or [""])[-1]
     return json.loads(last) if last.startswith("{") else dict(failed=done.stderr[-1500:])
