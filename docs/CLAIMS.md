@@ -29,14 +29,14 @@ programs, not for attention in general. Ranges in brackets are the lowest and hi
 
 | Claim | Evidence | How sure | What would prove it wrong |
 |---|---|---|---|
-| **The passes keep answers right** | [PyTorch](PYTORCH.md#checks) 2,116 checks with one wrong ([a limit](PYTORCH.md#what-the-passes-support)), [JAX](JAX.md#checks) 775 on each chip, [tinygrad](EVALUATION.md#how-it-was-tested) 540 on NVIDIA and 542 on Intel | Partial: tested, not proved. Agents that [try to break a pass](LOOP.md) find cases that the checks don't have. What isn't supported: [PyTorch](PYTORCH.md#what-the-passes-support), [JAX](JAX.md#limits) | One wrong answer in a program outside the limits |
+| **The passes keep answers right** | [PyTorch](PYTORCH.md#checks) 2,116 checks with one wrong ([a limit](PYTORCH.md#what-the-passes-support)), [JAX](JAX.md#checks) 775 on each chip, [tinygrad](EVALUATION.md#how-it-was-tested) 540 on NVIDIA and 542 on Intel | Partial: tested, not proved. Agents that [try to break a pass](LOOP.md#agents-that-look-for-wrong-answers) find cases that the checks don't have. What isn't supported: [PyTorch](PYTORCH.md#what-the-passes-support), [JAX](JAX.md#limits) | One wrong answer in a program outside the limits |
 | **The checks catch mistakes** | 14 faults planted in the tinygrad passes: 9 caught at first, all 14 after we extended the checks | Partial: we made those faults and then extended the checks for them, so 14 of 14 says little about new ones. Not done for PyTorch, JAX and the NPU | A planted fault that gets through |
 
 ## The agents and the loop
 
 | Claim | Evidence | How sure | What would prove it wrong |
 |---|---|---|---|
-| **An agent in this loop can write passes that pass the checks and are faster** | 37 rounds with a log in [results](../results), each on a different task or state. 31 ended with an accepted change, some of them repairs or shorter code. 4 older rounds have no such log | Example: every round ran once, with one coding agent. So 31 of 37 isn't a success rate. Some accepted passes were repaired later, and one was withdrawn | |
+| **An agent in this loop can write passes that pass the checks and are faster** | 37 rounds with a log in [results](../results), each on a different task or state. 31 ended with an accepted change, some of them repairs or shorter code. 4 older rounds have no such log | Example: every round ran once, with one coding agent. So 31 of 37 isn't a success rate. [Some accepted passes](LOOP.md#faults-in-accepted-passes) were repaired later, and one was withdrawn | |
 | **Passes also help programs that the loop's agents didn't get** | The held-out programs in the tables above. Most are new sizes or variants of kinds that the agent did see | Partial: we chose them, and the Claude Code session that wrote or repaired some passes knew them | Models that other people wrote, where no pass matches |
 | **Lessons from earlier rounds help the next agent** | [Two runs](EVALUATION.md#comparing-agent-setups) per setup: 1.76x and 1.73x with lessons, 1.40x twice without | Example: two runs each | |
 | **Feedback after a failed try helps** | The same six runs: 1.40x with it and 1.39x and 1.40x without | Not shown | |

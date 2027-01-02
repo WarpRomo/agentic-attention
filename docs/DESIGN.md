@@ -40,7 +40,7 @@ The chart shows the first seven rounds:
   model on NVIDIA is one token at a time.
 - **Compile time:** 58 seconds with the passes for all chunk sizes, 12 for plain tinygrad at 16.
 - **Same text** as plain tinygrad after 5 of 5 test prompts, 64 tokens each. The chart is from the rounds, which use random
-  weights. [Every length and chunk size](EVALUATION.md#prompt-length-and-chunk-size)
+  weights. [Every length and chunk size](QWEN.md#prompt-length-and-chunk-size)
 - **Held out,** random weights: on the first 4 layers of Qwen3.5-4B, reading went from 674 to 6,521 tokens per second
   and writing from 44 to 100. That was before later repairs of wrong answers, which made the 0.8B model read 14% slower. The 4B
   layers weren't timed again.
@@ -50,7 +50,7 @@ The chart shows the first seven rounds:
 picks the same next token as tinygrad on the RTX 5060 195 times out of 200. That is the time on the chip: copying the model's
 memory between steps makes it about 0.7 s per 16 tokens, and it takes a few minutes to prepare. A third pass makes
 softmax attention 1.3x to 1.6x faster. A first version was withdrawn, because the NPU's own softmax loses accuracy with many
-keys. [What happened](EVALUATION.md#the-rounds-on-an-intel-npu)
+keys. [All NPU results](NPU.md)
 
 ## A round, in detail
 

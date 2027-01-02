@@ -26,7 +26,7 @@ flowchart TB
 - **Speed up attention in your JAX model,** on an NVIDIA GPU or, with a causal mask or sliding window, on a CPU, [also with one line](#in-jax).
 - **Let your own coding agent look for a new pass** for [PyTorch, JAX or tinygrad](#improve-the-passes).
 - **Let an agent try to break a pass.** [breaker.py](breaker.py) found mistakes that our checks had missed.
-- **Make a whole model faster in tinygrad,** or [run one on an Intel NPU](docs/EVALUATION.md#a-language-model-on-the-npu).
+- **Make a whole model faster in tinygrad,** or [run one on an Intel NPU](docs/NPU.md#a-language-model-on-the-npu).
 
 ## Results
 
@@ -64,7 +64,7 @@ For masks, the PyTorch pass calls those fast kernels for you, which makes ordina
 On other models it can be faster, as in one trial on a small vision transformer. [The test on models that other people wrote](docs/MODELS.md) is planned and not done.
 Medians of three to ten starts on an RTX 5060 laptop GPU and an Intel Core Ultra 7 255HX.
 Every program in [PyTorch](docs/PYTORCH.md#speed), [JAX](docs/JAX.md#speed) and [tinygrad](docs/EVALUATION.md#every-number), [more on Qwen](docs/DESIGN.md#the-qwen-rounds),
-[the NPU](docs/EVALUATION.md#the-rounds-on-an-intel-npu)
+[the NPU](docs/NPU.md)
 
 ## Use it on your model
 
@@ -146,7 +146,7 @@ sigmoid attention in PyTorch, use each block of scores right away. So the table 
   <img alt="All scores stored, then one block at a time" src="results/idea-one-kernel-light.svg" width="600">
 </picture>
 
-Simplified. [Every idea, kept or not](docs/IDEAS.md)
+Simplified. [What else the agents tried](docs/IDEAS.md)
 
 ## How we test and measure
 
@@ -173,7 +173,7 @@ Simplified. [Every idea, kept or not](docs/IDEAS.md)
 
 ## More
 
-[Related work](docs/PASSES.md#how-it-compares) · [All results](docs/EVALUATION.md) · [What each pass does](docs/PASSES.md) ·
-[What each run taught us](docs/LOOP.md) · [Design and files](docs/DESIGN.md)
+[Related work](docs/PASSES.md#how-it-compares) · [All tinygrad results](docs/EVALUATION.md) · [What each pass does](docs/PASSES.md) ·
+[What the runs show](docs/LOOP.md) · [Design and files](docs/DESIGN.md)
 
 Apache 2.0. The code was written with Claude Code.

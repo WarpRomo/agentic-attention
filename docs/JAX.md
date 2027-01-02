@@ -6,7 +6,7 @@ The same kind of passes for XLA, the compiler behind JAX, and the same agent loo
 
 - **`only_visible`** skips what a fixed mask hides, by cutting the work into pieces. It was written directly with Claude Code, not in the loop.
 - **`cudnn_attention`** hands whole attentions to cuDNN, NVIDIA's library. An agent in the loop wrote it
-  ([the round](LOOP.md#a-round-in-jax)).
+  ([the round](LOOP.md#jax-a-sliding-window)).
 
 ## Use it on your own model
 
@@ -36,7 +36,7 @@ the scores on the chip and skips what a causal mask or a sliding window hides. I
 cuDNN can treat infinities, NaNs and huge scores differently. So the program looks at the largest numbers first, and runs the old steps if
 they are too large.
 
-**The idea isn't new.** From 2023 until [February 2025](https://github.com/openxla/xla/commit/cae096dd1b), XLA had a pass of its own that found attention and
+**Before this pass.** From 2023 until [February 2025](https://github.com/openxla/xla/commit/cae096dd1b), XLA had a pass of its own that found attention and
 called cuDNN. It was off unless a user switched it on. Now JAX users call it themselves. Different here are the sliding windows and the look at the largest numbers.
 
 **What it leaves alone:** 32-bit numbers, fewer than 128 x 128 scores per head, and heads whose size isn't a multiple of 8 or is over 256.
@@ -56,7 +56,7 @@ attention function, and attention written in a way it doesn't recognise.
 can read and change it without any part of XLA's own code.
 
 - **What was new to build:** about 1,200 lines of Python in [xla/](../xla), without the passes. 266 of them plug the passes in, and the rest are programs, checks,
-  timing and an example. The loop and the judge of the answers are shared with tinygrad and PyTorch. It took Claude Code less than a day.
+  timing and an example. The loop and the judge of the answers are shared with tinygrad and PyTorch.
 - **Two kinds of chips, one way in.** The same passes and checks run on the CPU and the GPU.
 - **Where it fits less:** our passes can't bring a kernel of their own, as they can in tinygrad and PyTorch. They rearrange XLA's steps or call
   libraries that JAX knows. JAX has a way to add kernels (`jax.ffi`), which we didn't try. XLA's source is public but not part of the installed

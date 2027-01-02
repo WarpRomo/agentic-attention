@@ -1,10 +1,11 @@
-"""Write docs/IDEAS.md: every idea agents had, what it did, why, and what they learned.
+"""Write docs/archive/agent-notes.md: every hand-in, its verdict, and what the agents wrote.
 
     python ideas.py                          from the runs in results/
     python ideas.py <run>/results.json ...   from other runs
 
 Results come from the loop's own records. The rest is what each agent wrote in its lesson. Its
 sentences are sorted by their wording: what it reports, what it only guesses, what it didn't try.
+Guesses and remarks on waiting stay in the logs. docs/IDEAS.md is the page for readers.
 """
 
 import json
@@ -32,6 +33,7 @@ GUESS = re.compile(
     r"\bguess|not measured|probably|from reading the code|seems?\b|not known|don't know|may be",
     re.I,
 )
+WAITS = re.compile(r"^(One look|Looks|Hand-ins) (took|take)\b")  # how long a command ran
 KINDS = {"told": "The agent reports", "guess": "Only its guess", "open": "Not tried, or still open"}
 
 
@@ -43,7 +45,7 @@ def sort_lesson(lesson):
         kind = "told"
         for part in re.split(r"(?<=[.!?]) +(?=[A-Z`*])", bullet.strip(" -")):
             kind = "open" if OPEN.search(part) else "guess" if GUESS.search(part) else kind
-            if part:
+            if part and not WAITS.match(part):
                 found[kind].append(part)
     return found
 
@@ -100,7 +102,8 @@ def run(path):
         if not any(sorted_.values()):
             continue
         lines += [f"**Round {r['round']}**", ""]
-        lines += [f"- *{KINDS[k]}:* {' '.join(said)}" for k, said in sorted_.items() if said]
+        said = {k: " ".join(sorted_[k]) for k in ("told", "open") if sorted_[k]}
+        lines += [f"- *{KINDS[k]}:* {text}" for k, text in said.items()]
         lines.append("")
     return lines
 
@@ -108,13 +111,15 @@ def run(path):
 def main():
     paths = [Path(x) for x in sys.argv[1:]] or [HERE / "results" / x for x in RUNS]
     lines = [
-        "# Every idea from the agent loop",
+        "# Archive: every hand-in, and the agents' notes",
         "",
-        "Written by `python ideas.py`, so don't edit it.",
+        "**This is raw material, not documentation.** [IDEAS.md](../IDEAS.md) sums it up.",
+        "`python ideas.py` writes this page from the logs in [results/](../../results).",
         "",
     ]
-    lines += ["The tables are what the loop measured. Below each one is what the agents wrote,"]
-    lines += ["sorted by its wording. Nobody has checked their guesses.", ""]
+    lines += ["The tables are what the loop measured. Below each one are the notes that the agent"]
+    lines += ["left for the next agent, in its own words. They describe the code at that time."]
+    lines += ["Sentences that were only guesses are left out, and are in the logs.", ""]
     lines += [
         "**Machine:** GPUs: the one built into an Intel Core Ultra 7 255HX, and an NVIDIA RTX"
     ]
@@ -123,7 +128,7 @@ def main():
         if path.exists():
             lines += run(path)
     text = "\n".join(lines).rstrip() + "\n"
-    (HERE / "docs" / "IDEAS.md").write_text(text, encoding="utf-8", newline="\n")
+    (HERE / "docs" / "archive" / "agent-notes.md").write_text(text, encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

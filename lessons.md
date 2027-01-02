@@ -1,5 +1,7 @@
 # What we know so far
 
+*Working notes that agents in the loop leave for the next agent, in their own words. Their guesses aren't checked, and this isn't the project's documentation.*
+
 Agents get this file. Keep it short: replace what's out of date. Times are for the practice programs.
 
 **What works, and where**

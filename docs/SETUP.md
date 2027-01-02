@@ -93,7 +93,7 @@ Compare a new program's answers with plain tinygrad's once, by running it withou
 Intel's own compiler, OpenVINO, so the passes that write kernels don't apply there. Three
 passes are for the NPU, and agents found all of them: [small_changes](../passes/small_changes.py),
 [whole_steps](../passes/whole_steps.py) and [softmax_trips](../passes/softmax_trips.py).
-[Results](EVALUATION.md#the-rounds-on-an-intel-npu)
+[Results](NPU.md)
 
 ```
 pip install openvino numpy          # in Python on Windows if you use WSL, which can't see the NPU
@@ -112,4 +112,4 @@ python build.py --improve --agent harness --chip npu --family qwen-gated-deltane
   either way is listed apart.
 - **Not translated yet.** Sizes that change while a program runs, and memory that is written in place. For
   language models, [npu_lm.py](../npu_lm.py) gets around both: fixed sizes, and memories that go in and come out.
-  [How well that works](EVALUATION.md#a-language-model-on-the-npu)
+  [How well that works](NPU.md#a-language-model-on-the-npu)

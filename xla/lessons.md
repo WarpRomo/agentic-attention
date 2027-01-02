@@ -1,5 +1,7 @@
 # What we know so far about JAX and XLA
 
+*Working notes that agents in the loop leave for the next agent, in their own words. Their guesses aren't checked, and this isn't the project's documentation.*
+
 Agents get this file. Keep it short: replace what's out of date. Times are for the practice programs, medians of three starts.
 
 **What works, and where**

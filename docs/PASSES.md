@@ -3,7 +3,7 @@
 Back to the [README](../README.md).
 
 **Machine:** GPUs: the one built into an Intel Core Ultra 7 255HX, and an NVIDIA RTX 5060 Laptop. NPU: the one in the same
-Intel chip. The only CPU times are [the ones for JAX](JAX.md).
+Intel chip.
 
 ## From attention to GPU code
 
@@ -64,7 +64,7 @@ filled. [Its numbers](#with-a-kv-cache)
 
 **From the rounds on Qwen3.5-0.8B**, made for NVIDIA. They leave the practice programs' code exactly as it was, so their
 gain is for the model, from the version before to the version with the round's change ([five starts
-each](EVALUATION.md#the-rounds-on-qwen)):
+each](QWEN.md)):
 
 | Pass | Lines | Round | What it does | Gain |
 |---|---|---|---|---|
@@ -112,9 +112,8 @@ heads), and 128 numbers per head. Medians of three fresh starts:
 | 8 | 32, separate | 14.9 ms | 70.0 ms | 2.6 ms | 5.70x |
 | 32 | 32, separate | 40.7 ms | 93.8 ms | 5.0 ms | 8.12x |
 
-- **Before, our own pass was the problem.** `skip_masked` looks through all values for infinities and NaN before it skips anything.
-  With a few new tokens that took longer than the attention itself. [An agent](EVALUATION.md#a-round-for-the-kv-cache) changed it to do
-  so only when at least 32 rows share the values and the length is fixed.
+- **Why it was slow before:** `skip_masked` looks through all values for infinities and NaN before it skips anything. With a few new tokens that took
+  longer than the attention itself. [Since an agent's round](EVALUATION.md#a-round-for-the-kv-cache), it does so only when at least 32 rows share the values and the length is fixed.
 - **`growing_table` is new.** It rounds the filled part of the table up to a multiple of 16, so that lanes can share what they read.
 
 **NVIDIA GPU**
@@ -141,13 +140,12 @@ The round left the code for NVIDIA as it was, so the two columns in the middle o
 - **The cause is `shared_heads`.** It lets four heads share their reads, and then only 2 teams of lanes are left for the last step, the
   weights times the values. Without it there are 8. That kernel on its own takes 1.53 ms with the pass and 0.42 without.
 - **To avoid it,** delete `passes/shared_heads.py`. On NVIDIA the practice programs are as fast without it, on average.
-- **One older run doesn't fit.** There the same case took 5.75 ms without the pass. The four other runs took 1.2 to 1.5 ms.
+- **Spread:** without the pass, four runs of this case took 1.2 to 1.5 ms and an older one 5.75 ms.
 
-### Not a fault
+### Rounding with a large offset
 
-**We first listed this as a fault:** when all numbers of a token share a large offset and the answer is a small
-difference between two of them, the pass is less exact than plain tinygrad. At an offset of 1e6 it was off by 0.06, where plain
-tinygrad was exact. That is half a unit of rounding of the products, which are about 1e6. Plain 32-bit math is only exact
+When all numbers of a token share a large offset and the answer is a small difference between two of them, `two_halves` is less exact than
+plain tinygrad. We count this as rounding and not as a fault. At an offset of 1e6 it was off by 0.06, where plain tinygrad was exact. That is half a unit of rounding of the products, which are about 1e6. Plain 32-bit math is only exact
 there because each row just subtracts two numbers. With ordinary weights and the same offset, a plain 32-bit sum is itself off
 by up to 0.86.
 
@@ -162,8 +160,8 @@ compiler gets it:
 | [whole_steps](../passes/whole_steps.py) | 93 | Sigmoid as one of OpenVINO's operations, and the size of a row with its abs and divide, in place of chains of small steps | Qwen layer, 16 tokens: 1.15x alone, 1.92x with both |
 | [softmax_trips](../passes/softmax_trips.py) | 163 | Softmax attention: goes over the big table of scores fewer times, with the NPU's own softmax on half the scores, squared | Softmax attention with up to 1,024 keys: 1.3x to 1.6x |
 
-**Changed in four later rounds**, with the gain the loop measured for each
-([the rounds](EVALUATION.md#four-more-rounds)):
+**Changed in four later rounds** for NVIDIA, with the gain that the loop measured for each
+([the rounds](QWEN.md#four-more-rounds)):
 
 - **`recurrent`** updates the state in place, also for a single token (writing 1.13x). And it walks through the tokens in
   a real loop, where it used to write the code out once per token (reading 1,024 tokens 1.19x).
@@ -178,7 +176,7 @@ once, and the rest is from larger chunks.
 
 **There are two kinds.** In the first table, the first four are rules about loops and reads, and know little or nothing
 about attention. The last three recognise attention. `one_kernel` in particular swaps in a whole kernel design, much like a
-hand-written [Flash Attention](https://arxiv.org/abs/2205.14135), so it isn't a general rule at all.
+hand-written [Flash Attention](https://arxiv.org/abs/2205.14135), so it isn't a general rule.
 
 | Average over plain tinygrad | Lines | Intel GPU, practice | Intel GPU, new | NVIDIA GPU, practice | NVIDIA GPU, new |
 |---|---|---|---|---|---|

@@ -7,9 +7,9 @@ The same kind of passes, for PyTorch's own compiler, and the same agent loop. Th
 - **`skip_hidden`** skips what a mask hides, in attention with a softmax. It was written directly with Claude Code, not in
   the loop.
 - **`fuse_sigmoid`** does attention with a sigmoid in one kernel. An agent in the loop wrote it ([the
-  round](LOOP.md#the-first-round-in-pytorch-on-sigmoid-attention)).
+  round](LOOP.md#pytorch-sigmoid-attention)).
 - **`fuse_linear`** and **`trim_attention`** save padding and trips to memory in vision transformers and other short inputs. An
-  agent wrote these two as well ([the round](LOOP.md#a-round-on-vision-transformers-in-pytorch)).
+  agent wrote these two as well ([the round](LOOP.md#pytorch-vision-transformers)).
 
 ## Use it on your own model
 
@@ -189,7 +189,7 @@ The other 10 programs are left alone. Their times stay within 2% of `torch.compi
 We didn't time `max-autotune` on them.
 
 Medians of [five starts](../results/pytorch-autotune.json), with `python pytorch/measure.py --again --tuned --rivals` and the same with `--held-out`.
-An app restart cut off `padded` in the fifth start, so that one ran again. We wrote all
+The fifth start of `padded` was interrupted and run again. We wrote all
 of these programs ourselves, so this isn't a blind test.
 
 ## Related work
