@@ -15,13 +15,14 @@ import torch
 import triton
 import triton.language as tl
 
-from pytorch.compiler import call, load, shape
+from pytorch.compiler import call, chooses_attention, load, shape, too_far
 
 fuse_linear = load(Path(__file__).with_name("fuse_linear.py"))
 is_call, split, TYPES = fuse_linear.is_call, fuse_linear.split, fuse_linear.TYPES
 only_user = fuse_linear.only_user
 
 CHIPS = ["CUDA"]
+MOST_HEADS = 65535  # in the whole batch: CUDA starts no more of them side by side
 SAVES = 1.2  # PyTorch's padded work has to be this many times ours
 FLATTENS = (torch.reshape, torch.flatten, "reshape", "flatten")
 ATTENTION = (torch.nn.functional.scaled_dot_product_attention,)
@@ -131,6 +132,8 @@ def fits(q, k, v):
     (*lead, queries, dim), keys = shape(q), shape(k)[2]
     if not all(isinstance(s, int) and s > 0 for x in values for s in x.shape):
         return False
+    if too_far(q, k, v) or lead[0] * lead[1] > MOST_HEADS:
+        return False
     if shape(k) != shape(v) or shape(k) != (*lead, keys, dim) or len({x.dtype for x in values}) > 1:
         return False
     theirs = triton.cdiv(queries, 128) * triton.cdiv(keys, 128) * 128 * 128
@@ -151,12 +154,16 @@ def swaps(n):
 
 
 def graph(graph):
+    if chooses_attention(graph):
+        return
     for n in list(graph.nodes):
         if not is_call(n, *ATTENTION) or len(n.args) != 3 or set(n.kwargs) - {"scale"}:
             continue
+        if not fits(*n.args):
+            continue
         if (scale := n.kwargs.get("scale")) is None:
             scale = shape(n.args[0])[-1] ** -0.5
-        if not isinstance(scale, (int, float)) or scale <= 0 or not fits(*n.args):
+        if not isinstance(scale, (int, float)) or not 0 < scale < float("inf"):
             continue
         if n.meta["example_value"].dtype != n.args[0].meta["example_value"].dtype:
             continue  # inside autocast the answer gets another type

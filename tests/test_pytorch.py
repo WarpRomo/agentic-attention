@@ -9,6 +9,8 @@ from pathlib import Path
 import pytest
 
 torch = pytest.importorskip("torch")
+from torch._subclasses.fake_tensor import FakeTensorMode  # noqa: E402
+
 if not torch.cuda.is_available():
     pytest.skip("no NVIDIA GPU", allow_module_level=True)
 
@@ -97,7 +99,7 @@ def test_a_model_keeps_its_own_weights_and_answers():
         assert compiler.fired == ["skip_hidden"] and same(out, model(x))
 
 
-def test_a_pass_that_is_off_runs_only_if_you_ask_for_it():
+def test_every_pass_is_on():
     def layer(x, w, b):
         return torch.nn.functional.gelu(x @ w + b)
 
@@ -105,11 +107,8 @@ def test_a_pass_that_is_off_runs_only_if_you_ask_for_it():
     sizes = ((197, 256), (256, 512), (512,))
     args = [torch.randn(*s, generator=at, device="cuda").half() / 16 for s in sizes]
     with torch.no_grad():
-        compiler.fired.clear()
         out = compiler.compile(compiler.fresh(layer))(*args)
-        assert compiler.fired == [] and torch.allclose(out, layer(*args), atol=1e-2)
-        compiler.compile(compiler.fresh(layer), compiler.saved())(*args)
-        assert compiler.fired == ["fuse_linear"]
+    assert compiler.fired == ["fuse_linear"] and torch.allclose(out, layer(*args), atol=1e-2)
 
 
 def test_two_versions_of_one_program_get_their_own_code():
@@ -212,3 +211,94 @@ def test_it_sees_every_way_to_write_into_a_tensor(program):
 
         compiler.compile(inside, [a_pass(look)], strict=True)(x, y)
     assert seen["x"] == (program in WRITE)
+
+
+class Scaled(torch.Tensor):
+    """Weights kept as whole numbers and a scale. From outside they look like 16-bit numbers."""
+
+    @staticmethod
+    def __new__(cls, numbers, scale):
+        kind = {"dtype": scale.dtype, "device": scale.device}
+        return torch.Tensor._make_wrapper_subclass(cls, numbers.shape, **kind)
+
+    def __init__(self, numbers, scale):
+        self.numbers, self.scale = numbers, scale
+
+    __torch_function__ = torch._C._disabled_torch_function_impl
+
+    def __tensor_flatten__(self):
+        return ["numbers", "scale"], None
+
+    @staticmethod
+    def __tensor_unflatten__(inner, meta, size, stride):
+        return Scaled(inner["numbers"], inner["scale"])
+
+    @classmethod
+    def __torch_dispatch__(cls, function, types, args=(), kwargs=None):
+        if function in (torch.ops.aten.detach.default, torch.ops.aten.alias.default):
+            return cls(function(args[0].numbers), function(args[0].scale))
+        args = [a.numbers.to(a.scale.dtype) * a.scale if isinstance(a, cls) else a for a in args]
+        return function(*args, **(kwargs or {}))
+
+
+def test_a_tensor_with_a_class_of_its_own_is_left_alone():
+    x = torch.ones(17, 64, device="cuda").half()
+    numbers = torch.randint(-9, 9, (64, 64), device="cuda", dtype=torch.int8)
+    weights = Scaled(numbers, torch.full((64,), 0.5, device="cuda").half())
+    with torch.no_grad():
+        out = compiler.compile(lambda x, w: x @ w, compiler.saved(), strict=True)(x, weights)
+    assert compiler.fired == [] and same(out, x @ (numbers.half() * 0.5))
+
+
+def test_a_softmax_that_gets_a_type_is_left_alone():
+    """The values have 32 bits, and are too large for the 16 bits of the queries."""
+
+    def program(q, k, v):
+        seen = torch.ones(512, 512, dtype=torch.bool, device="cuda").tril().triu(-7)
+        scores = (q @ k.transpose(-2, -1)).masked_fill(~seen, -float("inf"))
+        return torch.softmax(scores, -1, torch.float32) @ v
+
+    q, k, v = inputs(512)
+    args = q.half(), k.half(), v.abs() * 1e5
+    with torch.no_grad():
+        out = compiler.compile(compiler.fresh(program), strict=True)(*args)
+    assert compiler.fired == [] and torch.allclose(out, program(*args), rtol=1e-2)
+
+
+@pytest.mark.parametrize("name", ["fuse_linear", "trim_attention", "fuse_sigmoid"])
+def test_rows_too_far_apart_for_32_bits_are_left_alone(name):
+    """A small view of a large table. The tensors here only have sizes, and no memory."""
+    takes = {p.__name__: p for p in compiler.saved()}[name]
+    graph, mode = torch.fx.Graph(), FakeTensorMode()
+    last = (2**31 - 40) // 69  # the largest step between 70 rows of 40 that fits
+
+    def node(value):
+        n = graph.placeholder("x")
+        n.meta["example_value"] = value
+        return n
+
+    def taken(far, step):
+        with mode:
+            steps = [step if i == far else 40 for i in range(3)]
+            size = [(70, 40) if name == "fuse_linear" else (1, 1, 70, 40)] * 3
+            a = [
+                torch.empty(69 * by + 40, dtype=torch.half, device="cuda").as_strided(
+                    s, [70 * by] * (len(s) - 2) + [by, 1]
+                )
+                for s, by in zip(size, steps, strict=True)
+            ]
+            scores = a[0] @ a[1].transpose(-1, -2)
+            if name == "trim_attention":
+                return bool(takes.fits(*map(node, a)))
+            if name == "fuse_sigmoid":
+                out = graph.call_function(torch.matmul, (node(scores), node(a[2])))
+                out.meta["example_value"] = scores @ a[2]
+                return bool(takes.fits(out, *map(node, a)))
+            x = torch.empty(77, 70, dtype=torch.half, device="cuda")
+            out = graph.call_function(torch.matmul, (node(x), node(a[far])))
+            out.meta["example_value"] = x @ a[far]
+            return takes.product(out) is not None
+
+    for far in range(3):
+        assert taken(far, 40) and taken(far, last)
+        assert not taken(far, last + 1)

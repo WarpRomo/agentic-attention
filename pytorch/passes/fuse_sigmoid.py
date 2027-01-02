@@ -10,6 +10,7 @@ kernel only visits those. But 0 times infinity is NaN, so a hidden infinity or N
 heads and tiles of queries that have one visit every key. Other masks are left alone.
 """
 
+import math
 import operator
 from pathlib import Path
 
@@ -18,13 +19,14 @@ import triton
 import triton.language as tl
 from torch._subclasses.fake_tensor import unset_fake_temporarily
 
-from pytorch.compiler import call, load, shape, table, writes
+from pytorch.compiler import call, load, shape, table, too_far, writes
 
 skip_hidden = load(Path(__file__).with_name("skip_hidden.py"))
 is_call, work_out, MATMUL = skip_hidden.is_call, skip_hidden.work_out, skip_hidden.MATMUL
 
 CHIPS = ["CUDA"]
 EXPONENT = {torch.half: 0x7C00, torch.bfloat16: 0x7F80}  # these bits are all 1 in infinity and NaN
+MOST_HEADS = 65535  # in the whole batch: CUDA starts no more of them side by side
 WIDEST = 256  # numbers per token that still fit in a tile
 SIGMOID = ("sigmoid", torch.sigmoid, torch.nn.functional.sigmoid, torch.special.expit)
 MUL = (operator.mul, torch.mul, "mul")
@@ -210,9 +212,11 @@ def fits(n, q, k, v):
         and a == c
         and shape(n) == (*shapes[0][:-1], width)
         and max(dim, width) <= WIDEST
+        and math.prod(a) <= MOST_HEADS
         and len(types) == 1
         and types <= set(EXPONENT)
         and q.meta["example_value"].device.type == "cuda"
+        and not too_far(n, q, k, v)
     )
 
 

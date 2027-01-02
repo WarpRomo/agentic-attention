@@ -34,17 +34,17 @@ Every PyTorch and JAX program that our passes change, against the fastest way th
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="results/best-dark.svg">
-  <img alt="Times as fast as the fastest way we timed. PyTorch, sigmoid, against max-autotune or by hand: 0.69x to 1.33x; PyTorch, vision, with the optional fuse_linear, against max-autotune: 1.02x to 1.31x; PyTorch, masks, against its fast kernels, by hand: 0.65x to 0.88x; JAX, NVIDIA GPU, against cuDNN by hand *: 0.70x to 1.39x; JAX, CPU, against jax.jit: 1.04x to 4.11x" src="results/best-light.svg" width="600">
+  <img alt="Times as fast as the fastest way we timed. PyTorch, sigmoid, against max-autotune or by hand: 0.69x to 1.33x; PyTorch, vision, against max-autotune: 1.02x to 1.31x; PyTorch, masks, against its fast kernels, by hand: 0.65x to 0.88x; JAX, NVIDIA GPU, against cuDNN by hand *: 0.70x to 1.39x; JAX, CPU, against jax.jit: 1.04x to 4.11x" src="results/best-light.svg" width="600">
 </picture>
 
-The vision programs ran with `fuse_linear`, an [optional pass](docs/PYTORCH.md#optional-fuse_linear). They aren't timed without it.
+The PyTorch times are from commit 60fdaf0. The passes check more since then. For programs with a mask that adds work, and it isn't in these times.
 
 | | Compared with | With our passes |
 |---|---|---|
 | **PyTorch:** 5 programs with sigmoid attention | `torch.compile` | 1.3x to 3.1x faster |
 | The same | `max-autotune`, its fastest kind | 0.69x and 0.91x on two, 1.33x to 1.47x on three |
 | 4 of them, without the odd size | [triton-sigmoid](https://pypi.org/project/triton-sigmoid/), a kernel made by hand | 1.42x on one, and about even on three (0.97x to 1.05x) |
-| Vision transformers with random weights, with `fuse_linear` | `max-autotune`, its fastest kind | 1.02x to 1.31x faster |
+| Vision transformers with random weights | `max-autotune`, its fastest kind | 1.02x to 1.31x faster |
 | Attention with a mask | PyTorch's fast kernels, called by hand | 0.65x to 0.88x |
 | **JAX on NVIDIA:** causal mask | cuDNN, called by hand | 1.13x to 1.20x faster |
 | Sliding window | cuDNN, called by hand | 0.70x |
@@ -160,8 +160,9 @@ Simplified. [Every idea, kept or not](docs/IDEAS.md)
 
 ## Limitations
 
-- **What the passes support:** the limits of the [PyTorch](docs/PYTORCH.md#limits) and [JAX](docs/JAX.md#limits) passes, with the programs that should use the
-  plain compiler because they can get other answers. In PyTorch, some models get no speedup, such as those that call built-in attention with settings by name.
+- **What the passes support.** The [PyTorch](docs/PYTORCH.md#what-the-passes-support) passes check the sizes, types, masks and changes in place of a program, and
+  leave what they don't support to PyTorch. Code inside `vmap` and tensors over 2^31 numbers are examples. Some models get no speedup, such as those that call
+  built-in attention with settings by name. One kind of input can give NaN where it shouldn't, in the same list. [JAX](docs/JAX.md#limits) has its own list.
 - **Tested, not proved.** The checks are large but can't cover every program.
 - **Less exact in rare cases:** in tinygrad on NVIDIA, one pass keeps fewer digits of numbers that are far larger than the rest. That shows
   if they cancel each other out. [Examples](docs/PASSES.md#the-passes)

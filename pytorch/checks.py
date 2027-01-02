@@ -21,6 +21,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
+from torch.nn.attention import SDPBackend, sdpa_kernel
 from torch.nn.functional import embedding, gelu, normalize, relu, silu
 from torch.nn.functional import linear as torch_linear
 from torch.nn.functional import scaled_dot_product_attention as builtin
@@ -357,6 +358,85 @@ def unusual_scale(q, k, v):
     return torch.softmax(scores.masked_fill(~window_mask(q, k), -float("inf")), dim=3) @ v
 
 
+def window_changed(q, k, v, change):
+    """Something is written into after the scores are made. Plain code doesn't look at it again."""
+    q, k = q + 0, k + 0
+    scores = scores_of(q, k)
+    change(q, k)
+    return scores.masked_fill(~window_mask(q, k, 100), -float("inf")).softmax(-1) @ v
+
+
+CHANGED = {
+    "q, in place": lambda q, k: q.mul_(2),
+    "k, in place": lambda q, k: relu(k, inplace=True),
+    "k, as out": lambda q, k: torch.add(k, 1, out=k),
+    "k, in part": lambda q, k: k[:, :, 5:9].fill_(0),
+    "k, by its operator": lambda q, k: torch.ops.aten.mul_.Scalar(k, 2),
+}
+
+
+def under_autocast(q, k, v, mask, way, to):
+    with torch.autocast("cuda", to):
+        return way(q, k, v, mask)
+
+
+def rounded_down(q, k, v):
+    scores = torch.div(q @ k.transpose(-2, -1), 2.0, rounding_mode="floor")
+    return scores.masked_fill(~causal_mask(q, k), -float("inf")).softmax(-1) @ v
+
+
+def times_scale(q, k, v, scale):
+    scores = q @ k.transpose(-2, -1) * scale
+    return scores.masked_fill(~window_mask(q, k), -float("inf")).softmax(-1) @ v
+
+
+def same_for_all(q, k, v):
+    """The mask has one dimension: every query sees the same keys."""
+    hide = torch.arange(k.shape[-2], device=k.device) > 5
+    return scores_of(q, k).masked_fill(hide, -float("inf")).softmax(-1) @ v
+
+
+def one_more_dimension(q, k, v):
+    return hidden(q, k, v, lambda q, k: window_mask(q, k)[None, None, None])
+
+
+def math_kernel(q, k, v, mask=None):
+    """The kernel that this program asks for rounds less than the fast ones."""
+    with sdpa_kernel(SDPBackend.MATH):
+        return builtin(q, k, v) if mask is None else given(q, k, v, mask)
+
+
+def nothing_in_a_token(q, k, v, mask=None):
+    return (builtin(q, k, v) if mask is None else given(q, k, v, mask)).sum(-1)
+
+
+def linear_for_each(x, w, scales):
+    return torch.vmap(lambda scale: (x @ w) * scale)(scales)
+
+
+def small_weights(draw, tokens):
+    """One key has a much better score, and its value is 0. The rest have weights of 1.5e-8, which
+    are 0 in 16 bits, and large values."""
+    q, k, v = tensors([(1, 1, tokens, 16)] * 3, "zeros", draw)
+    q[..., 0], k[..., 0, 0] = 9, 8
+    v = v + 20000 + 20000 * torch.rand(v.shape, device=v.device, dtype=v.dtype)
+    v[..., 0, :] = 0
+    return [q, k, v]
+
+
+def seen_and_hidden(kind, dtype, draw):
+    """The same number of v is bad in two far tokens, so many queries see one of them and not both"""
+    q, k, v = tensors(programs.qkv(600, 2, 32), "normal", draw, dtype)
+    v[:, :, [0, 500], 0] = v[:, :, 300, 1] = float(kind)
+    return [q, k, v]
+
+
+def only_bad_keys(draw):
+    q, k, v = tensors(programs.qkv(600, 2, 32), "normal", draw)
+    k[:, :, 0] = -float("inf")
+    return [q.abs() + 0.1, k, v]
+
+
 def mask_changed(q, k, v, change):
     """The mask isn't what its first line says."""
     mask = window_mask(q, k, 100)
@@ -368,6 +448,9 @@ MASK_CHANGED = {
     "&=": lambda mask: operator.iand(mask, mask.roll(50, 0)),
     "by its method": lambda mask: mask.__iand__(mask.roll(50, 0)),
     "as out": lambda mask: torch.logical_and(mask, mask.roll(50, 0), out=mask),
+    "as out, from others": lambda mask: torch.logical_and(
+        ones(mask, mask).tril(), ones(mask, mask).triu(-20), out=mask
+    ),
     "set_": lambda mask: mask.set_(mask & mask.roll(50, 0)),
     "filled": lambda mask: mask[:, 40:].masked_fill_(mask[:, :-40].roll(9, 0), False),
 }
@@ -697,6 +780,42 @@ def everything(suite, randoms=40, seed=0):
         make = partial(make_inputs, [(2, 197, 100), (100, 70), (1, 70)], "normal", torch.half)
         yield f"linear_then, {text}", partial(linear_then, change=change), make, False
     full = programs.qkv(600, 2, 32)
+    for text, change in CHANGED.items():
+        make = partial(make_inputs, full, "normal", torch.half)
+        yield f"window_changed, {text}", partial(window_changed, change=change), make, False
+    seen = MASKS | {"causal": causal_mask, "window": window_mask}
+    for way in (hidden, given):
+        for name, mask in seen.items():
+            for kind, dtype in (("inf", torch.half), ("-inf", torch.float), ("nan", torch.half)):
+                make = partial(seen_and_hidden, kind, dtype)
+                text = f"{way.__name__}, mask: {name}, {kind} both seen and hidden, {dtype}"
+                yield text, partial(way, mask=mask), make, False
+        for dtype in FLOATS:
+            for to in (torch.half, torch.bfloat16):
+                for mask in (causal_mask, window_mask):
+                    fn = partial(under_autocast, mask=mask, way=way, to=to)
+                    make = partial(make_inputs, full, "normal", dtype)
+                    text = f"{way.__name__}, {mask.__name__}, {dtype}, autocast to {to}"
+                    yield text, fn, make, False
+    for fn in (rounded_down, same_for_all, one_more_dimension):
+        yield fn.__name__, fn, partial(make_inputs, full, "normal", torch.half), False
+    for scale in (0.0, -0.1, 0.3):
+        make = partial(make_inputs, full, "normal", torch.half)
+        yield f"written out, scale {scale}", partial(times_scale, scale=scale), make, False
+    yield "only bad keys to see", partial(hidden, mask=window_mask), only_bad_keys, False
+    empty = [(1, 1, 300, 0)] * 3
+    for mask, tokens in ((None, 16), (window_mask, 600), (causal_mask, 600)):
+        name = mask.__name__ if mask else "no mask"
+        make = partial(small_weights, tokens=tokens)
+        yield f"math_kernel, {name}", partial(math_kernel, mask=mask), make, False
+        make = partial(make_inputs, empty, "normal", torch.half)
+        yield f"nothing_in_a_token, {name}", partial(nothing_in_a_token, mask=mask), make, False
+    # More heads than CUDA starts side by side
+    for fn in (partial(builtin_scaled, scale=None), programs.sigmoid):
+        make = partial(make_inputs, [(8192, 8, 16, 16)] * 3, "normal", torch.half)
+        yield f"{name_of(fn)}, 65536 heads", fn, make, False
+    make = partial(make_inputs, [(17, 64), (64, 64), (4,)], "normal", torch.half)
+    yield "linear_for_each", linear_for_each, make, False
     for text, change in MASK_CHANGED.items():
         make = partial(make_inputs, full, "normal", torch.half)
         yield f"mask_changed, {text}", partial(mask_changed, change=change), make, False

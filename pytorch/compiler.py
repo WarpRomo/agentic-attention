@@ -2,7 +2,7 @@
 
     from pytorch.compiler import compile
 
-    model = compile(model)      # torch.compile, with the passes in passes/, except those in OFF
+    model = compile(model)      # torch.compile, with the passes in passes/
 
 A pass is a Python file in passes/ with one function:
 
@@ -21,7 +21,8 @@ It also says which chips it is for: CHIPS = ["CUDA"] is NVIDIA. Helpers for pass
     written(node)                   the nodes that it writes into
 
 The passes are for using a model, not for training it. If anything needs a gradient, they leave the
-program alone. A pass that crashes is undone with a warning, so a program still compiles. With
+program alone. The same goes for code inside vmap, and for tensors with a class of their own.
+A pass that crashes is undone with a warning, so a program still compiles. With
 strict=True the crash comes through. The checks use that, because such a pass has to be fixed.
 """
 
@@ -35,13 +36,11 @@ from pathlib import Path
 import torch
 from torch._dynamo.source import SyntheticLocalSource
 from torch._inductor.custom_graph_pass import CustomGraphPass
+from torch._subclasses.fake_tensor import FakeTensor
 from torch.utils._python_dispatch import TorchDispatchMode
 from torch.utils._pytree import tree_leaves
 
 HERE = Path(__file__).resolve().parent
-# Optional: its kernel counts positions in 32 bits, so it's for weight tables of up to 2^31 numbers.
-# compile(model, passes=saved()) uses every pass, this one too.
-OFF = ("fuse_linear",)
 fired = []  # the passes that changed the last program, in any of its parts
 
 
@@ -55,11 +54,6 @@ def saved(folder=HERE / "passes"):
     return [load(p) for p in sorted(Path(folder).glob("*.py"))]
 
 
-def usual():
-    """The passes that `compile` uses if you don't choose any."""
-    return [p for p in saved() if p.__name__ not in OFF]
-
-
 def load(path):
     spec = importlib.util.spec_from_file_location(Path(path).stem, path)
     module = importlib.util.module_from_spec(spec)
@@ -68,8 +62,8 @@ def load(path):
 
 
 def compile(program, passes=None, strict=False, options=None, mode=None, **settings):
-    """torch.compile with our passes, except those in OFF. It takes the same settings."""
-    passes = usual() if passes is None else passes
+    """torch.compile with our passes. It takes the same settings."""
+    passes = saved() if passes is None else passes
     passes = [p for p in passes if os.environ.get("DEV", "CUDA") in p.CHIPS]
 
     all_parts = []  # PyTorch may cut a program into several graphs
@@ -77,7 +71,7 @@ def compile(program, passes=None, strict=False, options=None, mode=None, **setti
     class Ours(CustomGraphPass):
         def __call__(self, graph):
             fired[:] = []
-            if not any(needs_gradient(n) for n in graph.nodes):
+            if not any(needs_gradient(n) or is_special(n) for n in graph.nodes):
                 for p in passes:
                     run(p, graph, strict)
             all_parts.extend(p for p in fired if p not in all_parts)
@@ -191,11 +185,36 @@ def needs_gradient(node):
     return torch.is_grad_enabled() and isinstance(value, torch.Tensor) and value.requires_grad
 
 
+def is_special(node):
+    """Is this a step of vmap and the like, or a tensor with a class of its own? There an operation
+    can mean something else, and PyTorch can't put a kernel of ours in."""
+    value = node.meta.get("example_value")
+    usual = type(value) in (torch.Tensor, torch.nn.Parameter) or isinstance(value, FakeTensor)
+    strange = isinstance(value, torch.Tensor) and not usual
+    return strange or "functorch" in (getattr(node.target, "__module__", None) or "")
+
+
 # ---- helpers for passes
 
 
 def shape(node):
     return tuple(node.meta["example_value"].shape)
+
+
+def too_far(*nodes):
+    """Does a position in one of these tensors not fit in 32 bits, as it is or copied into one piece?
+    Kernels count positions in 32 bits. A small view of a large table can have its rows far apart."""
+    values = [n.meta["example_value"] for n in nodes]
+    last = [sum((s - 1) * t for s, t in zip(v.shape, v.stride(), strict=True)) for v in values]
+    return max(*last, *(v.numel() for v in values)) >= 2**31
+
+
+def chooses_attention(graph):
+    """Does this program, or a setting, say which of PyTorch's attention kernels may run? They
+    round differently, so somebody may count on the one they chose."""
+    chip = torch.backends.cuda
+    usual = chip.flash_sdp_enabled() and chip.mem_efficient_sdp_enabled()
+    return not usual or any("sdp" in getattr(n.target, "__name__", "") for n in graph.nodes)
 
 
 def pretend(graph):
