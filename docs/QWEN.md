@@ -64,9 +64,9 @@ writing is 32 tokens, and times are medians in ms.
 
 **[The attention programs](EVALUATION.md#every-number)** compile to exactly the same code before and after these rounds, on both chips, so their times still hold.
 
-## Four more rounds
+## Ten more rounds
 
-These rounds aimed at the gap to llama.cpp, on the same model with random weights. They also time a prompt of 120
+The first four aimed at the gap to llama.cpp, on the same model with random weights. They also time a prompt of 120
 tokens, which doesn't fill whole chunks. All four were accepted at the first hand-in. [The log](../results/qwen-gap.json)
 
 | Round | What changed | Reading 1,024 tokens | Reading 120 | Writing 32 | Minutes | Tokens: as reported | New in the agent's log |
@@ -100,20 +100,21 @@ Each pair was timed side by side in that round, so compare within a cell.
 
 The minutes include waiting for the GPU.
 
-**Held out again.** The first 4 layers of Qwen3.5-4B, which no agent saw, with random weights and 128 tokens at once. Medians of
+**Held out again, after round 4.** The first 4 layers of Qwen3.5-4B, which no agent saw, with random weights and 128 tokens at once. Medians of
 eight fresh starts per version in a random order ([all starts](../results/qwen-gap-4b-starts.json)). Plain tinygrad is from
 [another run](../results/qwen-gap-held-out.json) with three:
 
-| Tokens per second | Plain | Before these rounds | After | Gain from these rounds |
+| Tokens per second | Plain | Before round 1 | After round 4 | Gain from rounds 1 to 4 |
 |---|---|---|---|---|
 | Reading 1,024 tokens | 674 | 5,820 | 6,521 | 1.12x |
 | Reading 120 tokens | 341 | 1,071 | 1,107 | 1.03x |
 | Writing 32 tokens | 44 | 91 | 100 | 1.10x |
 
-- **Starts differ.** After the rounds, writing varied by 13% between starts, so the last two rows aren't exact.
+- **Not timed again after round 4.** The repairs in rounds 6 to 10 made the 0.8B model read 14% slower.
+- **Starts differ.** After round 4, writing varied by 13% between starts, so the last two rows aren't exact.
 - **At 32 tokens at once** reading didn't change (1.00x), and writing got 1.08x faster.
-- **Three starts weren't enough.** With three, 120 tokens looked 4% slower after the rounds.
-- **A second model:** the loop now also times one with layers 3,072 wide, and rejects what makes it more than 3% slower.
+- **Three starts weren't enough.** With three, 120 tokens looked 4% slower after round 4.
+- **A second model:** because of that, the loop now also times one with layers 3,072 wide, and rejects what makes it more than 3% slower.
 
 ## Prompt length and chunk size
 

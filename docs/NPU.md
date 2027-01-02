@@ -111,8 +111,8 @@ fresh starts for the layers and three for the whole model, in ms ([all starts](.
   Attention with a sigmoid in place of softmax is 5.1x, from `whole_steps`: 23.7 to 4.6 ms. Kimi Delta Attention, Retention,
   a short causal program and a larger token of Gated DeltaNet stay the same.
 - **Right answers.** 289 checks: 261 right with the passes, 27 wrong with or without them, 26 of those with extreme numbers.
-  48 more can't be translated. The last one, a tiny layer with one token, was off by 0.028 at worst, against 0.004. With 8 new inputs, the passes were typically a
-  little closer than plain tinygrad. So a layer that fails by rounding alone is now judged on 16 new inputs together.
+  48 more can't be translated. The last one, a tiny layer with one token, failed: it was off by 0.028 at worst, against 0.004. With 8 new inputs, the passes were
+  typically a little closer than plain tinygrad. We then changed the rule: a layer that fails by rounding alone is judged on 16 new inputs together.
 - **Two hand-ins that the older, stricter rule had sent back** stay rejected: on 8 new inputs each, both were 2 to 7 times further off at worst than plain tinygrad.
 
 | Round | What came of it | Tries | Tokens: as reported | New in the agent's log |

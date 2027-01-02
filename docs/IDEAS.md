@@ -1,7 +1,7 @@
 # What the agents tried
 
 Back to the [README](../README.md). The ideas behind the passes, kept or not, by what they have in common. Gains are from the round that tried the idea, on
-one chip, and for the programs named. Final results are in [EVALUATION.md](EVALUATION.md), [QWEN.md](QWEN.md), [NPU.md](NPU.md), [PYTORCH.md](PYTORCH.md#speed) and
+one chip, and for the programs named. Gains on NVIDIA from the first run (1.63x and 1.54x below) are up to 10% too high. Final results are in [EVALUATION.md](EVALUATION.md), [QWEN.md](QWEN.md), [NPU.md](NPU.md), [PYTORCH.md](PYTORCH.md#speed) and
 [JAX.md](JAX.md#speed). Every hand-in with its verdict is in [the archive](archive/agent-notes.md).
 
 ## What worked
@@ -12,7 +12,7 @@ one chip, and for the programs named. Final results are in [EVALUATION.md](EVALU
 |---|---|---|
 | Softmax attention in one kernel, so that scores stay in registers | tinygrad, NVIDIA | 1.63x on average |
 | Sigmoid attention in one kernel | PyTorch | 2.37x on average |
-| Hand ordinary attention to cuDNN's single kernel | JAX, NVIDIA | 1.65x on average, timed again with tuning on |
+| Hand ordinary attention to cuDNN's single kernel | JAX, NVIDIA | 1.65x on average, timed again with tuning on. One program got 10.3x, the other attention programs 1.4x to 1.9x |
 | A recurrent memory in one kernel, in registers through all tokens | tinygrad, NVIDIA | Qwen3.5-0.8B reads 3.99x faster |
 | The same for a single token, updated in place | tinygrad, NVIDIA | writes 1.13x faster |
 | Keep the old memory and a short list of changes, and read it once for all tokens | tinygrad, NPU | 1.66x on Gated DeltaNet, 16 tokens |
@@ -60,7 +60,7 @@ program ([the KV cache](EVALUATION.md#a-round-for-the-kv-cache)).
 | Pick a token's scale from 64 of its numbers | tinygrad, NVIDIA | 1.07x, and it could lose small numbers next to large ones. Repaired, at a cost in speed |
 | Other tile shapes for a plain matrix multiply | PyTorch | 12 shapes, all about as fast as NVIDIA's library |
 
-**What they have in common:** fewer steps in the code aren't fewer seconds. Ideas that removed trips to memory gained, and ideas that only removed arithmetic mostly didn't.
+**What they have in common:** fewer steps in the code aren't fewer seconds. Most ideas that gained removed trips to memory. Removing arithmetic alone mostly didn't help.
 
 ## What is open
 

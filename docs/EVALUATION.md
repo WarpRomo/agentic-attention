@@ -114,7 +114,7 @@ multiplies, which the passes barely change.
 ## A round for the KV cache
 
 Models that write text keep the keys and values of earlier tokens in a table, the KV cache. Our older passes made such programs slower on the Intel GPU, in one
-case 9 times. An agent repaired that in one round, with its first hand-in and only the loop's report ([its log](../results/cache-round.json)).
+case 7.6 times. An agent repaired that in one round, with its first hand-in and only the loop's report ([its log](../results/cache-round.json)).
 
 | Program, Intel GPU | Before | After |
 |---|---|---|
@@ -153,8 +153,6 @@ which the averages don't include: causal attention with 1,000 tokens became 14x 
 
 **Round 5** came after the Qwen rounds ([log](../results/masks.json)). `one_kernel` learned to skip scores that a mask hides, an open idea from an earlier agent's lesson. Causal
 went from 0.91 to 0.64 ms on NVIDIA and sliding window from 0.93 to 0.36. Intel's code didn't change.
-
-**What the limit of 0.97x costs:** one hand-in was 1.60x faster on average, and was sent back because one program came out at 0.95x. The version accepted instead was 1.40x.
 
 What the agents tried, kept or not, is in [IDEAS.md](IDEAS.md).
 

@@ -106,8 +106,8 @@ These programs are left to PyTorch, with the right answer and no speedup:
 **Use plain `torch.compile` for one kind of input:** 128 or more keys in a row that are infinite, under a causal mask. There `skip_hidden` can give NaN
 where ordinary code gives a number.
 
-For the first three passes that we tried, one agent listed what the pass relies on, and another wrote a program against each point. More than half of the 30 programs got a wrong answer or an error.
-The causes are repaired, and 88 of the checks above were added for them and for cases like them. Versions before this one have those faults. If your code works with attention in a way that the checks don't have, compare its
+For `fuse_linear`, `skip_hidden` and `trim_attention`, one agent listed what the pass relies on, and another wrote a program against each point. More than half of the 30 programs got a wrong answer or an error.
+The causes are repaired, and 88 of the checks above were added for them and for cases like them. Versions before commit 303e282 (January 2, 2027) have those faults. If your code works with attention in a way that the checks don't have, compare its
 answers with plain `torch.compile` once.
 
 ### Differences in rounding and infinities

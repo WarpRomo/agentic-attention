@@ -101,7 +101,7 @@ heads), and 128 numbers per head. Medians of three fresh starts:
 
 **Intel GPU**
 
-| New tokens | Heads | Plain tinygrad | Before this round | With the passes | Compared with plain |
+| New tokens | Heads | Plain tinygrad | Before the KV cache round | With the passes | Compared with plain |
 |---|---|---|---|---|---|
 | 1 | 32, in groups of 4 | 5.1 ms | 6.5 ms | 1.2 ms | 4.12x |
 | 2 | 32, in groups of 4 | 6.8 ms | 35.6 ms | 1.6 ms | 4.26x |
@@ -118,7 +118,7 @@ heads), and 128 numbers per head. Medians of three fresh starts:
 
 **NVIDIA GPU**
 
-| New tokens | Heads | Plain tinygrad | Before this round | With the passes | Compared with plain |
+| New tokens | Heads | Plain tinygrad | Before the KV cache round | With the passes | Compared with plain |
 |---|---|---|---|---|---|
 | 1 | 32, in groups of 4 | 1.2 ms | 1.3 ms | 1.3 ms | 0.95x |
 | 2 | 32, in groups of 4 | 2.1 ms | 1.5 ms | 1.5 ms | 1.43x |
@@ -160,8 +160,10 @@ compiler gets it:
 | [whole_steps](../passes/whole_steps.py) | 93 | Sigmoid as one of OpenVINO's operations, and the size of a row with its abs and divide, in place of chains of small steps | Qwen layer, 16 tokens: 1.15x alone, 1.92x with both |
 | [softmax_trips](../passes/softmax_trips.py) | 163 | Softmax attention: goes over the big table of scores fewer times, with the NPU's own softmax on half the scores, squared | Softmax attention with up to 1,024 keys: 1.3x to 1.6x |
 
+### More on the passes for the GPUs
+
 **Changed in four later rounds** for NVIDIA, with the gain that the loop measured for each
-([the rounds](QWEN.md#four-more-rounds)):
+([the rounds](QWEN.md#ten-more-rounds)):
 
 - **`recurrent`** updates the state in place, also for a single token (writing 1.13x). And it walks through the tokens in
   a real loop, where it used to write the code out once per token (reading 1,024 tokens 1.19x).

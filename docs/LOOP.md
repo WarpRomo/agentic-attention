@@ -7,7 +7,8 @@ Each run was started with one question. Every round ran once, with Claude Code, 
 
 ## In numbers
 
-The 37 rounds that have a log in [results/](../results) made 65 hand-ins. 31 were accepted, one in each of 31 rounds, and 34 were sent back:
+The 37 rounds with a full log in [results/](../results) made 65 hand-ins. The first four rounds ([a shorter log](../results/long-run.json)) aren't counted.
+31 hand-ins were accepted, one in each of 31 rounds, and 34 were sent back:
 
 | Why a hand-in was sent back | How often |
 |---|---|
@@ -17,19 +18,18 @@ The 37 rounds that have a log in [results/](../results) made 65 hand-ins. 31 wer
 | The model crashed | 1 |
 
 **Steps outside the loop** are fixes and decisions that no agent in the loop made, such as a new check. Claude Code made them, under Ritik's
-direction. Each log lists its own as `human_steps`. Passes that were written or repaired this way are named on this page and in
-[PYTORCH.md](PYTORCH.md) and [JAX.md](JAX.md).
+direction. Most logs list them as `human_steps`. Passes that were repaired this way are marked in [the table of faults](#faults-in-accepted-passes).
 
 ## Main results
 
 - **The same loop works for three compilers.** It was built for tinygrad. In PyTorch and JAX, its first rounds also ended with an accepted pass.
-- **Agents fix what the loop measures.** Our passes made programs with a KV cache up to 9 times slower, and no round noticed while those programs weren't
+- **Agents fix what the loop measures.** Our passes made programs with a KV cache up to 7.6 times slower, and no round noticed while those programs weren't
   timed. After four of them were added, one round removed the slowdown.
 - **Passing every check isn't proof.** Several accepted passes had faults in cases that no check covered. [The table below](#faults-in-accepted-passes)
   lists them.
 - **An agent that only looks for wrong answers finds such cases.** In its first two trials, it found a real fault with its first try each time.
 - **Repairs reach as far as their checks.** One repair fixed the example in the check and not its variations. New checks now come with variations.
-- **Small gains need many starts.** With three starts, a model that no agent saw looked 4% slower. With eight, it was 3% faster.
+- **Small gains need many starts.** With three starts, reading 120 tokens with a model that no agent saw looked 4% slower. With eight, it was 3% faster.
 - **A pass can quietly do nothing.** One agent saw from a speedup of exactly 1.000x that its new code hadn't run. The next agent finished it.
 - **Waiting can cost more tokens than working.** In one round, about 1.8 of 2.0 million new tokens were the agent's own conversation, loaded again after
   each long wait.
@@ -40,7 +40,7 @@ direction. Each log lists its own as `human_steps`. Passes that were written or 
 
 - **Question:** what does the loop do with a gap that no single kernel explains?
 - **Result:** ten rounds, all accepted. The first five and the eighth made Qwen3.5-0.8B faster, and the other four repaired wrong answers
-  ([times](QWEN.md#four-more-rounds)).
+  ([times](QWEN.md#ten-more-rounds)).
 - **Limit:** the repairs cost speed. Reading 1,024 tokens went from 4,524 tokens per second after round 5 to 3,171 after round 8.
 
 ### Intel: the KV cache
@@ -81,7 +81,8 @@ direction. Each log lists its own as `human_steps`. Passes that were written or 
 
 - **Question:** can an agent close the gap to NVIDIA's own kernel in a compiler that can only be changed from the outside?
 - **Result:** mostly, and with that kernel. A sliding window was 15 times slower than cuDNN called by hand. The agent's pass finds attention in ordinary code and
-  calls cuDNN. The practice programs got 1.65x faster on average, and reach 0.96x of JAX at its best ([times](JAX.md#speed)). XLA had a pass like it until 2025.
+  calls cuDNN. The practice programs got 1.65x faster on average, and reach 0.96x of JAX at its best ([times](JAX.md#speed)). One program
+  of them got 10.3x faster, and the other attention programs 1.4x to 1.9x. XLA had a pass like it until 2025.
 - **Help from us:** the prompt says that a pass may call the libraries that JAX calls, and the fastest versions by hand were in the agent's folder.
 - **Limit of its log:** [it](../results/jax-round.json) says 3.1x, because XLA's tuning was off while the loop timed. The times above are from a new timing
   with tuning on, in three starts.
@@ -106,30 +107,32 @@ direction. Each log lists its own as `human_steps`. Passes that were written or 
 
 ## Faults in accepted passes
 
-Each of these passed every check at the time. All are repaired and have a check or a test now, except where the table says otherwise:
+Each of these passed every check at the time. All are repaired and have a check or a test now, except where the table says otherwise.
+"Directly" means by Claude Code outside the loop:
 
-| Pass | Fault | Found by |
-|---|---|---|
-| `one_kernel` | Crash with a mask of which a part was overwritten | tests |
-| `one_kernel` | Crash with a mask that was saved in memory and then overwritten | new checks |
-| `skip_masked` | Crash when a mask hides the whole first block | new checks |
-| `skip_masked` | Up to 9 times slower with a few new tokens in a KV cache | timing new programs |
-| `even_sizes` | Crash with sizes that are only known while the program runs | new checks |
-| `shared_heads` | Crash when such a kernel is launched, in three programs | new checks |
-| `native_softmax` | 1.2% off with 2,048 keys, because the NPU's softmax drops small weights. Withdrawn | held-out programs |
-| `native_softmax`, `small_changes` | NaN where infinity is right, with infinite inputs on the NPU | a random program |
-| `softmax_trips` | One head with an added mask didn't compile | a random program |
-| `two_halves` | Lost small numbers next to large ones that the weights skip | reading the code |
-| `two_halves`, `intel_matmul` | Overflow in a product of three factors, from a changed order | an attacking agent |
-| `two_halves` | Less exact when very large numbers cancel out. [A limit](PASSES.md#the-passes), not repaired | [agentic-compute-proofs](https://github.com/WarpRomo/agentic-compute-proofs) |
-| `recurrent` | Two crashes, when a place in memory is read both before and after it's overwritten | an attacking agent |
-| `skip_hidden` | A number in place of NaN when every key that a token sees is infinite | a random program |
-| `skip_hidden` | NaN with an infinite key, in 32-bit causal attention | a random program |
-| `fuse_linear`, `trim_attention` | Crash in a `.view()` right after attention, a scale of 0 read as no scale, and one rounding too many with `nn.Linear` | reading the code, then new checks |
-| Four PyTorch and JAX passes | Eight faults: a mask as an input, a bias of one number, writing through `out=` or `inplace=True`, and autocast | an agent reading the code |
-| `skip_hidden`, `fuse_linear`, `trim_attention` | [Cases that they now leave to PyTorch](PYTORCH.md#what-the-passes-support). One is open: many infinite keys under a causal mask | attacking agents |
-| `cudnn_attention` | No NaN where a softmax written by hand overflows | a random program |
-| `cudnn_attention` | Its import failed outside the loop's folder | using it as a user does |
+| Pass | Fault | Found by | Repaired |
+|---|---|---|---|
+| `one_kernel` | Crash with a mask of which a part was overwritten | tests | directly |
+| `one_kernel` | Crash with a mask that was saved in memory and then overwritten | new checks | directly |
+| `one_kernel` | Slow with masks read from memory | the agent that wrote it | directly |
+| `skip_masked` | Crash when a mask hides the whole first block | new checks | directly |
+| `skip_masked` | Up to 7.6 times slower with a few new tokens in a KV cache | timing new programs | in the loop |
+| `even_sizes` | Crash with sizes that are only known while the program runs | new checks | in the loop |
+| `shared_heads` | Crash when such a kernel is launched, in three programs | new checks | in the loop |
+| `native_softmax` | 1.2% off with 2,048 keys, because the NPU's softmax drops small weights. Withdrawn | held-out programs | withdrawn |
+| `native_softmax`, `small_changes` | A wrong answer with infinite inputs on the NPU | a random program | in the loop |
+| `softmax_trips` | One head with an added mask didn't compile | a random program | in the loop |
+| `two_halves` | Lost small numbers next to large ones that the weights skip | reading the code | in the loop |
+| `two_halves`, `intel_matmul` | Overflow in a product of three factors, from a changed order | an attacking agent, then new checks | in the loop |
+| `two_halves` | Less exact when very large numbers cancel out. [A limit](PASSES.md#the-passes), not repaired | [agentic-compute-proofs](https://github.com/WarpRomo/agentic-compute-proofs) | no |
+| `recurrent` | Two crashes, when a place in memory is read both before and after it's overwritten | an attacking agent | in the loop |
+| `skip_hidden` | A number in place of NaN when every key that a token sees is infinite | a random program | directly |
+| `skip_hidden` | NaN with an infinite key, in 32-bit causal attention | a random program | directly |
+| `fuse_linear`, `trim_attention` | Crash in a `.view()` right after attention, a scale of 0 read as no scale, and one rounding too many with `nn.Linear` | reading the code, then new checks | directly |
+| Four PyTorch and JAX passes | Eight faults: a mask as an input, a bias of one number, writing through `out=` or `inplace=True`, and autocast | an agent reading the code | directly |
+| `skip_hidden`, `fuse_linear`, `trim_attention`, `fuse_sigmoid` | Changes in place, autocast, over 65,535 heads, and tensors with over 2^31 numbers, where a kernel could read outside its memory. [These cases are now left to PyTorch](PYTORCH.md#what-the-passes-support). One is open: many infinite keys under a causal mask | attacking agents | directly |
+| `cudnn_attention` | No NaN where a softmax written by hand overflows | a random program | directly |
+| `cudnn_attention` | Its import failed outside the loop's folder | using it as a user does | directly |
 
 **What they have in common:** the checks varied sizes and numbers, and hardly varied how a program is written.
 
@@ -138,21 +141,19 @@ Each of these passed every check at the time. All are repaired and have a check 
 | Gap | Now |
 |---|---|
 | A program that couldn't be checked, for example with a full memory, was skipped | It runs again alone. If it still can't run, the hand-in waits. Every result names what was skipped |
-| Random programs hardly varied how code is written | Each fault has a check with variations. In PyTorch, every step is tried on tensors without numbers, so that PyTorch itself says what it writes to |
+| Random programs hardly varied how code is written | Each fault has a check with variations. Random programs still vary mostly sizes and numbers. In PyTorch, every step is tried on tensors without numbers, so that PyTorch itself says what it writes to |
 | A repair was compared with the speed of the wrong version | It's compared with the same code without passes |
 | A failed check was blamed on the new change, also if the older passes fail it | The older passes are tried too, and the agent hears the result and gets one more hand-in |
-| Programs that plain tinygrad can't run counted against a pass | They are left out and named |
+| Programs that plain tinygrad can't run counted against a pass. One correct hand-in was sent back for that, and is among the 18 above | They are left out and named |
+| On the NPU, a program that could be translated only without the passes was skipped. That hid 44 programs | It counts as wrong |
 | The exact answer wasn't always exact: in 32 bits like the program, or not rounded to 16 | On NVIDIA, very large 32-bit cases are compared in 64 bits. In PyTorch, the exact answer is rounded to the program's type |
-| Programs with a cache, short prompts and a second model weren't timed | They are, in every round whose passes change their code |
+| Programs with a cache, short prompts and a second model weren't timed | Cache programs are timed in every round whose passes change their code. Short prompts and a second model are timed in rounds on a model |
 | A close verdict rested on one timing | It gets more fresh starts, and all of them count |
 | Unchanged code was timed, up to 31 starts | The code is compared first |
-| Other work on the chip disturbed timings. One program compiling on another core made writing 8% slower, and running checks 23% | The loop waits for a quiet GPU and holds it while it judges |
+| Other work on the chip disturbed timings. One program compiling on another core made writing 8% slower, and running checks 23% | The loop waits for a quiet GPU and holds it while it judges, on NVIDIA. It doesn't look at the load on the processor |
 | XLA's tuning was off while timing | Only the checks run without it |
 | Tokens were counted as the agent reports them | The agent's log counts, and the loop stops it at the limit |
 | A hand-in that waits for the chip looked stuck | It says every few minutes that it's waiting |
-
-The prompts say since January 2, 2027, that the loop waits "while another program uses the GPU". Before, they gave an example of such a program. Nothing else in them changed
-that day.
 
 ## Limits
 
