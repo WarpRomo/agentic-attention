@@ -11,8 +11,8 @@ kernels across chips, and [agentic-compute-proofs](https://github.com/WarpRomo/a
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 420}}}%%
 flowchart TB
-    A[Attention in Python] --> B["Compiler<br/>tinygrad + our passes"]
-    B --> C[Code for a GPU or NPU]
+    A[Attention in Python] --> B["Compiler + our passes<br/>tinygrad, PyTorch or JAX"]
+    B --> C[Code for a GPU, NPU or CPU]
     B -- "report on the slowest kernel" --> D[AI agent]
     D -- "edited passes" --> E["Checks and timing"]
     E -- "rejected, with the reason" --> D
@@ -183,7 +183,7 @@ The same small model in JAX:
 
 ### Improve the passes
 
-**To let an agent improve the tinygrad passes,** open the repo in Claude Code and ask it to. It follows
+**To let an agent improve the passes** for tinygrad, PyTorch or JAX, open the repo in Claude Code and ask it to. It follows
 [these instructions](.claude/skills/improve-passes/SKILL.md). A round can take up to 2.4 million
 new tokens ([every round](docs/EVALUATION.md#the-rounds-on-qwen)).
 

@@ -9,6 +9,8 @@ a change is kept, and when to stop.
 1. Make a clean copy, so agents don't come across the held-out programs: `python loop.py workspace <new folder>`. Work
    from there.
 2. Run `python build.py --improve --agent harness --chip nvidia --rounds 4 --max-tokens 1000000` (or `--chip intel`).
+   For PyTorch or JAX, set `COMPILER=pytorch` or `COMPILER=jax` in step 1, add `--compiler pytorch` or `--compiler jax`
+   here, and use the Python that has it installed. JAX also has `--chip cpu`.
    It can take several minutes, then prints what to do next.
 3. Start one new subagent with exactly the prompt it prints. Add nothing: no hints, no opinions, no summary of earlier
    rounds. The loop passes lessons on by itself.
