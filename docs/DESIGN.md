@@ -13,7 +13,14 @@ What the [README](../README.md) leaves out.
 ## The Qwen rounds
 
 **A whole model.** Eleven rounds on Qwen3.5-0.8B, which mixes softmax attention with Gated DeltaNet, on an RTX 5060 laptop
-GPU. The chart shows the first seven:
+GPU. With the final passes:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../results/model-dark.svg">
+  <img alt="Reading 1,000 tokens: 232 tokens per second in plain tinygrad, 2,741 with our passes. Writing: 45 and 96." src="../results/model-light.svg" width="600">
+</picture>
+
+The chart shows the first seven rounds:
 
 ![Tokens per second after each round, and what was sent back](../results/qwen.svg)
 
@@ -45,6 +52,9 @@ softmax attention 1.3x to 1.6x faster. A first version was withdrawn, because th
 keys. [What happened](EVALUATION.md#the-rounds-on-an-intel-npu)
 
 ## A round, in detail
+
+This is a round for tinygrad. For PyTorch and JAX, the same loop compares answers with the compiler without our passes, and speed also
+with fast kernels called by hand ([PyTorch](PYTORCH.md), [JAX](JAX.md)).
 
 1. **Report.** The loop times every kernel of the target and lists them with their share of the time, the passes that
    changed them and the code of the slowest one. If the current passes fail a check, repairing that comes first.

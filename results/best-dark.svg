@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 386" role="img" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<title>PyTorch, sigmoid, against torch.compile: 1.5x to 3.3x; PyTorch, vision, against torch.compile: 1.1x to 1.8x; PyTorch, masks, against its fast kernels, by hand: 0.8x to 0.9x; JAX, NVIDIA GPU, against cuDNN by hand *: 0.7x to 1.4x; JAX, CPU, against jax.jit: 1.0x to 4.1x</title>
+<rect width="600" height="386" fill="#0d1117"/>
+<text x="16.0" y="30.0" font-size="19" fill="#efefef" text-anchor="start" font-weight="600">Times as fast as the best alternative</text>
+<line x1="250.0" y1="72.0" x2="250.0" y2="334.0" stroke="#30363d" stroke-width="1.5"/>
+<text x="250.0" y="352.0" font-size="14" fill="#a8a8a8" text-anchor="middle" font-weight="400">0.5x</text>
+<line x1="346.3" y1="72.0" x2="346.3" y2="334.0" stroke="#efefef" stroke-width="1.5"/>
+<text x="346.3" y="352.0" font-size="14" fill="#a8a8a8" text-anchor="middle" font-weight="400">1x</text>
+<line x1="442.7" y1="72.0" x2="442.7" y2="334.0" stroke="#30363d" stroke-width="1.5"/>
+<text x="442.7" y="352.0" font-size="14" fill="#a8a8a8" text-anchor="middle" font-weight="400">2x</text>
+<line x1="539.0" y1="72.0" x2="539.0" y2="334.0" stroke="#30363d" stroke-width="1.5"/>
+<text x="539.0" y="352.0" font-size="14" fill="#a8a8a8" text-anchor="middle" font-weight="400">4x</text>
+<text x="336.3" y="62.0" font-size="14" fill="#a8a8a8" text-anchor="end" font-weight="400">slower</text>
+<text x="356.3" y="62.0" font-size="14" fill="#a8a8a8" text-anchor="start" font-weight="400">faster</text>
+<text x="16.0" y="96.0" font-size="16" fill="#efefef" text-anchor="start" font-weight="400">PyTorch, sigmoid</text>
+<text x="16.0" y="114.0" font-size="14" fill="#a8a8a8" text-anchor="start" font-weight="400">against torch.compile</text>
+<circle cx="398.5" cy="94.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="427.8" cy="94.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="496.2" cy="94.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="513.0" cy="94.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="514.2" cy="94.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<text x="16.0" y="146.0" font-size="16" fill="#efefef" text-anchor="start" font-weight="400">PyTorch, vision</text>
+<text x="16.0" y="164.0" font-size="14" fill="#a8a8a8" text-anchor="start" font-weight="400">against torch.compile</text>
+<circle cx="353.5" cy="144.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="355.9" cy="144.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="363.0" cy="144.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="381.9" cy="144.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="426.4" cy="144.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<text x="16.0" y="196.0" font-size="16" fill="#efefef" text-anchor="start" font-weight="400">PyTorch, masks</text>
+<text x="16.0" y="214.0" font-size="14" fill="#a8a8a8" text-anchor="start" font-weight="400">against its fast kernels, by hand</text>
+<circle cx="311.9" cy="194.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="312.8" cy="194.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="318.4" cy="194.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="319.6" cy="194.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="320.3" cy="194.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="327.0" cy="194.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="327.3" cy="194.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<text x="16.0" y="246.0" font-size="16" fill="#efefef" text-anchor="start" font-weight="400">JAX, NVIDIA GPU</text>
+<text x="16.0" y="264.0" font-size="14" fill="#a8a8a8" text-anchor="start" font-weight="400">against cuDNN by hand *</text>
+<circle cx="296.8" cy="244.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="296.9" cy="244.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="336.6" cy="244.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="340.3" cy="244.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="349.2" cy="244.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="351.4" cy="244.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="357.7" cy="244.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="363.1" cy="244.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="363.7" cy="244.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="371.3" cy="244.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="394.3" cy="244.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<text x="16.0" y="296.0" font-size="16" fill="#efefef" text-anchor="start" font-weight="400">JAX, CPU</text>
+<text x="16.0" y="314.0" font-size="14" fill="#a8a8a8" text-anchor="start" font-weight="400">against jax.jit</text>
+<circle cx="350.8" cy="294.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="388.3" cy="294.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="389.7" cy="294.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="542.5" cy="294.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<text x="16.0" y="376.0" font-size="14" fill="#a8a8a8" text-anchor="start" font-weight="400">* One of the 11 programs has no version by hand, so it is against jax.jit.</text>
+</svg>

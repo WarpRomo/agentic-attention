@@ -309,7 +309,7 @@ def qwen():
 
 
 def model():
-    """The README's first picture: a whole model, in plain tinygrad and with the final passes."""
+    """The picture of a whole model, in plain tinygrad and with the final passes."""
     runs = load("qwen-repaired")["runs"]
 
     def middle(way, what):
@@ -341,6 +341,59 @@ def model():
         for title, plain, ours in pairs
     )
     picture.save(RESULTS / "model", 294, draw, says)
+
+
+def best():
+    """The README's picture: every PyTorch and JAX program that a pass changes, as a dot."""
+    torch, jax = load("pytorch-pass")["starts"], load("jax")["starts"]
+    masks = "against its fast kernels, by hand"
+    groups = [
+        ("PyTorch, sigmoid", "against torch.compile", torch, "fuse_sigmoid"),
+        ("PyTorch, vision", "against torch.compile", torch, "trim_attention"),
+        ("PyTorch, masks", masks, torch, "skip_hidden"),
+        ("JAX, NVIDIA GPU", "against cuDNN by hand *", jax["CUDA"], ""),
+        ("JAX, CPU", "against jax.jit", jax["CPU"], ""),
+    ]
+    rows = []
+    for name, rival, starts, part in groups:
+        speeds = []
+        for program, first in starts[0].items():
+            if any(part in fired for fired in first["passes"]):
+                ours = statistics.median(s[program]["ours"] for s in starts)
+                others = [{k: v for k, v in s[program].items() if k != "passes"} for s in starts]
+                other = statistics.median(
+                    min(v for k, v in o.items() if k != "ours") for o in others
+                )
+                speeds.append(other / ours)
+        rows.append((name, rival, sorted(speeds)))
+        print(f"{name:18} {len(speeds):2} programs, {min(speeds):.2f}x to {max(speeds):.2f}x")
+    top, row, low, high = 84, 50, math.log(0.5), math.log(5)
+    height = top + row * len(rows) + 52
+
+    def draw(c):
+        def x(value):
+            return 250 + (math.log(value) - low) / (high - low) * (picture.WIDTH - 250 - 30)
+
+        end = top + row * len(rows)
+        parts = [picture.title(c, "Times as fast as the best alternative")]
+        for value in (0.5, 1, 2, 4):
+            color = c.ink if value == 1 else c.line
+            parts.append(picture.line(c, x(value), top - 12, x(value), end, color, 1.5))
+            says = (f"{value:g}x", picture.SMALL, c.soft, "middle")
+            parts.append(picture.text(c, x(value), end + 18, *says))
+        parts.append(picture.text(c, x(1) - 10, 62, "slower", picture.SMALL, c.soft, "end"))
+        parts.append(picture.text(c, x(1) + 10, 62, "faster", picture.SMALL, c.soft))
+        for i, (name, rival, speeds) in enumerate(rows):
+            y = top + row * i
+            parts.append(picture.text(c, picture.SIDE, y + 12, name))
+            parts.append(picture.text(c, picture.SIDE, y + 30, rival, picture.SMALL, c.soft))
+            parts += [picture.dot(c, x(v), y + 10, size=6) for v in speeds]
+        note = "* One of the 11 programs has no version by hand, so it is against jax.jit."
+        parts.append(picture.text(c, picture.SIDE, end + 42, note, picture.SMALL, c.soft))
+        return parts
+
+    says = "; ".join(f"{n}, {r}: {s[0]:.1f}x to {s[-1]:.1f}x" for n, r, s in rows)
+    picture.save(RESULTS / "best", height, draw, says)
 
 
 def idea(name, chip, program, before, after, draw, notes):
@@ -552,6 +605,7 @@ if __name__ == "__main__":
     ideas()
     qwen()
     model()
+    best()
     headline()
     groups()
     tables()

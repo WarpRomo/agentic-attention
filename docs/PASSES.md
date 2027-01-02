@@ -20,7 +20,14 @@ Intel chip. The only CPU times are [the ones for JAX](JAX.md).
 
 tinygrad itself isn't changed. [compiler.py](../compiler.py) plugs the passes in, in 156 lines.
 
-**An example.** A softmax needs the largest score in every row. tinygrad gives each lane its own row, so 32 lanes read
+**An example: lanes share a row.** GPU threads, or lanes, run in teams. Lanes that read neighbouring numbers can load them together:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../results/idea-neighbours-dark.svg">
+  <img alt="Lanes reading separate rows, then sharing one row" src="../results/idea-neighbours-light.svg" width="600">
+</picture>
+
+A softmax needs the largest score in every row. tinygrad gives each lane its own row, so 32 lanes read
 from 32 far-apart places:
 
 ```c
