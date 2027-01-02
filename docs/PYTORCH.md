@@ -138,7 +138,8 @@ time jumps by 10 to 14% from start to start on four of them, and ours doesn't. P
 
 With medians of the three starts, as in the other tables, the speedups are 1.8x, 3.3x, 2.9x, 3.3x and 1.5x.
 
-**Vision transformers,** in ms, changed by `fuse_linear` and `trim_attention`. `torch.compile` is PyTorch's best way for all of them. It already
+**Vision transformers,** in ms, changed by `fuse_linear` and `trim_attention`. `torch.compile` is the best of PyTorch's ways that we timed. Its
+`max-autotune` mode isn't among them, and can be faster ([the plan for that test](MODELS.md)). It already
 calls PyTorch's fast attention. The agent never saw the last 2:
 
 | Program | As it is | `torch.compile` | With the passes | |

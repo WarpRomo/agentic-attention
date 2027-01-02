@@ -15,8 +15,8 @@ programs, not for attention in general. Ranges in brackets are the lowest and hi
 
 | Claim | Evidence | How sure | What would prove it wrong |
 |---|---|---|---|
-| **PyTorch, sigmoid attention:** faster than `torch.compile` on 5 programs, 1.5x to 3.3x | [Three starts](../results/pytorch-pass.json). The slowest of all is 1.29x | Partial: three starts. We didn't compare with FlashSigmoid, a kernel made by hand | A way to get the same answer faster in PyTorch |
-| **PyTorch, vision transformers:** 1.04x to 1.77x over `torch.compile` on 5 programs | Same file. The slowest start is 1.04x | Partial: three starts, random weights | The same models with real weights at 1x or less |
+| **PyTorch, sigmoid attention:** faster than `torch.compile` on 5 programs, 1.5x to 3.3x | [Three starts](../results/pytorch-pass.json). The slowest of all is 1.29x | Partial: three starts. We didn't compare with PyTorch's `max-autotune` mode, or with FlashSigmoid, a kernel made by hand | A way to get the same answer faster in PyTorch |
+| **PyTorch, vision transformers:** 1.04x to 1.77x over `torch.compile` on 5 programs | Same file. The slowest start is 1.04x | Partial: three starts, random weights. PyTorch's `max-autotune` mode isn't in it, and in one trial on another small vision transformer it was faster than our passes | The same models with real weights at 1x or less |
 | **PyTorch, masks:** 4.4x over `torch.compile` on the same code, and 15 to 28% slower than the fast kernels called by hand | Same file, 7 programs. Against the kernels by hand, all starts are below 1x | Partial: three starts | |
 | **JAX on NVIDIA:** causal masks 1.13x to 1.20x over cuDNN by hand, and a sliding window 0.70x | [Three starts](../results/jax.json). Causal 1.11x to 1.24x, sliding window 0.70x to 0.75x | Partial: three starts. The gain is from turning data less, which a person can also do by hand | A call by hand that needs no turning |
 | **JAX on a CPU:** causal 1.37x and sliding window 4.1x over `jax.jit` | Same file. 1.36x to 1.39x and 4.02x to 4.20x | Partial: three starts. No other CPU library was compared | |

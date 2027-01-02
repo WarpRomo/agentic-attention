@@ -30,7 +30,7 @@ flowchart TB
 
 ## Results
 
-Every PyTorch and JAX program that our passes change, against the fastest way we know without them. Each dot is one program:
+Every PyTorch and JAX program that our passes change, against the fastest way that we timed without them. Each dot is one program:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="results/best-dark.svg">
@@ -54,6 +54,8 @@ Every PyTorch and JAX program that our passes change, against the fastest way we
 | **Intel NPU:** 16 tokens of Qwen, time on the chip | the same without our passes | 1.7x faster |
 
 For masks, the PyTorch pass calls those fast kernels for you, which makes ordinary code 4.4x as fast as with `torch.compile`.
+PyTorch's `max-autotune` mode, which compiles for minutes, isn't in these numbers and can be faster than our passes.
+[The test that includes it](docs/MODELS.md), on models that other people wrote, is planned and not done.
 Medians of three to ten starts on an RTX 5060 laptop GPU and an Intel Core Ultra 7 255HX.
 Every program in [PyTorch](docs/PYTORCH.md#speed), [JAX](docs/JAX.md#speed) and [tinygrad](docs/EVALUATION.md#every-number), [more on Qwen](docs/DESIGN.md#the-qwen-rounds),
 [the NPU](docs/EVALUATION.md#the-rounds-on-an-intel-npu)
