@@ -1,0 +1,109 @@
+{
+ "chip": "CUDA",
+ "family": null,
+ "agent": "harness",
+ "limits": {
+  "rounds": 1,
+  "max_tokens": 1000000,
+  "minutes": 240.0,
+  "patience": 2
+ },
+ "stopped": "1 rounds done",
+ "finished": "2027-01-01 16:20:59 -0800",
+ "total": {
+  "rounds": 1,
+  "rounds_accepted": 1,
+  "tries": 1,
+  "tries_accepted": 1,
+  "sent_back": {},
+  "tokens": 350004,
+  "cache_reads": 1516393,
+  "dollars_estimate": 0.0,
+  "tokens_exact": null
+ },
+ "what_tokens_include": "Counted from each subagent's own log: input, cache writes and output. When an agent waits for long, its whole conversation is written to the cache again, and that counts too. Without a log, it's what the user's coding agent reported. That is also in `reported`. Tokens spent outside the loop, for example on building it, are not included.",
+ "human_steps": [
+  {
+   "time": "2027-01-01 15:07:30 -0800",
+   "what": "started the run"
+  },
+  {
+   "time": "2027-01-01 16:19:38 -0800",
+   "what": "The timing in this round ran with XLA's tuning switched off, which only the checks should do. Fixed, and the accepted passes were timed again, in three starts."
+  },
+  {
+   "time": "2027-01-01 16:19:38 -0800",
+   "what": "Changed one import in the accepted pass: used from the repo's folder, it found tinygrad's compiler.py."
+  }
+ ],
+ "broken_at_start": {},
+ "speed_at_start": 0.3071,
+ "model": {
+  "model": null,
+  "default_speed": null,
+  "plain_speed": null,
+  "speed": null
+ },
+ "rounds": [
+  {
+   "round": 1,
+   "target": "sliding-window-given",
+   "why": "gemm_fusion_dot.1 takes 1.51 ms, all of JAX at its best 0.14",
+   "accepted": true,
+   "kind": "accepted",
+   "reason": "Accepted.\nCUDA normal                      2.47 ms -> 0.67 ms  3.720x\nCUDA causal                      2.21 ms -> 0.47 ms  4.679x\nCUDA causal-1000-tokens          2.53 ms -> 0.47 ms  5.348x\nCUDA sliding-window              1.15 ms -> 0.21 ms  5.338x\nCUDA sliding-window-given        3.60 ms -> 0.23 ms  15.635x\nCUDA grouped-query               2.52 ms -> 0.71 ms  3.562x\nCUDA linear                      0.55 ms -> 0.55 ms  1.000x\nCUDA gated-deltanet-token        0.06 ms -> 0.06 ms  1.000x\nCUDA sigmoid                     2.61 ms -> 2.61 ms  1.000x\nCPU  normal                     22.84 ms -> 22.84 ms  1.000x\nCPU  causal                     28.15 ms -> 28.15 ms  1.000x\nCPU  causal-1000-tokens         27.24 ms -> 27.24 ms  1.000x\nCPU  sliding-window             15.13 ms -> 15.13 ms  1.000x\nCPU  sliding-window-given       93.34 ms -> 93.34 ms  1.000x\nCPU  grouped-query              25.62 ms -> 25.62 ms  1.000x\nCPU  linear                      6.00 ms -> 6.00 ms  1.000x\nCPU  gated-deltanet-token        4.94 ms -> 4.94 ms  1.000x\nCPU  sigmoid                    31.49 ms -> 31.49 ms  1.000x",
+   "idea": "Hand softmax attention to cuDNN's single kernel, after checking the largest inputs.",
+   "kept": "handoff-01/try-1",
+   "over_plain": 0.9672,
+   "gain": 3.1157,
+   "model_result": null,
+   "guard_result": null,
+   "tries": [
+    {
+     "number": 1,
+     "idea": "Hand softmax attention to cuDNN's single kernel, after checking the largest inputs.",
+     "accepted": true,
+     "kind": "accepted",
+     "reason": "Accepted.\nCUDA normal                      2.47 ms -> 0.67 ms  3.720x\nCUDA causal                      2.21 ms -> 0.47 ms  4.679x\nCUDA causal-1000-tokens          2.53 ms -> 0.47 ms  5.348x\nCUDA sliding-window              1.15 ms -> 0.21 ms  5.338x\nCUDA sliding-window-given        3.60 ms -> 0.23 ms  15.635x\nCUDA grouped-query               2.52 ms -> 0.71 ms  3.562x\nCUDA linear                      0.55 ms -> 0.55 ms  1.000x\nCUDA gated-deltanet-token        0.06 ms -> 0.06 ms  1.000x\nCUDA sigmoid                     2.61 ms -> 2.61 ms  1.000x\nCPU  normal                     22.84 ms -> 22.84 ms  1.000x\nCPU  causal                     28.15 ms -> 28.15 ms  1.000x\nCPU  causal-1000-tokens         27.24 ms -> 27.24 ms  1.000x\nCPU  sliding-window             15.13 ms -> 15.13 ms  1.000x\nCPU  sliding-window-given       93.34 ms -> 93.34 ms  1.000x\nCPU  grouped-query              25.62 ms -> 25.62 ms  1.000x\nCPU  linear                      6.00 ms -> 6.00 ms  1.000x\nCPU  gated-deltanet-token        4.94 ms -> 4.94 ms  1.000x\nCPU  sigmoid                    31.49 ms -> 31.49 ms  1.000x",
+     "speedup": {
+      "CUDA": 3.1157,
+      "CPU": 1.0
+     },
+     "over_plain": {
+      "CUDA": 0.9672,
+      "CPU": 1.2422
+     },
+     "checks": {
+      "first_random_program": 14106,
+      "count": {
+       "CUDA": 509,
+       "CPU": 509
+      }
+     },
+     "time": "2027-01-01 15:26:06 -0800"
+    }
+   ],
+   "sessions": 0,
+   "used": {
+    "tokens": 350004,
+    "cache_reads": 1516393,
+    "dollars_estimate": 0.0,
+    "known": true,
+    "exact": true,
+    "reported": 162860,
+    "transcript": {
+     "tokens": 350004,
+     "cache_reads": 1516393,
+     "dollars_estimate": 0.0,
+     "known": true,
+     "exact": false
+    },
+    "looked": []
+   },
+   "began": "2027-01-01 15:13:39 -0800",
+   "ended": "2027-01-01 16:19:39 -0800",
+   "lesson": "- **Worked: cuDNN's attention called from a pass** (`cudnn_attention.py`, NVIDIA, 16 bits only). Normal, causal, window and grouped-query got 3.6 to 15.6x faster than with `only_visible` alone. Causal masks and windows use cuDNN's own mask, other masks are added to the scores. JAX's `create_dot_product_attention_backend_config` writes the settings. cuDNN refused the program until the custom call fixed its memory order (`operand_layout_constraints` and the result's layout). Write a space before `{3,2,1,0}`, or `Program` strips it when the next pass reads the text.\n- **Infinities, NaNs and huge scores:** a `conditional` runs the old steps if the largest |q|, |k|, |v| are too large, or if a token may see nothing. It passed every check. The three reduces take about 0.02 ms at full size in `look`. I didn't measure what the conditional itself costs: the window takes 0.23 ms, and the report has 0.14 for cuDNN by hand, but those are different runs. `look` doesn't show the kernels inside a conditional.\n- **Recognising attention:** `back`, `split` and `forward` give each dimension a name (batch, Q, K, H, D) and follow it through transposes and reshapes, so JAX's own attention is found too. Move the answer's transposes before the conditional (`forward`), because XLA can't remove them across it. `only_visible` still misses JAX's own attention: on the CPU `sliding-window-given` takes 93 ms and `sliding-window` 15. Using these names there is probably the best next step.\n- **Not tried:** giving cuDNN the 8 key heads of grouped-query without repeating them (the repeats take about 0.02 ms), 32-bit programs on NVIDIA, and other values than `LEAST` = 128 x 128 scores, which is a guess. Masks that aren't causal or a window were only checked, never timed at full size; for narrow ones `only_visible` might be faster. Sigmoid (2.6 ms) and linear are untouched, because this cuDNN call always does a softmax.",
+   "speed_after": 0.957
+  }
+ ]
+}

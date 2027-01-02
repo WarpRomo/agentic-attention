@@ -1,0 +1,134 @@
+{
+ "chip": "CUDA",
+ "family": "sigmoid",
+ "agent": "harness",
+ "limits": {
+  "rounds": 1,
+  "max_tokens": 1500000,
+  "minutes": 240.0,
+  "patience": 2
+ },
+ "stopped": "1 rounds done",
+ "finished": "2027-01-01 10:15:46 -0800",
+ "total": {
+  "rounds": 1,
+  "rounds_accepted": 1,
+  "tries": 3,
+  "tries_accepted": 1,
+  "sent_back": {
+   "wrong answers": 1,
+   "slower": 1
+  },
+  "tokens": 184783,
+  "cache_reads": 0,
+  "dollars_estimate": 0.0,
+  "tokens_exact": null
+ },
+ "what_tokens_include": "What the user's own coding agent reported for each subagent. How it counts isn't known. A round's transcript has a second count from the subagent's log, if there is one. Tokens spent outside the loop, for example on building it, are not included.",
+ "human_steps": [
+  {
+   "time": "2027-01-01 07:20:16 -0800",
+   "what": "started the run"
+  }
+ ],
+ "broken_at_start": {},
+ "speed_at_start": 0.9998,
+ "model": {
+  "model": null,
+  "default_speed": null,
+  "plain_speed": null,
+  "speed": null
+ },
+ "rounds": [
+  {
+   "round": 1,
+   "target": "sigmoid-causal",
+   "why": "cutlass::Kernel2<cutlass_80_wmma_tensorop_f16_s161616gemm_f16_32x32_32x1_tn_align8> takes 0.51 ms, all of PyTorch at its best 1.15",
+   "accepted": true,
+   "kind": "accepted",
+   "reason": "Accepted.\nCUDA sigmoid                     1.27 ms -> 0.71 ms  1.760x\nCUDA sigmoid-small-heads         1.94 ms -> 0.68 ms  2.839x\nCUDA sigmoid-causal              1.28 ms -> 0.48 ms  2.665x\nCUDA normal                      0.64 ms -> 0.64 ms  0.999x\nCUDA causal                      0.44 ms -> 0.44 ms  0.999x\nCUDA causal-1000-tokens          0.46 ms -> 0.46 ms  1.000x\nCUDA sliding-window              0.18 ms -> 0.18 ms  0.996x\nCUDA sliding-window-given        0.19 ms -> 0.20 ms  0.997x\nCUDA grouped-query               0.67 ms -> 0.67 ms  1.001x\nCUDA linear                      0.23 ms -> 0.23 ms  0.993x\nCUDA gated-deltanet-token        0.10 ms -> 0.10 ms  1.006x",
+   "idea": "Fuse sigmoid attention into one kernel that visits only visible keys.",
+   "kept": "handoff-01/try-3",
+   "over_plain": 2.3764,
+   "gain": 2.3703,
+   "model_result": null,
+   "guard_result": null,
+   "tries": [
+    {
+     "number": 1,
+     "idea": "Fuse sigmoid attention into one kernel that visits only visible keys.",
+     "accepted": false,
+     "kind": "wrong answers",
+     "reason": "Wrong on CUDA in 1 checks (see checks.py):\nrandom program 164378 (in_a_layer, queries (3, 6, 526, 88), keys (3, 6, 512, 88), values 88, torch.float16, infinity): 88 of 833184 values: -3.916015625, not nan (exact: nan)",
+     "checks": {
+      "first_random_program": 164351,
+      "count": {
+       "CUDA": 327
+      }
+     },
+     "time": "2027-01-01 09:20:26 -0800"
+    },
+    {
+     "number": 2,
+     "idea": "Fuse sigmoid attention into one kernel that visits only visible keys.",
+     "accepted": false,
+     "kind": "slower",
+     "reason": "Something got slower: causal on CUDA: 0.928x, and the limit is 0.97x, causal-1000-tokens on CUDA: 0.948x, and the limit is 0.97x, sliding-window on CUDA: 0.895x, and the limit is 0.97x, sliding-window-given on CUDA: 0.883x, and the limit is 0.97x.\nCUDA sigmoid                     1.26 ms -> 0.73 ms  1.725x\nCUDA sigmoid-small-heads         1.94 ms -> 0.68 ms  2.835x\nCUDA sigmoid-causal              1.29 ms -> 0.47 ms  2.737x\nCUDA normal                      0.66 ms -> 0.67 ms  1.013x\nCUDA causal                      0.43 ms -> 0.47 ms  0.928x\nCUDA causal-1000-tokens          0.46 ms -> 0.48 ms  0.948x\nCUDA sliding-window              0.17 ms -> 0.20 ms  0.895x\nCUDA sliding-window-given        0.19 ms -> 0.21 ms  0.883x\nCUDA grouped-query               0.68 ms -> 0.68 ms  1.003x\nCUDA linear                      0.23 ms -> 0.23 ms  1.011x\nCUDA gated-deltanet-token        0.11 ms -> 0.11 ms  0.998x",
+     "speedup": {
+      "CUDA": 2.3742
+     },
+     "over_plain": {
+      "CUDA": 2.3828
+     },
+     "checks": {
+      "first_random_program": 89236,
+      "count": {
+       "CUDA": 327
+      }
+     },
+     "time": "2027-01-01 09:59:17 -0800"
+    },
+    {
+     "number": 3,
+     "idea": "Fuse sigmoid attention into one kernel that visits only visible keys.",
+     "accepted": true,
+     "kind": "accepted",
+     "reason": "Accepted.\nCUDA sigmoid                     1.27 ms -> 0.71 ms  1.760x\nCUDA sigmoid-small-heads         1.94 ms -> 0.68 ms  2.839x\nCUDA sigmoid-causal              1.28 ms -> 0.48 ms  2.665x\nCUDA normal                      0.64 ms -> 0.64 ms  0.999x\nCUDA causal                      0.44 ms -> 0.44 ms  0.999x\nCUDA causal-1000-tokens          0.46 ms -> 0.46 ms  1.000x\nCUDA sliding-window              0.18 ms -> 0.18 ms  0.996x\nCUDA sliding-window-given        0.19 ms -> 0.20 ms  0.997x\nCUDA grouped-query               0.67 ms -> 0.67 ms  1.001x\nCUDA linear                      0.23 ms -> 0.23 ms  0.993x\nCUDA gated-deltanet-token        0.10 ms -> 0.10 ms  1.006x",
+     "speedup": {
+      "CUDA": 2.3703
+     },
+     "over_plain": {
+      "CUDA": 2.3764
+     },
+     "checks": {
+      "first_random_program": 942131,
+      "count": {
+       "CUDA": 327
+      }
+     },
+     "time": "2027-01-01 10:15:17 -0800"
+    }
+   ],
+   "sessions": 0,
+   "used": {
+    "tokens": 184783,
+    "cache_reads": 0,
+    "dollars_estimate": 0.0,
+    "known": true,
+    "exact": true,
+    "transcript": {
+     "tokens": 2009380,
+     "cache_reads": 3827001,
+     "dollars_estimate": 0.0,
+     "known": true,
+     "exact": false
+    },
+    "looked": []
+   },
+   "began": "2027-01-01 07:39:31 -0800",
+   "ended": "2027-01-01 10:15:46 -0800",
+   "lesson": "- **One kernel for sigmoid attention works** (`fuse_sigmoid`): 1.7x to 2.8x. The time was in writing and reading a score per query and key, not in the math. `attend` launches a Triton kernel with `wrap_triton`; `num_warps=4` can be passed in the call. Tiles of 64 queries by 64 keys took 0.64 ms on `sigmoid`, 128 by 64 took 0.74 (one look each). Not tried: other key tiles, TMA loads, 32-bit inputs, shared key heads without copying them.\n- **Skip masked keys with a first and last key per query** (`stretch`). That covers causal, windows and separate texts. Masks with gaps are left alone: not tried. 0 times NaN is NaN, so the kernel visits every key if k or v of that head, or q in that tile, has an infinity or NaN. It tests q by its exponent bits, because I guess (not checked) that the compiler may drop float tests for NaN.\n- **`skip_hidden` has an old bug.** If all scores a query sees are minus infinity, plain code gives NaN and it gives a number. `look \"random program 164378\"` shows it, also without `fuse_sigmoid`. A random check can hit it, and then a hand-in fails whatever you changed. The fix in `not-accepted/skip_hidden_all_minus_infinity.py` is right there, but made causal and sliding-window 0.88x to 0.95x. A fix has to add no kernel: sliding-window takes only 0.17 ms.\n- **In Triton, don't reuse a variable name for another shape around a loop.** It only compiles while the tile sizes happen to be equal. And `look` leaves out the middle of long output, so adding up its kernel times can miss some.",
+   "speed_after": 2.37
+  }
+ ]
+}

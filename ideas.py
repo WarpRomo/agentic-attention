@@ -74,9 +74,12 @@ def run(path):
         title = "Repairing broken checks" if target == "broken checks" else target
         by = "the user's own coding agent" if found["agent"] == "harness" else found["agent"]
         how = "The loop picked the work, wrote the prompts and judged every hand-in. "
-        how += f"The agents were {by}. Steps by a person: {people}."
+        how += f"The agents were {by}. Steps outside the loop: {people}."
     else:
-        how, title = f"Each round was started by hand. {found['notes'][0]}", "The first four rounds"
+        how, title = (
+            f"The main Claude Code session started each round. {found['notes'][0]}",
+            "The first four rounds",
+        )
     lines = [f"## {title}", "", how, "", *table(found["rounds"]), ""]
     for r in found["rounds"]:
         sorted_ = sort_lesson(r.get("lesson", ""))

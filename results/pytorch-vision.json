@@ -1,0 +1,114 @@
+{
+ "chip": "CUDA",
+ "family": "vit",
+ "agent": "harness",
+ "limits": {
+  "rounds": 1,
+  "max_tokens": 1000000,
+  "minutes": 240.0,
+  "patience": 2
+ },
+ "stopped": "1 rounds done",
+ "finished": "2027-01-01 12:17:59 -0800",
+ "total": {
+  "rounds": 1,
+  "rounds_accepted": 1,
+  "tries": 2,
+  "tries_accepted": 1,
+  "sent_back": {
+   "wrong answers": 1
+  },
+  "tokens": 539343,
+  "cache_reads": 4201311,
+  "dollars_estimate": 0.0,
+  "tokens_exact": null
+ },
+ "what_tokens_include": "Counted from each subagent's own log: input, cache writes and output. When an agent waits for long, its whole conversation is written to the cache again, and that counts too. Without a log, it's what the user's coding agent reported. That is also in `reported`. Tokens spent outside the loop, for example on building it, are not included.",
+ "human_steps": [
+  {
+   "time": "2027-01-01 10:59:51 -0800",
+   "what": "started the run"
+  }
+ ],
+ "broken_at_start": {},
+ "speed_at_start": 1.0048,
+ "model": {
+  "model": null,
+  "default_speed": null,
+  "plain_speed": null,
+  "speed": null
+ },
+ "rounds": [
+  {
+   "round": 1,
+   "target": "vit-large-6-layers",
+   "why": "cutlass::Kernel2<cutlass_80_tensorop_f16_s16816gemm_relu_f16_64x64_32x6_nn_align8> takes 0.27 ms, all of PyTorch at its best 5.72",
+   "accepted": true,
+   "kind": "accepted",
+   "reason": "Accepted.\nCUDA vit-base                   10.54 ms -> 9.74 ms  1.083x\nCUDA vit-base-one-image          2.33 ms -> 1.90 ms  1.229x\nCUDA vit-large-6-layers          6.25 ms -> 5.54 ms  1.131x\nCUDA normal                      0.64 ms -> 0.64 ms  0.999x\nCUDA causal                      0.45 ms -> 0.45 ms  1.002x\nCUDA causal-1000-tokens          0.48 ms -> 0.48 ms  1.005x\nCUDA sliding-window              0.21 ms -> 0.21 ms  0.996x\nCUDA sliding-window-given        0.20 ms -> 0.20 ms  0.997x\nCUDA grouped-query               0.66 ms -> 0.66 ms  1.000x\nCUDA linear                      0.23 ms -> 0.23 ms  0.996x\nCUDA gated-deltanet-token        0.10 ms -> 0.10 ms  1.004x\nCUDA sigmoid                     0.71 ms -> 0.71 ms  0.999x\nCUDA sigmoid-small-heads         0.68 ms -> 0.68 ms  1.003x\nCUDA sigmoid-causal              0.47 ms -> 0.48 ms  1.003x",
+   "idea": "Smaller tiles for leftover tokens; bias and GELU inside the matrix multiply",
+   "kept": "handoff-01/try-2",
+   "over_plain": 1.1433,
+   "gain": 1.1461,
+   "model_result": null,
+   "guard_result": null,
+   "tries": [
+    {
+     "number": 1,
+     "idea": "Smaller tiles for leftover tokens; bias and GELU inside the matrix multiply",
+     "accepted": false,
+     "kind": "wrong answers",
+     "reason": "Wrong on CUDA in 2 checks (see checks.py):\nvit-odd, torch.bfloat16: at worst off by 367, and without passes by 103\nvit-17, normal: at worst off by 1.43, and without passes by 0.387",
+     "checks": {
+      "first_random_program": 993818,
+      "count": {
+       "CUDA": 683
+      }
+     },
+     "time": "2027-01-01 11:54:43 -0800"
+    },
+    {
+     "number": 2,
+     "idea": "Smaller tiles for leftover tokens; bias and GELU inside the matrix multiply",
+     "accepted": true,
+     "kind": "accepted",
+     "reason": "Accepted.\nCUDA vit-base                   10.54 ms -> 9.74 ms  1.083x\nCUDA vit-base-one-image          2.33 ms -> 1.90 ms  1.229x\nCUDA vit-large-6-layers          6.25 ms -> 5.54 ms  1.131x\nCUDA normal                      0.64 ms -> 0.64 ms  0.999x\nCUDA causal                      0.45 ms -> 0.45 ms  1.002x\nCUDA causal-1000-tokens          0.48 ms -> 0.48 ms  1.005x\nCUDA sliding-window              0.21 ms -> 0.21 ms  0.996x\nCUDA sliding-window-given        0.20 ms -> 0.20 ms  0.997x\nCUDA grouped-query               0.66 ms -> 0.66 ms  1.000x\nCUDA linear                      0.23 ms -> 0.23 ms  0.996x\nCUDA gated-deltanet-token        0.10 ms -> 0.10 ms  1.004x\nCUDA sigmoid                     0.71 ms -> 0.71 ms  0.999x\nCUDA sigmoid-small-heads         0.68 ms -> 0.68 ms  1.003x\nCUDA sigmoid-causal              0.47 ms -> 0.48 ms  1.003x",
+     "speedup": {
+      "CUDA": 1.1461
+     },
+     "over_plain": {
+      "CUDA": 1.1433
+     },
+     "checks": {
+      "first_random_program": 607426,
+      "count": {
+       "CUDA": 683
+      }
+     },
+     "time": "2027-01-01 12:17:31 -0800"
+    }
+   ],
+   "sessions": 0,
+   "used": {
+    "tokens": 539343,
+    "cache_reads": 4201311,
+    "dollars_estimate": 0.0,
+    "known": true,
+    "exact": true,
+    "reported": 172823,
+    "transcript": {
+     "tokens": 539343,
+     "cache_reads": 4201311,
+     "dollars_estimate": 0.0,
+     "known": true,
+     "exact": false
+    },
+    "looked": []
+   },
+   "began": "2027-01-01 11:13:07 -0800",
+   "ended": "2027-01-01 12:17:59 -0800",
+   "lesson": "- **Matrix multiplies are already at the chip's limit; save what is around them.** Twelve tile shapes in Triton all ran 1024 x 1024 x 4096 in 0.26-0.28 ms, like NVIDIA's library. `fuse_linear` gains from a smaller last tile for leftover rows (`split`) and from adding bias and GELU in the same kernel. With `trim_attention`: 1.08x, 1.23x and 1.13x on the three vit programs. Not tried: fusing the residual add or layer norm, padding in columns.\n- **PyTorch's attention pads to 128 tokens both ways.** `trim_attention` uses tiles of 64 and a smaller last one: 0.094 to 0.057 ms for 257 tokens, 0.070 to 0.051 for 8 images of 197. At 1024 tokens there was no gain. `SAVES = 1.2` is a guess between those. If all scores are minus infinity, PyTorch's attention gives 0, so the kernel does too. Not tried: masks, causal, fewer key heads, heads wider than 128.\n- **Round where plain code rounds.** Leaving out the 16-bit rounding before the bias was slightly more accurate on average (0.87-0.96x the error). But small vits with random weights are so sensitive that 8 or 9 of 60 seeds got over 1.5x worse, and the first hand-in failed. Casting to 16 bits and back inside the kernel gave the same errors as plain code on all 60 seeds.\n- **A temporary pass can test and time kernels during a `look`**, under `unset_fake_temporarily`. Print little: long output loses its middle. Launch kernels directly for timing, as `wrap_triton` outside torch.compile adds about 0.15 ms. `not-accepted/` has two such files (`accuracy.py`, `test_paths.py`); copy one into `passes/`, and remove it before handing in. Seen, not looked into: our `causal` takes 0.45 ms and the best plain way 0.40, `sliding-window` 0.21 and 0.16. I guess it's the NaN repairs in `skip_hidden`.",
+   "speed_after": 1.152
+  }
+ ]
+}

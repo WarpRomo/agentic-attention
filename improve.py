@@ -977,7 +977,7 @@ if __name__ == "__main__":
     c.add_argument("folder", type=Path)
     c.add_argument("why")
     c.add_argument("--number", type=int, help="which hand-in. Default: the last one")
-    c = commands.add_parser("human", help="note something a person did during a run")
+    c = commands.add_parser("human", help="note a step outside the loop, like a fix or a decision")
     c.add_argument("folder", type=Path)
     c.add_argument("what")
     c.add_argument("--skip", type=int, help="a round that shouldn't count as one without a gain")

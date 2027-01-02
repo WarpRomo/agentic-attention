@@ -18,7 +18,7 @@ FAINT, LIGHT = "#ececec", "#cfc9ee"
 DARK = {FAINT: "#262c34", LIGHT: "#4a4470", INK: "#efefef"}  # for the pictures of ideas
 WAYS = ("plain", "ours", "torch")
 STEPS = {
-    "1-by-hand": ("by hand", ""),
+    "1-by-hand": ("start", ""),
     "2-first-agents": ("first", "agents"),
     "3-merged": ("merged", ""),
     "4-round-1": ("round 1", "one kernel"),

@@ -4,6 +4,10 @@ One entry per run: what we wanted to find out, what happened, and what we change
 [EVALUATION.md](EVALUATION.md), and the agents' own notes for each other are in [lessons.md](../lessons.md). The question is
 written down before a run starts. Newest first.
 
+**Steps outside the loop** are fixes and decisions that no agent in the loop made. Claude Code made most of them, under Ritik's
+direction. The logs in [results/](../results) call them `human_steps`, and the passes from before the loop are in `history/1-by-hand`.
+Both are old names.
+
 ## A round in JAX
 
 - **Question:** can an agent close the gap to NVIDIA's own kernel in a compiler that it can only change from the outside?
@@ -15,8 +19,8 @@ written down before a run starts. Newest first.
   kernels and not cuDNN's. *Changed:* only the checks run untuned. We timed the pass from before and the new one again, in three starts each.
 - **The checks ran in the wrong place.** The new pass imported `compiler`, which in the JAX folder is ours for JAX, and from the repo's folder is the one for
   tinygrad. *Changed:* a test now uses the passes the way a user does.
-- **Steps by a person:** we fixed that import and the timing by hand.
-- **Cost:** 350,004 new tokens of a limit of 1 million, and 162,860 as reported.
+- **Steps outside the loop:** fixing that import and the timing.
+- **Cost:** [The log](../results/jax-round.json) still has the wrong times. 350,004 new tokens of a limit of 1 million, and 162,860 as reported.
 
 ## A round for the KV cache
 
@@ -29,7 +33,7 @@ written down before a run starts. Newest first.
   result is faster than plain tinygrad, not just equal.
 - **An agent can't tell a slow check from a stuck one.** Its hand-in waited 58 minutes for the GPU and printed nothing. It did the right
   thing and reported that. *Changed:* a hand-in now says every few minutes that it's waiting, and for how long.
-- **Steps by a person:** choosing these programs, and ending the run after one round because the question was answered.
+- **Steps outside the loop:** choosing these programs, and ending the run after one round because the question was answered.
 
 ## Measuring before a KV cache round
 
@@ -43,13 +47,14 @@ written down before a run starts. Newest first.
 - **Would that have caught it?** We let the loop compare the Intel passes without and with `skip_masked`, as if it were new. Causal
   attention gets 1.62x faster and a sliding window 2.80x, but 8 new tokens in a cache run at 0.40x (grouped heads) and 0.16x
   (separate). The limit is 0.97x, so the loop would have sent it back.
-- **A step by a person:** we found this, not the loop.
+- **A step outside the loop:** finding this.
 
 ## A round on vision transformers in PyTorch
 
 - **Question:** is anything left for a pass when NVIDIA's library does 86% of the work?
 - **Yes, around the library.** The agent tried twelve tile shapes for the multiply itself, and none was clearly faster. Then it saved padding, and
-  trips to memory for the bias and the GELU. Whole models got 1.08x to 1.29x faster than PyTorch at its best, accepted with the second hand-in.
+  trips to memory for the bias and the GELU. Whole models got 1.08x to 1.29x faster than PyTorch at its best, accepted with the second hand-in
+  ([the log](../results/pytorch-vision.json)).
 - **The first hand-in was too exact.** It left out a rounding step. That was a bit better on average, but small models with random weights
   are so sensitive that some answers moved far away. The agent found this with 60 random models, and put the rounding back.
 - **The checks had gaps.** Reading the accepted passes, we found two mistakes: `.view()` right after attention crashed, and a scale of 0 was
@@ -58,22 +63,24 @@ written down before a run starts. Newest first.
 - **The judge was wrong too.** It compared 16-bit answers with an exact answer that wasn't rounded to 16 bits, so it refused an infinity where
   that is right. And near that limit NVIDIA's library gives wrong NaNs itself. *Changed:* the exact answer is rounded first, and where the library is
   wrong, the same steps done exactly count.
-- **Steps by a person:** we repaired the four mistakes by hand, each in a few lines. The times are from after the repair.
+- **Steps outside the loop:** repairing the four mistakes, each in a few lines. The times are from after the repair.
 - **Waiting less works.** The round used 539,343 new tokens of a limit of 1 million. The agent came back from a long wait 3 times, not 11.
 
 ## The first round in PyTorch, on sigmoid attention
 
 - **Question:** does the loop work on a compiler it wasn't built for? And can an agent bring a whole kernel of its own into PyTorch, under
   the same checks?
+- **What the agent saw:** three kernels. One multiplied `q` and `k` and wrote every score to memory (0.51 ms), one did the sigmoid and the mask
+  (0.36 ms), and one multiplied with `v` (0.28 ms).
 - **Both work.** The loop picked the target, wrote the prompt, checked, timed and decided as it does for tinygrad. On the three practice programs
-  the agent's pass is 1.8x to 2.8x faster than the best of PyTorch's own ways (as it is, `torch.compile`, or a fast kernel called by hand), accepted with its third hand-in.
+  the agent's pass is 1.8x to 2.8x faster than the best of PyTorch's own ways (as it is, `torch.compile`, or a fast kernel called by hand), accepted with its third hand-in ([the log](../results/pytorch-sigmoid.json)).
 - **New random programs found an old mistake.** The first hand-in failed one. The agent showed that the mistake was there before its change, in
   `skip_hidden`: where every key that a token sees is infinite, it gave a number in place of NaN. All our fixed checks had missed it.
 - **The loop then rewarded the wrong thing.** The agent repaired it, and its repair made masked attention 5 to 12% slower. The loop compared that
   with the speed of the wrong version and sent it back. So the agent took the repair out again. *Changed:* when a check fails, the loop
   tries it with the passes from before too. If they fail as well, the agent hears that, gets one more hand-in, and may spend time on the
   repair, but only in programs that the repaired pass works on.
-- **Steps by a person:** we repaired `skip_hidden` ourselves afterwards, and added 254 checks, most of them for the new pass. It passed
+- **Steps outside the loop:** repairing `skip_hidden` afterwards, and adding 254 checks, most of them for the new pass. It passed
   them unchanged.
 - **Waiting costs tokens.** The round used 2.0 million new tokens, over its limit of 1.5 million. The agent itself reported 184,783. About 1.8 million
   were its own conversation, written to the cache again each time it came back from a wait of more than five minutes. That happened 11 times, partly
@@ -95,9 +102,9 @@ written down before a run starts. Newest first.
   failed with the same error, and the third leaves those programs alone. That is right, and it gives up their speedup.
 - **Changed just before the first agent:** when an answer is wrong on the NPU, the check also runs the same operations on
   the CPU. That way an agent can tell a mistake in its formula from what 16 bits and the translation to the chip do to it.
-- **Help from people:** the example in the prompt had two measured facts about the chip, how exact its `exp` is and below which size a
-  number becomes 0. The second was too broad: a single `*`, `+` or `-` keeps small numbers. A person also found which
-  programs didn't compile and wrote their checks. Ending after one round was a person's decision.
+- **Help from outside the loop:** the example in the prompt had two measured facts about the chip, how exact its `exp` is and below which size a
+  number becomes 0. The second was too broad: a single `*`, `+` or `-` keeps small numbers. Finding which
+  programs didn't compile, writing their checks and ending after one round were steps outside the loop too.
 
 ## Two repair rounds for what the breaking agents found
 
@@ -121,7 +128,7 @@ written down before a run starts. Newest first.
 - **A check can be wrong too.** For programs in 32 bits it took plain tinygrad's answer as the exact one. One random program with very large
   numbers failed, 9.57 apart. In 64 bits, plain tinygrad was off by 6.58 and ours by 2.99, so it was only rounding. *Changed:* on NVIDIA
   such a case is now compared with the 64-bit answer, and a small planted fault in it still has to be caught.
-- **Steps by a person:** turning the finds into checks, and one comment in `two_halves` that promised too much.
+- **Steps outside the loop:** turning the finds into checks, and one comment in `two_halves` that promised too much.
 
 ## A second agent that looks for wrong answers, on `recurrent`
 
@@ -190,5 +197,5 @@ written down before a run starts. Newest first.
   showed for a moment, so it gave up its turn, and then waited for quiet that never came. Jobs hung for over an hour.
   *Changed:* it allows a few seconds for that, and only judges while it has the GPU to itself. It also lets others have a
   turn between the steps of a hand-in.
-- **A person's mistake.** An edit that should have added two checks failed, and the next round started without them. It was
+- **A mistake outside the loop.** An edit that should have added two checks failed, and the next round started without them. It was
   stopped after about a minute and doesn't count. *Changed:* nothing in the code. Read the job before starting an agent.

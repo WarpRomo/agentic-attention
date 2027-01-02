@@ -50,7 +50,7 @@
 <text x="20.0" y="340.0" fill="#191919" font-size="13" text-anchor="start" font-weight="600">Lines of pass code</text>
 <rect x="46.0" y="428.8" width="28.0" height="11.2" rx="2" fill="#84b9f3"/>
 <text x="60.0" y="422.8" fill="#666666" font-size="11" text-anchor="middle" font-weight="normal">135</text>
-<text x="60.0" y="458.0" fill="#191919" font-size="12" text-anchor="middle" font-weight="normal">by hand</text>
+<text x="60.0" y="458.0" fill="#191919" font-size="12" text-anchor="middle" font-weight="normal">start</text>
 <text x="60.0" y="474.0" fill="#666666" font-size="11" text-anchor="middle" font-weight="normal"></text>
 <rect x="152.7" y="419.1" width="28.0" height="20.9" rx="2" fill="#84b9f3"/>
 <text x="166.7" y="413.1" fill="#666666" font-size="11" text-anchor="middle" font-weight="normal">251</text>

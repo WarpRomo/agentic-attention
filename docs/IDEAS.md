@@ -10,7 +10,7 @@ sorted by its wording. Nobody has checked their guesses.
 
 ## The first four rounds
 
-Each round was started by hand. Each round had a short note from the session that ran it, saying which weak spot to look at. Round 1 was told that small attention kernels avoid a table of scores in memory, and round 3 was told to trim.
+The main Claude Code session started each round. Each round had a short note from the session that ran it, saying which weak spot to look at. Round 1 was told that small attention kernels avoid a table of scores in memory, and round 3 was told to trim.
 
 | Round | Working on | Idea | Result | Measured |
 |---|---|---|---|---|
@@ -41,7 +41,7 @@ Each round was started by hand. Each round had a short note from the session tha
 
 ## Repairing broken checks
 
-The loop picked the work, wrote the prompts and judged every hand-in. The agents were the user's own coding agent. Steps by a person: 1.
+The loop picked the work, wrote the prompts and judged every hand-in. The agents were the user's own coding agent. Steps outside the loop: 1.
 
 | Round | Working on | Idea | Result | Measured |
 |---|---|---|---|---|
@@ -55,7 +55,7 @@ The loop picked the work, wrote the prompts and judged every hand-in. The agents
 
 ## qwen3.5-0.8b
 
-The loop picked the work, wrote the prompts and judged every hand-in. The agents were the user's own coding agent. Steps by a person: 7.
+The loop picked the work, wrote the prompts and judged every hand-in. The agents were the user's own coding agent. Steps outside the loop: 7.
 
 | Round | Working on | Idea | Result | Measured |
 |---|---|---|---|---|
@@ -115,7 +115,7 @@ The loop picked the work, wrote the prompts and judged every hand-in. The agents
 
 ## normal
 
-The loop picked the work, wrote the prompts and judged every hand-in. The agents were the user's own coding agent. Steps by a person: 1.
+The loop picked the work, wrote the prompts and judged every hand-in. The agents were the user's own coding agent. Steps outside the loop: 1.
 
 | Round | Working on | Idea | Result | Measured |
 |---|---|---|---|---|
@@ -129,7 +129,7 @@ The loop picked the work, wrote the prompts and judged every hand-in. The agents
 
 ## gated-deltanet-16
 
-The loop picked the work, wrote the prompts and judged every hand-in. The agents were the user's own coding agent. Steps by a person: 7.
+The loop picked the work, wrote the prompts and judged every hand-in. The agents were the user's own coding agent. Steps outside the loop: 7.
 
 | Round | Working on | Idea | Result | Measured |
 |---|---|---|---|---|
@@ -168,7 +168,7 @@ The loop picked the work, wrote the prompts and judged every hand-in. The agents
 
 ## Repairing broken checks
 
-The loop picked the work, wrote the prompts and judged every hand-in. The agents were the user's own coding agent. Steps by a person: 5.
+The loop picked the work, wrote the prompts and judged every hand-in. The agents were the user's own coding agent. Steps outside the loop: 5.
 
 | Round | Working on | Idea | Result | Measured |
 |---|---|---|---|---|
@@ -199,7 +199,7 @@ The loop picked the work, wrote the prompts and judged every hand-in. The agents
 
 ## Repairing broken checks
 
-The loop picked the work, wrote the prompts and judged every hand-in. The agents were the user's own coding agent. Steps by a person: 3.
+The loop picked the work, wrote the prompts and judged every hand-in. The agents were the user's own coding agent. Steps outside the loop: 3.
 
 | Round | Working on | Idea | Result | Measured |
 |---|---|---|---|---|
@@ -215,7 +215,7 @@ The loop picked the work, wrote the prompts and judged every hand-in. The agents
 
 ## qwen-layer-1-token
 
-The loop picked the work, wrote the prompts and judged every hand-in. The agents were the user's own coding agent. Steps by a person: 4.
+The loop picked the work, wrote the prompts and judged every hand-in. The agents were the user's own coding agent. Steps outside the loop: 4.
 
 | Round | Working on | Idea | Result | Measured |
 |---|---|---|---|---|
@@ -254,7 +254,7 @@ The loop picked the work, wrote the prompts and judged every hand-in. The agents
 
 ## cache-8-tokens-all-heads
 
-The loop picked the work, wrote the prompts and judged every hand-in. The agents were the user's own coding agent. Steps by a person: 1.
+The loop picked the work, wrote the prompts and judged every hand-in. The agents were the user's own coding agent. Steps outside the loop: 1.
 
 | Round | Working on | Idea | Result | Measured |
 |---|---|---|---|---|

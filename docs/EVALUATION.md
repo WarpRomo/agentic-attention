@@ -135,9 +135,9 @@ writing is 32 tokens, and times are medians in ms.
 - **A disturbed round.** A game ran during the first timing of round 2, and the loop accepted a version that made
   writing slower. The check for other programs was fixed, that version was judged again and sent back, and the agent
   went on.
-- **Steps by a person.** [The log](../results/qwen.json) lists them. One made judging faster, one judged the disturbed
+- **Steps outside the loop.** [The log](../results/qwen.json) lists them. One made judging faster, one judged the disturbed
   round again and fixed that part of the loop, and three added checks, each because an agent's lesson said something
-  wasn't covered. The rules for accepting stayed the same. No pass was written or fixed by hand.
+  wasn't covered. The rules for accepting stayed the same. No pass was written or fixed there.
 - **Right answers.** 461 of 461 checks passed per chip with the practice programs, and 455 of 455 with the held-out
   ones, each with 200 random programs. With the real weights the text is the same as plain tinygrad's in 5 of 5
   prompts, 64 tokens each. This is testing, not proof.
@@ -179,7 +179,7 @@ Each pair was timed side by side in that round, so compare within a cell.
 - **Round 3 missed its own goal.** It was meant for 128 tokens at once, where keys and state have the same shape, and the
   pass mixed them up and fell back to the old code. The agent wrote that down, and the next one solved it. Its lesson also
   named a missing check, which we added.
-- **Steps by a person:** that check, and two clearer rules in the prompt. No pass was written or fixed by hand.
+- **Steps outside the loop:** that check, and two clearer rules in the prompt. No pass was written or fixed there.
 - **Right answers.** All 1,992 checks pass, practice and held-out on both GPUs, and with the real weights the text is the
   same as plain tinygrad's in 5 of 5 prompts, at 16 and at 128 tokens at once.
 - **Single attention programs** compile to the same code as before on both chips, so their times on this page still hold.
@@ -327,7 +327,7 @@ the program runs. The checks had 21 such programs. We added 8 more, 5 of them cr
 - **The other two weren't a pass's fault.** Plain tinygrad 0.15.0 crashes on them too. Our checks blamed the passes, so the
   first hand-in was sent back although it was right, and the agent spent two more on something no pass could fix. The
   checks now skip a program that plain tinygrad can't run, and print its name. Then the first hand-in was judged again and
-  accepted. Both are in the log as steps by a person.
+  accepted. Both are in the log as steps outside the loop.
 - **Another check was too strict.** One random program gave NaN where plain tinygrad was off by more than the number
   itself. That counted as wrong, also with the older passes. It no longer does.
 - **Cost:** three hand-ins, 233,650 tokens as reported and 452,884 new in the agent's log. No practice program got faster
@@ -357,7 +357,7 @@ first hand-in was accepted ([its log](../results/cache-round.json)).
   followed them on all 57 programs it tried.
 - **Cost:** 163,313 tokens as reported and about 1.0 million new in the agent's log. It took 91 minutes, and for 58 of them the hand-in
   waited behind another project's stuck job.
-- **Steps by a person:** choosing the cache programs as the target, and ending the run after one round.
+- **Steps outside the loop:** choosing the cache programs as the target, and ending the run after one round.
 
 ## The rounds on an Intel NPU
 
@@ -410,8 +410,8 @@ repairs](../results/npu-repair.json).
   repair 2, because of the speed comparison above.
 - **An agent reported the fault.** Round 4's agent stopped after a random check failed, because new random programs might have
   passed by luck, and wrote that the pass from round 3 probably had the same fault. It did.
-- **Steps by a person.** The logs list them: ten, on the loop and its checks. No pass was written or fixed by hand.
-  Withdrawing `native_softmax` was a person's decision.
+- **Steps outside the loop.** The logs list them: ten, on the loop and its checks. No pass was written or fixed there.
+  Withdrawing `native_softmax` was also decided outside the loop.
 - **Right answers.** 742 checks on the NPU, 500 of them random programs: none is wrong because of the pass. The NPU gets
   81 wrong with or without it, 73 of them with extreme numbers, and 20 can't be translated. A copy of
   the pass that uses none of OpenVINO's own operations was also checked on both GPUs, where the full checks can run:
@@ -489,7 +489,7 @@ fresh starts for the layers and three for the whole model, in ms ([all starts](.
   gave them the one with a single token.
 - **What the loop had wrong.** It crashed on a pass that changes a model's layer, and once more after a hand-in that wasn't
   fast enough, which lost a verdict. Both hand-ins were judged again. It also picked the same target four times, because a
-  round that only made passes shorter counted as progress. All of that is fixed. No pass was written or fixed by hand.
+  round that only made passes shorter counted as progress. All of that is fixed, outside the loop. No pass was written or fixed there.
 
 ### A language model on the NPU
 
@@ -523,7 +523,7 @@ python npu_lm.py qwen3.5-0.8b --weights Qwen3.5-0.8B-BF16.gguf --context 256 --t
 
 ![Speed and lines per version](../results/rounds.svg)
 
-- **By hand:** two passes to get started, written with Claude Code but outside the loop.
+- **Start:** two passes written directly with Claude Code, outside the loop.
 - **First agents:** ten short agent runs. Two of their passes were kept right away.
 - **Merged:** the best ideas from all ten, combined into general passes. This too was done outside the loop.
 - **Rounds 1 to 4:** one agent per round, through the agent loop. NVIDIA's jump in round 1 is `one_kernel`. After
@@ -648,7 +648,7 @@ change because of 5% of timing noise on a program it didn't touch.
 **The first round where the loop did everything.** `even_sizes` crashed on the ten new checks, on both chips. The loop
 found that by itself, wrote the report and the prompt, and a new subagent of Claude Code got only that prompt. Its first
 hand-in was accepted. `even_sizes` and `one_kernel` now leave sizes alone that are only known while the program runs.
-The GPU code of all 8 practice programs stayed the same, so no speed on this page changes. A person's Claude Code
+The GPU code of all 8 practice programs stayed the same, so no speed on this page changes. The main Claude Code
 session started the agent and noted its tokens: 137,586, as Claude Code reports it for a subagent. Its log adds up to
 about 284k new tokens, plus 1.1 million read again from the cache. We don't know exactly how the first number is
 counted. The agent worked in a copy without the held-out programs, and its log shows no attempt to read them.
