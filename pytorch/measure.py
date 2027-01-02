@@ -208,6 +208,7 @@ def main():
     parser.add_argument("--held-out", action="store_true", help="the programs agents never get")
     parser.add_argument("--only", nargs="*", help="names of programs")
     parser.add_argument("--json", type=Path)
+    parser.add_argument("--again", action="store_true", help="ours twice, which shows the noise")
     parser.add_argument("--tuned", action="store_true", help="also torch.compile's slow mode")
     parser.add_argument("--rivals", action="store_true", help="also other people's: rivals.py")
     a = parser.parse_args()
@@ -224,6 +225,8 @@ def main():
         args = programs.inputs(shapes)
         ways = {how: way[0] for how, way in plain_ways(fn, shapes, args).items()}
         ways["ours"], _, by = compiled(fn, args, passes)
+        if a.again:
+            ways["ours, again"] = compiled(fn, args, passes)[0]
         seconds = tuned(fn, ways, passes, args) if a.tuned else None
         if a.rivals:
             ways |= working_rivals(fn, args)

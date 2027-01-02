@@ -144,6 +144,7 @@ def main():
     parser.add_argument("--held-out", action="store_true", help="the programs agents never get")
     parser.add_argument("--only", nargs="*", help="names of programs")
     parser.add_argument("--json", type=Path)
+    parser.add_argument("--again", action="store_true", help="ours twice, which shows the noise")
     a = parser.parse_args()
     passes = compiler.saved(a.passes) if a.passes else compiler.saved()
     suite = programs.PRACTICE | programs.ALL_FAMILIES
@@ -157,6 +158,8 @@ def main():
         args = programs.inputs(shapes)
         ways = {how: way[0] for how, way in plain_ways(fn, args).items()}
         ways["ours"], _, by = compiled(fn, args, passes)
+        if a.again:
+            ways["ours, again"] = compiled(fn, args, passes)[0]
         ms = {how: round(t, 4) for how, t in timed(ways, args)[0].items()}
         results[name] = ms | {"passes": by}
         hand = min((t for how, t in ms.items() if how.startswith("by hand")), default=None)

@@ -128,6 +128,7 @@ def ways(model):
         "as it is": model,
         "torch.compile": torch.compile(model),
         "with the passes": compiler.compile(model),
+        "with the passes, again": compiler.compile(model),  # the same once more shows the noise
     }
     for mode, options in tuning().items():  # these compile for minutes
         mode = mode.replace("tuned", "max-autotune")

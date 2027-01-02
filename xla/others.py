@@ -113,8 +113,9 @@ def measure(about, settings):
             continue
         args, versions = (weights, jax.device_put(x)), {}
         versions["jax.jit"] = jax.jit(program).lower(*args).compile()  # Keras decides by itself
-        versions["with the passes"] = compiler.jit(program)
-        versions["with the passes"](*args)
+        for how in ("with the passes", "with the passes, again"):  # the same twice shows the noise
+            versions[how] = compiler.jit(program)
+            versions[how](*args)
         for word, switch in (("with", "enable"), ("without", "disable")):
             getattr(keras.config, f"{switch}_flash_attention")()
             other = jax.jit(lambda w, x: program(w, x))  # a new function, so JAX reads it again
